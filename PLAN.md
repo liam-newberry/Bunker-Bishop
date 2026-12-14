@@ -205,11 +205,11 @@ Accept: with Wi-Fi off, play a game, close the app, reopen it, review the game.
 
 The released Maia-3 setup has time input turned off (`include_time_info: False`), so build a lookup table. No model training.
 
-- [ ] Script: stream one Lichess month ([database.lichess.org](https://database.lichess.org), free to use) and stop after 200,000 games with `%clk`. Don't download the whole month.
-- [ ] Time spent = previous clock - current clock + increment. Skip each side's first move.
-- [ ] Group by rating band (200 wide), time control, move-number band, and fraction of clock left. Store 10 quantiles per group in a JSON file under 500 KB. Groups under 100 samples fall back to a wider group.
-- [ ] `ThinkTime`: pick a quantile at random, shifted **shorter when one move is very likely** and longer when the choice is spread out (use the entropy of `probabilities`).
-- [ ] Never more than a third of the remaining clock. Premove-like speed only when the clock is nearly out.
+- [x] Script: stream one Lichess month ([database.lichess.org](https://database.lichess.org), free to use) and stop after 200,000 games with `%clk`. Don't download the whole month.
+- [x] Time spent = previous clock - current clock + increment. Skip each side's first move.
+- [x] Group by rating band (200 wide), time control, move-number band, and fraction of clock left. Store 10 quantiles per group in a JSON file under 500 KB. Groups under 100 samples fall back to a wider group.
+- [x] `ThinkTime`: pick a quantile at random, shifted **shorter when one move is very likely** and longer when the choice is spread out (use the entropy of `probabilities`).
+- [x] Never more than a third of the remaining clock. Premove-like speed only when the clock is nearly out.
 
 Accept: tests that the time is never negative, never past the limit, and obvious positions average faster than unclear ones. Commit the JSON and the script.
 
