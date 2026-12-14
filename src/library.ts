@@ -8,7 +8,6 @@ const DIR = 'games'
 const inAppData = { baseDir: BaseDirectory.AppData }
 const PGN = [{ name: 'Chess game', extensions: ['pgn'] }]
 
-const FAVORITES = 'favorites.json'
 const names = new WeakMap<GameRecord, string>() // so each game keeps one file
 let writes: Promise<void> = Promise.resolve()
 
@@ -36,24 +35,33 @@ export function saveGame(game: GameRecord) {
   })
 }
 
-export async function favorites(): Promise<Set<string>> {
-  if (!(await exists(FAVORITES, inAppData))) return new Set()
+/** Lists of saved file names: favorites, and games with a brilliant move. */
+export type Mark = 'favorites' | 'brilliant'
+
+export async function marked(mark: Mark): Promise<Set<string>> {
+  const file = `${mark}.json`
+  if (!(await exists(file, inAppData))) return new Set()
+  // A failed read throws, so an update can't wipe the list.
+  const text = await readTextFile(file, inAppData)
   try {
-    return new Set(JSON.parse(await readTextFile(FAVORITES, inAppData)))
+    return new Set(JSON.parse(text))
   } catch {
-    return new Set() // a damaged list must not hide the games
+    return new Set() // a damaged list starts over
   }
 }
 
-export function setFavorite(name: string, on: boolean) {
+export function setMark(mark: Mark, name: string, on: boolean) {
   return queue(async () => {
-    const all = await favorites()
+    const all = await marked(mark)
     if (on) all.add(name)
     else all.delete(name)
     await mkdir('', { ...inAppData, recursive: true })
-    await replace(FAVORITES, JSON.stringify([...all]))
+    await replace(`${mark}.json`, JSON.stringify([...all]))
   })
 }
+
+/** The file a game played this session is saved in. */
+export const fileOf = (game: GameRecord) => names.get(game)
 
 /** Newest first. A file that can't be read is listed with its error. */
 export async function listGames() {
