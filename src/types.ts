@@ -37,7 +37,9 @@ export interface ThinkInput {
 }
 export type ThinkTime = (input: ThinkInput) => number // milliseconds
 
-export type MoveClass = 'best' | 'good' | 'inaccuracy' | 'mistake' | 'blunder'
+export type MoveClass =
+  | 'brilliant' | 'great' | 'best' | 'excellent' | 'good' | 'book'
+  | 'inaccuracy' | 'mistake' | 'miss' | 'blunder'
 
 export interface ReviewedMove {
   cpWhite: number // after the move; mate = +/-10000
@@ -45,6 +47,7 @@ export interface ReviewedMove {
   winDrop: number // 0..100, for the mover
   accuracy: number // 0..100
   cls: MoveClass
+  opening?: string // name, when this move reaches a named opening
 }
 
 export type Review = (

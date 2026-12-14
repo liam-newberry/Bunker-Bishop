@@ -5,9 +5,17 @@
 .review [data-id='graph'] { width: 100%; height: 90px; background: var(--card); border-radius: 8px; }
 .review [data-id='graph'] * { fill: none; stroke: #e8e6e3; stroke-width: 2; vector-effect: non-scaling-stroke; }
 .review [data-id='graph'] line { opacity: 0.25; }
-.review ol { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 0; padding: 0; list-style: none; max-height: max(120px, calc(100vh - 380px)); overflow: auto; }
+.review ol { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 0; padding: 0; list-style: none; max-height: max(120px, calc(100vh - 540px)); overflow: auto; }
 .review ol button { width: 100%; text-align: left; padding: 4px 8px; }
 .review button[aria-current='true'] { outline: 2px solid #8ab4f8; }
-.review .inaccuracy { color: #6cc0e5; }
+.review table { border-collapse: collapse; }
+.review th { text-align: left; font-weight: normal; text-transform: capitalize; }
+.review td, .review tr:first-child th { text-align: center; min-width: 4em; }
+.review .brilliant { color: #2fd6c3; }
+.review .great { color: #6da8ff; }
+.review .best, .review .excellent { color: #9ccc65; }
+.review .book { color: #c7a27c; }
+.review .inaccuracy { color: #f4d35e; }
 .review .mistake { color: #f0a94a; }
-.review .blunder { color: #ff6b6b; }
+.review .miss { color: #ff8f8f; }
+.review .blunder { color: #ff5c5c; }

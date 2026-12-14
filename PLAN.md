@@ -103,7 +103,9 @@ export interface ThinkInput {
 }
 export type ThinkTime = (input: ThinkInput) => number // milliseconds
 
-export type MoveClass = 'best' | 'good' | 'inaccuracy' | 'mistake' | 'blunder'
+export type MoveClass =
+  | 'brilliant' | 'great' | 'best' | 'excellent' | 'good' | 'book'
+  | 'inaccuracy' | 'mistake' | 'miss' | 'blunder'
 
 export interface ReviewedMove {
   cpWhite: number // after the move; mate = +/-10000
@@ -111,6 +113,7 @@ export interface ReviewedMove {
   winDrop: number // 0..100, for the mover
   accuracy: number // 0..100
   cls: MoveClass
+  opening?: string // name, when this move reaches a named opening
 }
 
 export type Review = (
@@ -157,7 +160,7 @@ Stop: if either engine can't run in the window, stop and report. Do not start T1
 - [x] Takes `Bot` and `ThinkTime` as arguments. Test with a random-move fake.
 - [x] Bot waits the `ThinkTime` value, minus the time the model took.
 - [x] Ignore a late bot answer after new game or resign.
-- [x] Keyboard move entry (type `e2e4`) for accessibility.
+- Keyboard move entry: removed at the owner's request.
 
 Accept: tests for clock math, loss on time, threefold repetition, stale bot answer. A full game vs. the fake finishes.
 
@@ -178,7 +181,7 @@ Accept: tests for black mirroring, castling, promotion, en passant: only legal m
   - `win% = 50 + 50 * (2 / (1 + exp(-0.00368208 * cp)) - 1)`, from the mover's side
   - `winDrop = max(0, before - after)`
   - `accuracy = clamp(103.1668 * exp(-0.04354 * winDrop) - 3.1669, 0, 100)`
-  - drop 15+ blunder, 10+ mistake, 5+ inaccuracy; else `best` if it matches `bestUci`, else `good`
+  - labels: see `src/review/classify.ts` (owner added brilliant, great, excellent, book, miss)
 - [x] Panel: move list with marks, eval graph, accuracy per side, best-move arrow. Export a function that draws it into a given element.
 - [x] Cancel cleanly when the user leaves review.
 

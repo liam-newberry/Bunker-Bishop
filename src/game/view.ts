@@ -9,6 +9,7 @@ import { parseSquare } from 'chessops/util'
 import type { Color } from 'chessops/types'
 import type { Bot, GameRecord, ThinkTime, TimeControl } from '../types'
 import { Game } from './game'
+import { material } from './material'
 import './game.css'
 
 const TIME_CONTROLS: Record<string, TimeControl> = {
@@ -41,9 +42,9 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
   root.innerHTML = `
     <div class="game">
       <div>
-        <div class="player" data-id="top-row"><span data-id="top-name">Bot</span><span class="clock" data-id="top"></span></div>
+        <div class="player" data-id="top-row"><span data-id="top-name">Bot</span><span class="material" data-id="top-material"></span><span class="clock" data-id="top"></span></div>
         <div class="board" data-id="board"></div>
-        <div class="player" data-id="bottom-row"><span>You</span><span class="clock" data-id="bottom"></span></div>
+        <div class="player" data-id="bottom-row"><span>You</span><span class="material" data-id="bottom-material"></span><span class="clock" data-id="bottom"></span></div>
       </div>
       <div class="panel">
         <p class="status" data-id="status" role="status">Loading bot…</p>
@@ -57,10 +58,6 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
         </form>
         <div class="card" data-id="live" hidden>
           <ol class="moves" data-id="moves"></ol>
-          <details>
-            <summary>Type a move</summary>
-            <form data-id="entry"><input name="uci" aria-label="Move, like e2e4" placeholder="e2e4" autocomplete="off" /></form>
-          </details>
           <button data-id="resign">Resign</button>
         </div>
       </div>
@@ -75,7 +72,6 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
 
   const el = <T extends HTMLElement = HTMLElement>(id: string) => root.querySelector<T>(`[data-id="${id}"]`)!
   const setup = el<HTMLFormElement>('setup')
-  const entry = el<HTMLFormElement>('entry')
   const resign = el<HTMLButtonElement>('resign')
   const promotion = el<HTMLDialogElement>('promotion')
   const ground = Chessground(el('board'), {
@@ -114,6 +110,11 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
       .join('')
     el('moves').scrollTop = el('moves').scrollHeight
     resign.hidden = game.over
+    const bottom = game.options.playerColor
+    for (const [row, color] of [['top', bottom === 'white' ? 'black' : 'white'], ['bottom', bottom]] as const) {
+      const { captured, lead } = material(pos.board, color)
+      el(`${row}-material`).textContent = lead > 0 ? `${captured} +${lead}` : captured
+    }
     renderClocks()
     if (game.over && !reported) {
       reported = true
@@ -156,6 +157,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     const botElo = Number(data.get('elo'))
     reported = false
     game = undefined
+    el('top-material').textContent = el('bottom-material').textContent = ''
     ground.cancelPremove()
     ground.selectSquare(null)
     ground.set({ orientation: playerColor })
@@ -180,12 +182,6 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
 
   setup.addEventListener('input', () => (el('elo').textContent = String(new FormData(setup).get('elo'))))
   setup.addEventListener('submit', (e) => (e.preventDefault(), newGame()))
-  entry.addEventListener('submit', (e) => {
-    e.preventDefault()
-    const input = entry.elements.namedItem('uci') as HTMLInputElement
-    if (game?.playerMove(input.value.trim().toLowerCase())) input.value = ''
-    else input.select()
-  })
   resign.addEventListener('click', () => game?.resign())
   const ticker = setInterval(renderClocks, 100)
 
