@@ -35,7 +35,14 @@ export const soundFor = (san: string): Sound => (san.endsWith('#') ? 'mate' : sa
 
 /** Plays the sound for a move written like `e4`, `Qh5+` or `Qh4#`. */
 export function playMove(san: string) {
-  const sound = soundFor(san)
+  try {
+    play(soundFor(san))
+  } catch {
+    // No sound is fine; the game must carry on.
+  }
+}
+
+function play(sound: Sound) {
   knock()
   if (sound === 'check') {
     tone(660, 0.08, 0.12, 'triangle', 0.25)
