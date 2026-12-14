@@ -1,6 +1,6 @@
 import { createBot } from './bot/bot'
 import { mountGame } from './game/view'
-import { exportGame, fileOf, listGames, marked, openGame, saveGame, setMark, settled } from './library'
+import { exportGame, fileOf, listGames, marked, openGame, saveGame, setMark, settled, type Mark } from './library'
 import { createReview } from './review/review'
 import { mountReview } from './review/view'
 import { thinkTime } from './timing/timing'
@@ -75,7 +75,9 @@ function review(game: GameRecord, name = fileOf(game)) {
   bar.append(exporter)
   const body = document.createElement('div')
   other.append(bar, body)
-  leave = mountReview(body, game, (reviewed) => note(name, reviewed))
+  leave = mountReview(body, game, (reviewed) =>
+    attempt('Could not tag the game', async () => note(name, reviewed)),
+  )
 }
 
 const importPgn = () =>
@@ -84,6 +86,9 @@ const importPgn = () =>
     const game = await openGame()
     if (game && here === screen) review(game)
   })
+
+/** For display: an unreadable list shows as empty instead of hiding the games. */
+const marks = (mark: Mark) => marked(mark).catch(() => new Set<string>())
 
 async function saved() {
   show('other')
@@ -96,7 +101,13 @@ async function saved() {
     box.type = 'checkbox'
     box.checked = checked
     box.disabled = true // until the list has loaded
-    box.addEventListener('change', () => (set(box.checked), draw()))
+    box.addEventListener('change', () =>
+      attempt('Could not list games', async () => {
+        set(box.checked)
+        brilliant = await marks('brilliant') // background checks may have added some
+        draw()
+      }),
+    )
     wrap.append(box, ` ${label} `)
     filters.append(wrap)
   }
@@ -106,8 +117,8 @@ async function saved() {
   other.append(filters, list)
   await settled()
   const games = await listGames()
-  const starred = await marked('favorites')
-  const brilliant = await marked('brilliant')
+  const starred = await marks('favorites')
+  let brilliant = await marks('brilliant')
   if (here !== screen) return // the user moved on while the files loaded
 
   function draw() {

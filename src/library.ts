@@ -41,10 +41,12 @@ export type Mark = 'favorites' | 'brilliant'
 export async function marked(mark: Mark): Promise<Set<string>> {
   const file = `${mark}.json`
   if (!(await exists(file, inAppData))) return new Set()
+  // A failed read throws, so an update can't wipe the list.
+  const text = await readTextFile(file, inAppData)
   try {
-    return new Set(JSON.parse(await readTextFile(file, inAppData)))
+    return new Set(JSON.parse(text))
   } catch {
-    return new Set() // a damaged list must not hide the games
+    return new Set() // a damaged list starts over
   }
 }
 

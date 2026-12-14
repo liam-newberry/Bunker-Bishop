@@ -6,7 +6,7 @@ import 'chessground/assets/chessground.cburnett.css'
 import type { GameRecord, MoveClass, ReviewedMove } from '../types'
 import { winPercent } from './analyse'
 import { Chess } from 'chessops/chess'
-import { makeFen, parseFen } from 'chessops/fen'
+import { INITIAL_BOARD_FEN, makeFen, parseFen } from 'chessops/fen'
 import { parseUci } from 'chessops/util'
 import { gameRating } from './rating'
 import { createReview } from './review'
@@ -106,7 +106,8 @@ export function mountReview(
     }
     el('summary').textContent = `Accuracy: White ${average(white)}, Black ${average(1 - white)}`
 
-    const rating = (side: 'white' | 'black') => gameRating(reviewed, side, white === 1) ?? 'too short'
+    const custom = !game.moves[0]?.fenBefore.startsWith(INITIAL_BOARD_FEN)
+    const rating = (side: 'white' | 'black') => gameRating(reviewed, side, white === 1, custom) ?? 'too short'
     el('rating').textContent = `Game rating (estimate): White ${rating('white')}, Black ${rating('black')}`
 
     const opening = reviewed.map((m) => m.opening).filter(Boolean).pop()
