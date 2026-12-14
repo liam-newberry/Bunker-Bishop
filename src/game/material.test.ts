@@ -11,6 +11,10 @@ describe('material', () => {
     expect(material(b, 'black')).toEqual({ captured: '♞', lead: -7 })
   })
 
+  it('does not show a promoted pawn as captured', () => {
+    expect(material(board('4k3/8/8/8/8/8/PPPPPPP1/QQ2K3'), 'black').captured).not.toContain('♟')
+  })
+
   it('counts a promoted queen in the lead', () => {
     expect(material(board('4k3/8/8/8/8/8/8/QQ2K3'), 'white').lead).toBe(18)
   })

@@ -67,7 +67,9 @@ export async function analyse(
       recapture: played.to === capturedOn,
     })
     previousDrop = winDrop
-    capturedOn = pos.board.occupied.has(played.to) ? played.to : undefined
+    // Counting pieces also catches en passant, where the landing square was empty.
+    const captured = position(fens[i + 1]).board.occupied.size() < pos.board.occupied.size()
+    capturedOn = captured ? played.to : undefined
     return {
       cpWhite: pos.turn === 'white' ? after : -after,
       bestUci: before.best,

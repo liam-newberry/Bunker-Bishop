@@ -12,8 +12,12 @@ export function material(board: Board, color: Color) {
   const count = (c: Color, role: Role) => board[c].intersect(board[role]).size()
   let captured = ''
   let lead = 0
+  // Extra pieces came from promotions: those pawns weren't captured.
+  const enemy = opposite(color)
+  const promoted = PIECES.slice(1).reduce((n, [role, start]) => n + Math.max(0, count(enemy, role) - start), 0)
   for (const [role, start, points, picture] of PIECES) {
-    captured += picture.repeat(Math.max(0, start - count(opposite(color), role)))
+    const gone = start - count(enemy, role) - (role === 'pawn' ? promoted : 0)
+    captured += picture.repeat(Math.max(0, gone))
     lead += points * (count(color, role) - count(opposite(color), role))
   }
   return { captured, lead }

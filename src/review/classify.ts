@@ -20,7 +20,8 @@ export function exchange(pos: Chess, square: Square): number {
   if (!cheapest) return 0
   const next = pos.clone()
   next.play(cheapest)
-  return Math.max(0, VALUE[victim] - exchange(next, square))
+  const promotion = cheapest.promotion ? VALUE.queen - VALUE.pawn : 0
+  return Math.max(0, VALUE[victim] + promotion - exchange(next, square))
 }
 
 /** True if the move leaves a piece (not a pawn) to be won for at least 2 points net. */
@@ -52,7 +53,7 @@ export function classify(m: MoveFacts): MoveClass {
   if (drop < 2 && m.winAfter >= 45 && m.winBefore < 90 && isSacrifice(m.pos, m.move)) return 'brilliant'
   // The only move that keeps the position, other than taking back.
   // Delivering a mate is just the best move.
-  if (m.isBest && !m.recapture && m.winAfter < 99 && m.winSecond !== undefined && m.winBefore - m.winSecond >= 10) return 'great'
+  if (m.isBest && drop < 5 && !m.recapture && m.winAfter < 99 && m.winSecond !== undefined && m.winBefore - m.winSecond >= 10) return 'great'
   // The opponent slipped and this let them off, without becoming worse.
   if (drop >= 10 && m.previousDrop >= 10 && m.winAfter >= 40) return 'miss'
   if (drop >= 15) return 'blunder'
