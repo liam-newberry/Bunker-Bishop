@@ -71,7 +71,9 @@ export class Game {
   }
 
   resign() {
-    if (!this.over) this.finish(opposite(this.options.playerColor), 'resignation')
+    if (this.over || this.closed) return
+    const winner = opposite(this.options.playerColor)
+    this.finish(this.pos.hasInsufficientMaterial(winner) ? undefined : winner, 'resignation')
   }
 
   /** Stops timers; a bot answer that arrives later is ignored. */
@@ -79,6 +81,12 @@ export class Game {
     this.closed = true
     clearTimeout(this.botTimer)
     clearInterval(this.flagTimer)
+  }
+
+  /** A broken bot ends the game unscored, so nobody loses on time. */
+  private fail(error: unknown) {
+    this.close()
+    this.onError(error)
   }
 
   private apply(uci: string): boolean {
@@ -145,10 +153,10 @@ export class Game {
       const wait = Math.min(wanted - (Date.now() - this.turnStart), clockMs - 100)
       this.botTimer = setTimeout(() => {
         if (stale() || this.checkFlag()) return
-        if (!this.apply(uci)) this.onError(new Error(`Bot chose an illegal move: ${uci}`))
+        if (!this.apply(uci)) this.fail(new Error(`Bot chose an illegal move: ${uci}`))
       }, Math.max(0, wait))
     } catch (error) {
-      if (!stale()) this.onError(error)
+      if (!stale()) this.fail(error)
     }
   }
 }

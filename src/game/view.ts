@@ -162,7 +162,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     else input.select()
   })
   resign.addEventListener('click', () => game?.resign())
-  setInterval(renderClocks, 100)
+  const ticker = setInterval(renderClocks, 100)
 
   const start = setup.querySelector('button')!
   start.disabled = true
@@ -170,4 +170,10 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     () => ((start.disabled = false), (el('status').textContent = 'Press New game')),
     (error) => (el('status').textContent = `Could not load the bot: ${error}`),
   )
+
+  /** Call before removing the view. */
+  return () => {
+    clearInterval(ticker)
+    game?.close()
+  }
 }

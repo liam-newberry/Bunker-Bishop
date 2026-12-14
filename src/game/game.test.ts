@@ -78,6 +78,15 @@ describe('Game', () => {
     }
   })
 
+  it('stops without a result when the bot fails', async () => {
+    const errors: unknown[] = []
+    const bot: Bot = { load: async () => {}, move: async () => Promise.reject(new Error('boom')) }
+    const game = new Game({ ...options, playerColor: 'black' }, bot, () => 0, () => {}, (e) => errors.push(e))
+    await vi.advanceTimersByTimeAsync(120_000)
+    game.resign()
+    expect([errors.length, game.record.result]).toEqual([1, '*'])
+  })
+
   it('rejects illegal moves', () => {
     const game = start(scripted([]))
     expect(game.playerMove('e2e5')).toBe(false)
