@@ -15,6 +15,7 @@ GAMES = 200_000
 TIME_CONTROLS = {"60+0", "180+2", "300+0", "600+0", "900+10"}  # the app's choices
 MIN_SAMPLES = 100
 CLOCK = re.compile(r"\[%clk (\d+):(\d\d):(\d\d)\]")
+NOT_A_MOVE = re.compile(r"\{[^}]*\}|\d+\.+|1-0|0-1|1/2-1/2|\*")
 
 
 def move_band(number):  # keep in step with src/timing/timing.ts
@@ -48,6 +49,8 @@ def main():
         headers = {}
         if control not in TIME_CONTROLS or not clocks or not all(r.isdigit() for r in ratings):
             continue
+        if len(NOT_A_MOVE.sub(" ", line).split()) != len(clocks):
+            continue  # a move without a clock would shift every later one
         base, increment = map(int, control.split("+"))
         for ply in range(2, len(clocks)):  # each side's first move is not timed
             before = clocks[ply - 2]
@@ -60,6 +63,8 @@ def main():
         if games == GAMES:
             break
 
+    if games < GAMES:
+        sys.exit(f"only {games} games read; table.json left unchanged")
     table = {}
     for key, values in sorted(samples.items()):
         if len(values) >= MIN_SAMPLES:
