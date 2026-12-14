@@ -9,6 +9,7 @@
 | Maia-3 (University of Toronto CSSLab) | AGPL-3.0 | https://github.com/CSSLab/maia3 |
 | ONNX Runtime Web | MIT | https://github.com/microsoft/onnxruntime |
 | Thinking-time table (`src/timing/table.json`), built from Lichess games, 2025-01 | CC0 | https://database.lichess.org |
+| Opening names (`src/review/book.json`), lichess-org/chess-openings, commit 48a8c0e7 | CC0 | https://github.com/lichess-org/chess-openings |
 | Tauri | MIT or Apache-2.0 | https://github.com/tauri-apps/tauri |
 
 Incomplete until T7: finish this before anyone else gets the app.

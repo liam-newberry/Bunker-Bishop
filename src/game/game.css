@@ -1,6 +1,6 @@
 body { margin: 0; padding: 16px 24px; font: 14px/1.4 -apple-system, system-ui, sans-serif; background: #161512; color: #e8e6e3; }
 :root { color-scheme: dark; --card: #232220; --raised: #32302c; --line: #3d3a35; --muted: #a09c95; --accent: #7fa650; }
-button, input, summary { font: inherit; color: inherit; }
+button, input { font: inherit; color: inherit; }
 button { background: var(--raised); border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; cursor: pointer; }
 button:hover { border-color: var(--muted); }
 button.primary { background: var(--accent); border-color: var(--accent); color: #10140b; font-weight: 600; padding: 12px; }
@@ -26,5 +26,15 @@ legend { margin-bottom: 6px; padding: 0; }
 .rating input { width: 100%; margin: 10px 0 0; accent-color: var(--accent); }
 .moves { display: grid; grid-template-columns: 3em 1fr 1fr; gap: 4px 8px; align-content: start; min-height: 80px; max-height: 40vh; overflow: auto; margin: 0; padding: 0; list-style: none; }
 .moves li { grid-column: 1; color: var(--muted); }
-.panel details input { width: 100%; box-sizing: border-box; margin-top: 8px; padding: 8px; background: #161512; border: 1px solid var(--line); border-radius: 8px; }
 dialog { background: var(--card); color: inherit; border: 1px solid var(--line); border-radius: 12px; }
+.material { flex: 1; margin-left: 10px; color: var(--muted); font-weight: normal; letter-spacing: -2px; }
+/* Board letters and numbers: small, inside the corner of each edge square. */
+.cg-wrap coords { font: 600 11px -apple-system, system-ui, sans-serif; opacity: 1; text-transform: none; }
+.cg-wrap coords.ranks { left: 0; top: 0; width: 12.5%; }
+.cg-wrap coords.ranks coord { transform: none; text-align: left; padding: 2px 0 0 3px; box-sizing: border-box; }
+.cg-wrap coords.files { left: 0; bottom: 0; height: auto; text-align: right; }
+.cg-wrap coords.files coord { padding: 0 3px 1px 0; box-sizing: border-box; flex-basis: 0; }
+.orientation-white coords.ranks coord:nth-child(odd), .orientation-white coords.files coord:nth-child(odd),
+.orientation-black coords.ranks coord:nth-child(even), .orientation-black coords.files coord:nth-child(even) { color: #f0d9b5; }
+.orientation-white coords.ranks coord:nth-child(even), .orientation-white coords.files coord:nth-child(even),
+.orientation-black coords.ranks coord:nth-child(odd), .orientation-black coords.files coord:nth-child(odd) { color: #946f51; }
