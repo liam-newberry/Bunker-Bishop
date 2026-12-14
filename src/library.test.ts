@@ -11,6 +11,10 @@ vi.mock('@tauri-apps/plugin-fs', () => ({
   writeTextFile: async (path: string, text: string) => void disk.set(path, text),
   readDir: async () => [],
   stat: async () => ({ size: 0 }),
+  rename: async (from: string, to: string) => {
+    disk.set(to, disk.get(from)!)
+    disk.delete(from)
+  },
 }))
 
 const { favorites, saveGame, setFavorite } = await import('./library')

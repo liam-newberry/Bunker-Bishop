@@ -29,7 +29,7 @@ const say = (text: string) => (el('message').textContent = text)
 /** Runs a file action and shows what went wrong. */
 const attempt = (what: string, action: () => Promise<unknown>) => {
   say('')
-  action().catch((error) => say(`${what}: ${error instanceof Error ? error.message : error}`))
+  return action().catch((error) => say(`${what}: ${error instanceof Error ? error.message : error}`))
 }
 
 /** The game stays mounted (and its clock running) while other screens show. */
@@ -77,6 +77,7 @@ async function saved() {
   const box = document.createElement('input')
   box.type = 'checkbox'
   box.checked = favoritesOnly
+  box.disabled = true // until the list has loaded
   filter.append(box, ' Favorites only')
   const list = document.createElement('ul')
   other.append(filter, list)
@@ -99,13 +100,14 @@ async function saved() {
         star.setAttribute('aria-label', 'Favorite')
         star.addEventListener('click', () =>
           attempt('Could not save the favorite', async () => {
+            star.disabled = true // a second click must see the new state
             const on = !starred.has(entry.name)
             await setFavorite(entry.name, on)
             if (on) starred.add(entry.name)
             else starred.delete(entry.name)
             if (favoritesOnly) draw()
             else paint()
-          }),
+          }).finally(() => (star.disabled = false)),
         )
         paint()
         item.append(star)
@@ -124,6 +126,7 @@ async function saved() {
     if (!shown.length) list.textContent = favoritesOnly ? 'No favorites yet.' : 'No saved games yet.'
   }
   box.addEventListener('change', () => ((favoritesOnly = box.checked), draw()))
+  box.disabled = false
   draw()
 }
 

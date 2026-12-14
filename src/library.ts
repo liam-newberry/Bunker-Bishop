@@ -1,6 +1,6 @@
 // Saved games: PGN files in the app's own data folder, plus files the user picks.
 import { open, save } from '@tauri-apps/plugin-dialog'
-import { BaseDirectory, exists, mkdir, readDir, readTextFile, stat, writeTextFile } from '@tauri-apps/plugin-fs'
+import { BaseDirectory, exists, mkdir, readDir, readTextFile, rename, stat, writeTextFile } from '@tauri-apps/plugin-fs'
 import { fromPgn, toPgn } from './pgn/pgn'
 import type { GameRecord } from './types'
 
@@ -15,6 +15,12 @@ let writes: Promise<void> = Promise.resolve()
 /** Writes run one at a time, so an older copy of a game can't land last. */
 const queue = (write: () => Promise<void>) => (writes = writes.catch(() => {}).then(write))
 
+/** Writes beside the file, then swaps it in, so a failed write can't cut it short. */
+async function replace(path: string, text: string) {
+  await writeTextFile(`${path}.tmp`, text, inAppData)
+  await rename(`${path}.tmp`, path, { oldPathBaseDir: inAppData.baseDir, newPathBaseDir: inAppData.baseDir })
+}
+
 /** Resolves once everything asked for so far is on disk (errors go to the caller of the write). */
 export const settled = () => writes.catch(() => {})
 
@@ -26,13 +32,17 @@ export function saveGame(game: GameRecord) {
   const text = toPgn(game) // copied now; the game keeps changing
   return queue(async () => {
     await mkdir(DIR, { ...inAppData, recursive: true })
-    await writeTextFile(`${DIR}/${name}`, text, inAppData)
+    await replace(`${DIR}/${name}`, text)
   })
 }
 
 export async function favorites(): Promise<Set<string>> {
   if (!(await exists(FAVORITES, inAppData))) return new Set()
-  return new Set(JSON.parse(await readTextFile(FAVORITES, inAppData)))
+  try {
+    return new Set(JSON.parse(await readTextFile(FAVORITES, inAppData)))
+  } catch {
+    return new Set() // a damaged list must not hide the games
+  }
 }
 
 export function setFavorite(name: string, on: boolean) {
@@ -41,7 +51,7 @@ export function setFavorite(name: string, on: boolean) {
     if (on) all.add(name)
     else all.delete(name)
     await mkdir('', { ...inAppData, recursive: true })
-    await writeTextFile(FAVORITES, JSON.stringify([...all]), inAppData)
+    await replace(FAVORITES, JSON.stringify([...all]))
   })
 }
 
