@@ -139,12 +139,12 @@ Order: **T0, then T1 to T4 together, then T5, T6, T7.**
 
 ### T0: Scaffold and engine test
 
-- [ ] Tauri 2 + Vite + TypeScript project. Test runner: `vitest`.
-- [ ] Install **all** dependencies now, so later tasks don't edit `package.json`: `chessground`, `chessops`, `onnxruntime-web`, `stockfish`.
-- [ ] `scripts/fetch-assets.sh`: download the model from the pinned commit into `public/maia3/`, check the sha256, copy the ONNX and Stockfish WASM runtime files into `public/`. Don't commit them; add to `.gitignore`.
-- [ ] `src/types.ts` from section 5.
-- [ ] `LICENSE` (GPL-3.0), `THIRD_PARTY_LICENSES.md`, `README.md`.
-- [ ] **Engine test, the biggest risk:** a throwaway page in the Tauri window that runs one Maia inference and one Stockfish `go depth 10`, with Wi-Fi off. Set `ort.env.wasm.numThreads = 1`. Fix the content security policy if WASM or workers are blocked.
+- [x] Tauri 2 + Vite + TypeScript project. Test runner: `vitest`.
+- [x] Install **all** dependencies now, so later tasks don't edit `package.json`: `chessground`, `chessops`, `onnxruntime-web`, `stockfish`.
+- [x] `scripts/fetch-assets.sh`: download the model from the pinned commit into `public/maia3/`, check the sha256, copy the ONNX and Stockfish WASM runtime files into `public/`. Don't commit them; add to `.gitignore`.
+- [x] `src/types.ts` from section 5.
+- [x] `LICENSE` (GPL-3.0), `THIRD_PARTY_LICENSES.md`, `README.md`.
+- [x] **Engine test, the biggest risk:** a throwaway page in the Tauri window that runs one Maia inference and one Stockfish `go depth 10`, with Wi-Fi off. Set `ort.env.wasm.numThreads = 1`. Fix the content security policy if WASM or workers are blocked.
 
 Accept: `npm test` and `npm run tauri build` pass; both engines answer offline.
 Stop: if either engine can't run in the window, stop and report. Do not start T1 to T4.
