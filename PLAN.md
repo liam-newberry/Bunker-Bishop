@@ -163,10 +163,10 @@ Accept: tests for clock math, loss on time, threefold repetition, stale bot answ
 
 ### T2: Maia bot (`src/bot/`)
 
-- [ ] Run the model in a Web Worker. Use `graphOptimizationLevel: 'basic'` (the official code notes `'all'` changes the outputs).
-- [ ] Copy the input and output code from section 3. Handle black by mirroring, as they do.
-- [ ] Mask illegal moves, softmax, then **sample** from the probabilities. Always taking the top move is not human.
-- [ ] Drop moves under 1% probability before sampling, unless that leaves none. Put the cutoff in one constant.
+- [x] Run the model in a Web Worker. Use `graphOptimizationLevel: 'basic'` (the official code notes `'all'` changes the outputs).
+- [x] Copy the input and output code from section 3. Handle black by mirroring, as they do.
+- [x] Mask illegal moves, softmax, then **sample** from the probabilities. Always taking the top move is not human.
+- [x] Drop moves under 1% probability before sampling, unless that leaves none. Put the cutoff in one constant.
 
 Accept: tests for black mirroring, castling, promotion, en passant: only legal moves, probabilities sum to 1. From the start position at 1500, the top move is `e2e4` or `d2d4`.
 
