@@ -1,0 +1,4 @@
+nav { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; }
+[hidden] { display: none !important; }
+[data-id='game'] .board, .review .board { width: min(calc(100vh - 180px), 55vw); }
+ul { list-style: none; padding: 0; display: grid; gap: 4px; justify-items: start; }

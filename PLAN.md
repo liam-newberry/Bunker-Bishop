@@ -195,9 +195,9 @@ Accept: round-trip test (times within 0.1 s), a Lichess sample with `%clk`, a br
 
 ### T5: Put it together (`src/main.ts`)
 
-- [ ] Connect the real bot, game, review and PGN.
-- [ ] Autosave every finished game to the app data folder. List, open, export. Use Tauri's file and dialog plugins, with access limited to the app folder and user-picked files.
-- [ ] Loading and error messages for both engines.
+- [x] Connect the real bot, game, review and PGN.
+- [x] Autosave every finished game to the app data folder. List, open, export. Use Tauri's file and dialog plugins, with access limited to the app folder and user-picked files.
+- [x] Loading and error messages for both engines.
 
 Accept: with Wi-Fi off, play a game, close the app, reopen it, review the game.
 
