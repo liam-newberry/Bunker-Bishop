@@ -23,6 +23,7 @@ const other = el('other')
 let leave: (() => void) | undefined
 let lastGame: GameRecord | undefined
 let screen = 0
+let saving: Promise<void> = Promise.resolve()
 
 const say = (text: string) => (el('message').textContent = text)
 
@@ -57,17 +58,19 @@ function review(game: GameRecord) {
 async function saved() {
   show('other')
   const here = screen
-  const games = await listGames()
-  if (here !== screen) return // the user moved on while the files loaded
   const opener = document.createElement('button')
   opener.textContent = 'Open a PGN file…'
   opener.addEventListener('click', () =>
     attempt('Could not open', async () => {
       const game = await openGame()
-      if (game) review(game)
+      if (game && here === screen) review(game)
     }),
   )
   const list = document.createElement('ul')
+  other.append(opener, list) // the opener works even if listing fails
+  await saving.catch(() => {}) // its error is already shown
+  const games = await listGames()
+  if (here !== screen) return // the user moved on while the files loaded
   for (const entry of games) {
     const item = document.createElement('li')
     if (entry.game) {
@@ -82,7 +85,6 @@ async function saved() {
     list.append(item)
   }
   if (!games.length) list.textContent = 'No saved games yet.'
-  other.append(opener, list)
 }
 
 mountGame(el('game'), {
@@ -91,7 +93,7 @@ mountGame(el('game'), {
   onGameEnd(game) {
     lastGame = game
     el('last').hidden = false
-    attempt('Could not save the game', () => saveGame(game))
+    attempt('Could not save the game', () => (saving = saveGame(game)))
   },
 })
 el('play').addEventListener('click', () => (say(''), show('game')))

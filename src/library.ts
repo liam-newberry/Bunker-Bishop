@@ -1,6 +1,6 @@
 // Saved games: PGN files in the app's own data folder, plus files the user picks.
 import { open, save } from '@tauri-apps/plugin-dialog'
-import { BaseDirectory, exists, mkdir, readDir, readTextFile, writeTextFile } from '@tauri-apps/plugin-fs'
+import { BaseDirectory, exists, mkdir, readDir, readTextFile, stat, writeTextFile } from '@tauri-apps/plugin-fs'
 import { fromPgn, toPgn } from './pgn/pgn'
 import type { GameRecord } from './types'
 
@@ -33,7 +33,10 @@ export async function listGames() {
 /** Returns nothing if the user cancels the file picker. */
 export async function openGame() {
   const path = await open({ filters: PGN, multiple: false, directory: false })
-  return path ? fromPgn(await readTextFile(path)) : undefined
+  if (!path) return
+  // Check the size before reading, so a huge file can't freeze the app.
+  if ((await stat(path)).size > 1024 * 1024) throw new Error('PGN file is over 1 MB')
+  return fromPgn(await readTextFile(path))
 }
 
 export async function exportGame(game: GameRecord) {
