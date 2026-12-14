@@ -4,4 +4,6 @@ nav button[aria-current='page'] { background: var(--raised); color: #e8e6e3; }
 nav [data-id='message'] { margin-left: auto; color: #ff8a80; }
 [hidden] { display: none !important; }
 [data-id='other'] > ul { list-style: none; padding: 0; display: grid; gap: 6px; max-width: 520px; }
-[data-id='other'] > ul button { width: 100%; text-align: left; }
+[data-id='other'] > ul li { display: flex; gap: 6px; align-items: center; }
+[data-id='other'] > ul li button:last-child:not(:first-child) { flex: 1; text-align: left; }
+[data-id='other'] > ul li button[aria-pressed='true'] { color: #f4d35e; }
