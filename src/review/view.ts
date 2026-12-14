@@ -5,6 +5,10 @@ import 'chessground/assets/chessground.brown.css'
 import 'chessground/assets/chessground.cburnett.css'
 import type { GameRecord, MoveClass, ReviewedMove } from '../types'
 import { winPercent } from './analyse'
+import { Chess } from 'chessops/chess'
+import { makeFen, parseFen } from 'chessops/fen'
+import { parseUci } from 'chessops/util'
+import { gameRating } from './rating'
 import { createReview } from './review'
 import './review.css'
 
@@ -14,7 +18,11 @@ const MARKS: Record<MoveClass, string> = {
 }
 
 /** Draws the review into `root`. Call the returned function before removing it. */
-export function mountReview(root: HTMLElement, game: GameRecord) {
+export function mountReview(
+  root: HTMLElement,
+  game: GameRecord,
+  onDone?: (reviewed: ReviewedMove[]) => void,
+) {
   root.innerHTML = `
     <div class="review">
       <div class="board" data-id="board"></div>
@@ -23,6 +31,7 @@ export function mountReview(root: HTMLElement, game: GameRecord) {
         <svg data-id="graph" viewBox="0 0 100 100" preserveAspectRatio="none" role="img"
           aria-label="White's winning chances over the game"></svg>
         <p data-id="summary"></p>
+        <p data-id="rating"></p>
         <p data-id="opening"></p>
         <table data-id="counts"></table>
         <ol data-id="moves"></ol>
@@ -33,20 +42,57 @@ export function mountReview(root: HTMLElement, game: GameRecord) {
   const { review, cancel } = createReview()
   let closed = false
 
-  function show(reviewed: ReviewedMove[], i: number) {
-    const best = reviewed[i].bestUci
-    // The position before the move, with Stockfish's choice as an arrow.
-    ground.set({ fen: game.moves[i].fenBefore })
-    ground.setAutoShapes(
-      best ? [{ orig: best.slice(0, 2) as Key, dest: best.slice(2, 4) as Key, brush: 'green' }] : [],
-    )
-    const { cls } = reviewed[i]
-    const hint = best && best !== game.moves[i].uci && cls !== 'book' ? `. Best was ${best}` : ''
-    el('status').textContent = `${game.moves[i].san}: ${cls}${hint}`
-    el('moves').querySelectorAll('button').forEach((b, n) => b.setAttribute('aria-current', String(n === i)))
+  // The position after each move; `positions[0]` is the start.
+  const positions = game.moves.map((m) => m.fenBefore)
+  const lastMove = game.moves[game.moves.length - 1]
+  if (lastMove) {
+    const pos = Chess.fromSetup(parseFen(lastMove.fenBefore).unwrap()).unwrap()
+    pos.play(parseUci(lastMove.uci)!)
+    positions.push(makeFen(pos.toSetup()))
+  }
+  const square = (uci: string, at: number) => uci.slice(at, at + 2) as Key
+  let results: ReviewedMove[] = []
+  let current = -1 // the move on the board; -1 is the starting position
+
+  function show(i: number) {
+    current = Math.max(-1, Math.min(results.length - 1, i))
+    const move = game.moves[current]
+    const best = results[current]?.bestUci
+    ground.set({
+      fen: positions[current + 1],
+      lastMove: move ? [square(move.uci, 0), square(move.uci, 2)] : [],
+    })
+    // The arrow is Stockfish's choice for whoever moves next.
+    const next = results[current + 1]?.bestUci
+    ground.setAutoShapes(next ? [{ orig: square(next, 0), dest: square(next, 2), brush: 'green' }] : [])
+    if (!move) el('status').textContent = 'Start. Use the arrow keys.'
+    else {
+      const { cls } = results[current]
+      const hint = best && best !== move.uci && cls !== 'book' ? `. Best was ${best}` : ''
+      el('status').textContent = `${move.san}: ${cls}${hint}`
+    }
+    el('moves').querySelectorAll('button').forEach((b, n) => {
+      b.setAttribute('aria-current', String(n === current))
+      if (n === current) b.scrollIntoView({ block: 'nearest' })
+    })
   }
 
+  const KEYS: Record<string, () => number> = {
+    ArrowLeft: () => current - 1,
+    ArrowRight: () => current + 1,
+    ArrowUp: () => -1,
+    ArrowDown: () => results.length - 1,
+  }
+  function onKey(event: KeyboardEvent) {
+    const target = KEYS[event.key]
+    if (!target || !results.length || event.metaKey || event.ctrlKey || event.altKey) return
+    event.preventDefault() // don't scroll the page
+    show(target())
+  }
+  document.addEventListener('keydown', onKey)
+
   function draw(reviewed: ReviewedMove[]) {
+    results = reviewed
     const x = (i: number) => (i / Math.max(1, reviewed.length - 1)) * 100
     const dots = reviewed.map((m, i) => `${x(i)},${100 - winPercent(m.cpWhite)}`)
     // One move is drawn as a flat line, so it can be seen.
@@ -59,6 +105,9 @@ export function mountReview(root: HTMLElement, game: GameRecord) {
       return side.length ? `${(side.reduce((s, m) => s + m.accuracy, 0) / side.length).toFixed(1)}%` : '-'
     }
     el('summary').textContent = `Accuracy: White ${average(white)}, Black ${average(1 - white)}`
+
+    const rating = (side: 'white' | 'black') => gameRating(reviewed, side, white === 1) ?? 'too short'
+    el('rating').textContent = `Game rating (estimate): White ${rating('white')}, Black ${rating('black')}`
 
     const opening = reviewed.map((m) => m.opening).filter(Boolean).pop()
     el('opening').textContent = opening ? `Opening: ${opening}` : ''
@@ -78,24 +127,29 @@ export function mountReview(root: HTMLElement, game: GameRecord) {
         const button = document.createElement('button')
         button.textContent = `${game.moves[i].san} ${MARKS[m.cls]}` // text, never HTML: SAN can come from a file
         button.className = m.cls
-        button.addEventListener('click', () => show(reviewed, i))
+        button.addEventListener('click', () => show(i))
         item.append(button)
         return item
       }),
     )
-    if (reviewed.length) show(reviewed, 0)
+    if (reviewed.length) show(-1)
     else el('status').textContent = 'No moves to review'
   }
 
   review(game, (done, total) => {
     if (!closed) el('status').textContent = `Reviewing ${done} of ${total}…`
   }).then(
-    (reviewed) => void (closed || draw(reviewed)),
+    (reviewed) => {
+      if (closed) return
+      draw(reviewed)
+      onDone?.(reviewed)
+    },
     (error) => void (closed || (el('status').textContent = String(error))),
   )
 
   return () => {
     closed = true
+    document.removeEventListener('keydown', onKey)
     cancel()
     ground.destroy()
   }

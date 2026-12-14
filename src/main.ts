@@ -1,9 +1,10 @@
 import { createBot } from './bot/bot'
 import { mountGame } from './game/view'
-import { exportGame, favorites, listGames, openGame, saveGame, setFavorite, settled } from './library'
+import { exportGame, fileOf, listGames, marked, openGame, saveGame, setMark, settled } from './library'
+import { createReview } from './review/review'
 import { mountReview } from './review/view'
 import { thinkTime } from './timing/timing'
-import type { GameRecord } from './types'
+import type { GameRecord, ReviewedMove } from './types'
 import './main.css'
 
 const app = document.getElementById('app')!
@@ -23,6 +24,21 @@ let leave: (() => void) | undefined
 let lastGame: GameRecord | undefined
 let screen = 0
 let favoritesOnly = false
+let brilliantOnly = false
+
+/** Remembers, for the saved-games filter, whether a review found a brilliant move. */
+const note = (name: string | undefined, reviewed: ReviewedMove[]) =>
+  name && setMark('brilliant', name, reviewed.some((m) => m.cls === 'brilliant'))
+
+// Finished games are reviewed quietly, one at a time, so the filter knows about them.
+const background = createReview()
+let checking: Promise<unknown> = Promise.resolve()
+function check(game: GameRecord) {
+  const name = fileOf(game)
+  checking = checking
+    .then(async () => note(name, await background.review(game, () => {})))
+    .catch((error) => say(`Could not check the game: ${error}`))
+}
 
 const say = (text: string) => (el('message').textContent = text)
 
@@ -50,7 +66,7 @@ function mark(id: string) {
   }
 }
 
-function review(game: GameRecord) {
+function review(game: GameRecord, name = fileOf(game)) {
   show('other')
   const bar = document.createElement('p')
   const exporter = document.createElement('button')
@@ -59,7 +75,7 @@ function review(game: GameRecord) {
   bar.append(exporter)
   const body = document.createElement('div')
   other.append(bar, body)
-  leave = mountReview(body, game)
+  leave = mountReview(body, game, (reviewed) => note(name, reviewed))
 }
 
 const importPgn = () =>
@@ -73,21 +89,31 @@ async function saved() {
   show('other')
   mark('saved')
   const here = screen
-  const filter = document.createElement('label')
-  const box = document.createElement('input')
-  box.type = 'checkbox'
-  box.checked = favoritesOnly
-  box.disabled = true // until the list has loaded
-  filter.append(box, ' Favorites only')
+  const filters = document.createElement('p')
+  const tick = (label: string, checked: boolean, set: (on: boolean) => void) => {
+    const wrap = document.createElement('label')
+    const box = document.createElement('input')
+    box.type = 'checkbox'
+    box.checked = checked
+    box.disabled = true // until the list has loaded
+    box.addEventListener('change', () => (set(box.checked), draw()))
+    wrap.append(box, ` ${label} `)
+    filters.append(wrap)
+  }
+  tick('Favorites only', favoritesOnly, (on) => (favoritesOnly = on))
+  tick('With brilliant moves', brilliantOnly, (on) => (brilliantOnly = on))
   const list = document.createElement('ul')
-  other.append(filter, list)
+  other.append(filters, list)
   await settled()
   const games = await listGames()
-  const starred = await favorites()
+  const starred = await marked('favorites')
+  const brilliant = await marked('brilliant')
   if (here !== screen) return // the user moved on while the files loaded
 
   function draw() {
-    const shown = games.filter((g) => !favoritesOnly || starred.has(g.name))
+    const shown = games.filter(
+      (g) => (!favoritesOnly || starred.has(g.name)) && (!brilliantOnly || brilliant.has(g.name)),
+    )
     list.replaceChildren(
       ...shown.map((entry) => {
         const item = document.createElement('li')
@@ -102,7 +128,7 @@ async function saved() {
           attempt('Could not save the favorite', async () => {
             star.disabled = true // a second click must see the new state
             const on = !starred.has(entry.name)
-            await setFavorite(entry.name, on)
+            await setMark('favorites', entry.name, on)
             if (on) starred.add(entry.name)
             else starred.delete(entry.name)
             if (favoritesOnly) draw()
@@ -116,17 +142,19 @@ async function saved() {
           const turns = Math.ceil(moves.length / 2)
           const button = document.createElement('button')
           // textContent, never HTML: these names come from files.
-          button.textContent = `${date}: ${white} vs ${black}, ${result === '*' ? 'unfinished' : result}, ${turns} ${turns === 1 ? 'move' : 'moves'}`
-          button.addEventListener('click', () => review(entry.game))
+          button.textContent = `${date}: ${white} vs ${black}, ${result === '*' ? 'unfinished' : result}, ${turns} ${turns === 1 ? 'move' : 'moves'}${brilliant.has(entry.name) ? ' !!' : ''}`
+          button.addEventListener('click', () => review(entry.game, entry.name))
           item.append(button)
         } else item.append(`${entry.name}: ${entry.error}`)
         return item
       }),
     )
-    if (!shown.length) list.textContent = favoritesOnly ? 'No favorites yet.' : 'No saved games yet.'
+    if (!shown.length)
+      list.textContent = brilliantOnly
+        ? 'No brilliant moves found yet. Finished and reviewed games are checked.'
+        : favoritesOnly ? 'No favorites yet.' : 'No saved games yet.'
   }
-  box.addEventListener('change', () => ((favoritesOnly = box.checked), draw()))
-  box.disabled = false
+  filters.querySelectorAll('input').forEach((box) => (box.disabled = false))
   draw()
 }
 
@@ -140,6 +168,7 @@ mountGame(el('game'), {
     lastGame = game
     el('last').hidden = false
     keep(game)
+    check(game)
   },
 })
 mark('play')

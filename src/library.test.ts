@@ -17,7 +17,7 @@ vi.mock('@tauri-apps/plugin-fs', () => ({
   },
 }))
 
-const { favorites, saveGame, setFavorite } = await import('./library')
+const { marked, saveGame, setMark } = await import('./library')
 
 describe('library', () => {
   beforeEach(() => disk.clear())
@@ -32,8 +32,9 @@ describe('library', () => {
   })
 
   it('remembers favorites', async () => {
-    await Promise.all([setFavorite('a.pgn', true), setFavorite('b.pgn', true)])
-    await setFavorite('a.pgn', false)
-    expect([...(await favorites())]).toEqual(['b.pgn'])
+    await Promise.all([setMark('favorites', 'a.pgn', true), setMark('favorites', 'b.pgn', true)])
+    await setMark('favorites', 'a.pgn', false)
+    expect([...(await marked('favorites'))]).toEqual(['b.pgn'])
+    expect((await marked('brilliant')).size).toBe(0)
   })
 })
