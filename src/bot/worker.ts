@@ -17,6 +17,7 @@ onmessage = async ({ data }) => {
     // No tokens means "just load".
     postMessage({ id, logits: tokens && (await run(tokens, botElo, playerElo)) })
   } catch (error) {
+    model = undefined // let the next request try loading again
     postMessage({ id, error: String(error) })
   }
 }
