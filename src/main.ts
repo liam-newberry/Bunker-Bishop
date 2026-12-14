@@ -41,6 +41,14 @@ function show(view: 'game' | 'other') {
   other.replaceChildren()
   el('game').hidden = view !== 'game'
   other.hidden = view === 'game'
+  mark(view === 'game' ? 'play' : '')
+}
+
+function mark(id: string) {
+  for (const button of app.querySelectorAll<HTMLElement>('nav button')) {
+    if (button.dataset.id === id) button.setAttribute('aria-current', 'page')
+    else button.removeAttribute('aria-current')
+  }
 }
 
 function review(game: GameRecord) {
@@ -57,6 +65,7 @@ function review(game: GameRecord) {
 
 async function saved() {
   show('other')
+  mark('saved')
   const here = screen
   const opener = document.createElement('button')
   opener.textContent = 'Open a PGN file…'
@@ -96,6 +105,7 @@ mountGame(el('game'), {
     attempt('Could not save the game', () => (saving = saveGame(game)))
   },
 })
+mark('play')
 el('play').addEventListener('click', () => (say(''), show('game')))
 el('saved').addEventListener('click', () => attempt('Could not list games', saved))
 el('last').addEventListener('click', () => lastGame && review(lastGame))
