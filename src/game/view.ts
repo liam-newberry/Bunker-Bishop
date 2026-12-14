@@ -25,6 +25,8 @@ export interface GameDeps {
   bot: Bot
   thinkTime: ThinkTime
   onGameEnd?: (game: GameRecord) => void
+  /** After each move, so unfinished games can be kept. */
+  onMove?: (game: GameRecord) => void
 }
 
 const chips = (name: string, values: string[], checked: string) =>
@@ -81,6 +83,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
   })
   let game: Game | undefined
   let reported = false
+  let movesSeen = 0
 
   function render() {
     if (!game) return
@@ -116,6 +119,10 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
       el(`${row}-material`).textContent = lead > 0 ? `${captured} +${lead}` : captured
     }
     renderClocks()
+    if (record.moves.length > movesSeen) {
+      movesSeen = record.moves.length
+      if (!game.over) deps.onMove?.(record)
+    }
     if (game.over && !reported) {
       reported = true
       if (promotion.open) promotion.close()
@@ -156,6 +163,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     const playerColor = (choice === 'Random' ? (Math.random() < 0.5 ? 'White' : 'Black') : choice).toLowerCase() as Color
     const botElo = Number(data.get('elo'))
     reported = false
+    movesSeen = 0
     game = undefined
     el('top-material').textContent = el('bottom-material').textContent = ''
     ground.cancelPremove()

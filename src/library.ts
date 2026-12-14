@@ -8,11 +8,41 @@ const DIR = 'games'
 const inAppData = { baseDir: BaseDirectory.AppData }
 const PGN = [{ name: 'Chess game', extensions: ['pgn'] }]
 
-export async function saveGame(game: GameRecord) {
-  await mkdir(DIR, { ...inAppData, recursive: true })
+const FAVORITES = 'favorites.json'
+const names = new WeakMap<GameRecord, string>() // so each game keeps one file
+let writes: Promise<void> = Promise.resolve()
+
+/** Writes run one at a time, so an older copy of a game can't land last. */
+const queue = (write: () => Promise<void>) => (writes = writes.catch(() => {}).then(write))
+
+/** Resolves once everything asked for so far is on disk (errors go to the caller of the write). */
+export const settled = () => writes.catch(() => {})
+
+/** Call after every move: it rewrites the same file. */
+export function saveGame(game: GameRecord) {
   // Sorts by time, and is a legal file name everywhere.
-  const name = `${new Date().toISOString().replace(/[:.]/g, '-')}.pgn`
-  await writeTextFile(`${DIR}/${name}`, toPgn(game), inAppData)
+  const name = names.get(game) ?? `${new Date().toISOString().replace(/[:.]/g, '-')}.pgn`
+  names.set(game, name)
+  const text = toPgn(game) // copied now; the game keeps changing
+  return queue(async () => {
+    await mkdir(DIR, { ...inAppData, recursive: true })
+    await writeTextFile(`${DIR}/${name}`, text, inAppData)
+  })
+}
+
+export async function favorites(): Promise<Set<string>> {
+  if (!(await exists(FAVORITES, inAppData))) return new Set()
+  return new Set(JSON.parse(await readTextFile(FAVORITES, inAppData)))
+}
+
+export function setFavorite(name: string, on: boolean) {
+  return queue(async () => {
+    const all = await favorites()
+    if (on) all.add(name)
+    else all.delete(name)
+    await mkdir('', { ...inAppData, recursive: true })
+    await writeTextFile(FAVORITES, JSON.stringify([...all]), inAppData)
+  })
 }
 
 /** Newest first. A file that can't be read is listed with its error. */

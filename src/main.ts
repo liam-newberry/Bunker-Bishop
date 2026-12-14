@@ -1,6 +1,6 @@
 import { createBot } from './bot/bot'
 import { mountGame } from './game/view'
-import { exportGame, listGames, openGame, saveGame } from './library'
+import { exportGame, favorites, listGames, openGame, saveGame, setFavorite, settled } from './library'
 import { mountReview } from './review/view'
 import { thinkTime } from './timing/timing'
 import type { GameRecord } from './types'
@@ -11,6 +11,7 @@ app.innerHTML = `
   <nav>
     <button data-id="play">Play</button>
     <button data-id="saved">Saved games</button>
+    <button data-id="import">Import PGN…</button>
     <button data-id="last" hidden>Review last game</button>
     <span data-id="message" role="alert"></span>
   </nav>
@@ -21,7 +22,7 @@ const other = el('other')
 let leave: (() => void) | undefined
 let lastGame: GameRecord | undefined
 let screen = 0
-let saving: Promise<void> = Promise.resolve()
+let favoritesOnly = false
 
 const say = (text: string) => (el('message').textContent = text)
 
@@ -61,49 +62,85 @@ function review(game: GameRecord) {
   leave = mountReview(body, game)
 }
 
+const importPgn = () =>
+  attempt('Could not open', async () => {
+    const here = screen
+    const game = await openGame()
+    if (game && here === screen) review(game)
+  })
+
 async function saved() {
   show('other')
   mark('saved')
   const here = screen
-  const opener = document.createElement('button')
-  opener.textContent = 'Open a PGN file…'
-  opener.addEventListener('click', () =>
-    attempt('Could not open', async () => {
-      const game = await openGame()
-      if (game && here === screen) review(game)
-    }),
-  )
+  const filter = document.createElement('label')
+  const box = document.createElement('input')
+  box.type = 'checkbox'
+  box.checked = favoritesOnly
+  filter.append(box, ' Favorites only')
   const list = document.createElement('ul')
-  other.append(opener, list) // the opener works even if listing fails
-  await saving.catch(() => {}) // its error is already shown
+  other.append(filter, list)
+  await settled()
   const games = await listGames()
+  const starred = await favorites()
   if (here !== screen) return // the user moved on while the files loaded
-  for (const entry of games) {
-    const item = document.createElement('li')
-    if (entry.game) {
-      const { white, black, result, date, moves } = entry.game
-      const turns = Math.ceil(moves.length / 2)
-      const button = document.createElement('button')
-      // textContent, never HTML: these names come from files.
-      button.textContent = `${date}: ${white} vs ${black}, ${result}, ${turns} ${turns === 1 ? 'move' : 'moves'}`
-      button.addEventListener('click', () => review(entry.game))
-      item.append(button)
-    } else item.textContent = `${entry.name}: ${entry.error}`
-    list.append(item)
+
+  function draw() {
+    const shown = games.filter((g) => !favoritesOnly || starred.has(g.name))
+    list.replaceChildren(
+      ...shown.map((entry) => {
+        const item = document.createElement('li')
+        const star = document.createElement('button')
+        const paint = () => {
+          const on = starred.has(entry.name)
+          star.textContent = on ? '★' : '☆'
+          star.setAttribute('aria-pressed', String(on))
+        }
+        star.setAttribute('aria-label', 'Favorite')
+        star.addEventListener('click', () =>
+          attempt('Could not save the favorite', async () => {
+            const on = !starred.has(entry.name)
+            await setFavorite(entry.name, on)
+            if (on) starred.add(entry.name)
+            else starred.delete(entry.name)
+            if (favoritesOnly) draw()
+            else paint()
+          }),
+        )
+        paint()
+        item.append(star)
+        if (entry.game) {
+          const { white, black, result, date, moves } = entry.game
+          const turns = Math.ceil(moves.length / 2)
+          const button = document.createElement('button')
+          // textContent, never HTML: these names come from files.
+          button.textContent = `${date}: ${white} vs ${black}, ${result === '*' ? 'unfinished' : result}, ${turns} ${turns === 1 ? 'move' : 'moves'}`
+          button.addEventListener('click', () => review(entry.game))
+          item.append(button)
+        } else item.append(`${entry.name}: ${entry.error}`)
+        return item
+      }),
+    )
+    if (!shown.length) list.textContent = favoritesOnly ? 'No favorites yet.' : 'No saved games yet.'
   }
-  if (!games.length) list.textContent = 'No saved games yet.'
+  box.addEventListener('change', () => ((favoritesOnly = box.checked), draw()))
+  draw()
 }
+
+const keep = (game: GameRecord) => attempt('Could not save the game', () => saveGame(game))
 
 mountGame(el('game'), {
   bot: createBot(),
   thinkTime,
+  onMove: keep,
   onGameEnd(game) {
     lastGame = game
     el('last').hidden = false
-    attempt('Could not save the game', () => (saving = saveGame(game)))
+    keep(game)
   },
 })
 mark('play')
 el('play').addEventListener('click', () => (say(''), show('game')))
+el('import').addEventListener('click', importPgn)
 el('saved').addEventListener('click', () => attempt('Could not list games', saved))
 el('last').addEventListener('click', () => lastGame && review(lastGame))
