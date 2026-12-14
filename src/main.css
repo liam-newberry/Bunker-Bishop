@@ -1,4 +1,7 @@
-nav { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; }
+nav { display: flex; gap: 4px; align-items: center; margin-bottom: 16px; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+nav button { background: none; border-color: transparent; color: var(--muted); }
+nav button[aria-current='page'] { background: var(--raised); color: #e8e6e3; }
+nav [data-id='message'] { margin-left: auto; color: #ff8a80; }
 [hidden] { display: none !important; }
-[data-id='game'] .board, .review .board { width: min(calc(100vh - 180px), 55vw); }
-ul { list-style: none; padding: 0; display: grid; gap: 4px; justify-items: start; }
+[data-id='other'] > ul { list-style: none; padding: 0; display: grid; gap: 6px; max-width: 520px; }
+[data-id='other'] > ul button { width: 100%; text-align: left; }
