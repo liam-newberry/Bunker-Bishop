@@ -8,14 +8,15 @@ import { winPercent } from './analyse'
 import { Chess } from 'chessops/chess'
 import { INITIAL_BOARD_FEN, makeFen, parseFen } from 'chessops/fen'
 import { parseUci } from 'chessops/util'
+import { playMove } from '../sound'
+import { icon, iconShapes } from './icons'
 import { gameRating } from './rating'
 import { createReview } from './review'
 import './review.css'
 
-const MARKS: Record<MoveClass, string> = {
-  brilliant: '!!', great: '!', best: '★', excellent: '✓', good: '', book: '≡',
-  inaccuracy: '?!', mistake: '?', miss: '✗', blunder: '??',
-}
+const ORDER: MoveClass[] = [
+  'brilliant', 'great', 'best', 'excellent', 'good', 'book', 'inaccuracy', 'mistake', 'miss', 'blunder',
+]
 
 /** Draws the review into `root`. Call the returned function before removing it. */
 export function mountReview(
@@ -55,7 +56,9 @@ export function mountReview(
   let current = -1 // the move on the board; -1 is the starting position
 
   function show(i: number) {
-    current = Math.max(-1, Math.min(results.length - 1, i))
+    const to = Math.max(-1, Math.min(results.length - 1, i))
+    if (to !== current && to >= 0) playMove(game.moves[to].san)
+    current = to
     const move = game.moves[current]
     const best = results[current]?.bestUci
     ground.set({
@@ -64,7 +67,13 @@ export function mountReview(
     })
     // The arrow is Stockfish's choice for whoever moves next.
     const next = results[current + 1]?.bestUci
-    ground.setAutoShapes(next ? [{ orig: square(next, 0), dest: square(next, 2), brush: 'green' }] : [])
+    ground.setAutoShapes([
+      ...(next ? [{ orig: square(next, 0), dest: square(next, 2), brush: 'green' }] : []),
+      // The grade sits on the corner of the square the piece landed on.
+      ...(move
+        ? [{ orig: square(move.uci, 2), customSvg: { html: `<g transform="translate(60 0) scale(0.4)">${iconShapes(results[current].cls)}</g>` } }]
+        : []),
+    ])
     if (!move) el('status').textContent = 'Start. Use the arrow keys.'
     else {
       const { cls } = results[current]
@@ -114,19 +123,20 @@ export function mountReview(
     el('opening').textContent = opening ? `Opening: ${opening}` : ''
     const count = (cls: MoveClass, parity: number) =>
       reviewed.filter((m, i) => m.cls === cls && i % 2 === parity).length
-    // Class names and numbers only, so this is safe as HTML.
+    // Our icons, class names and numbers only, so this is safe as HTML.
     el('counts').innerHTML =
       '<tr><th></th><th>White</th><th>Black</th></tr>' +
-      (Object.keys(MARKS) as MoveClass[])
-        .filter((cls) => reviewed.some((m) => m.cls === cls))
-        .map((cls) => `<tr class="${cls}"><th>${MARKS[cls]} ${cls}</th><td>${count(cls, white)}</td><td>${count(cls, 1 - white)}</td></tr>`)
+      ORDER.filter((cls) => reviewed.some((m) => m.cls === cls))
+        .map((cls) => `<tr class="${cls}"><th>${icon(cls)} ${cls}</th><td>${count(cls, white)}</td><td>${count(cls, 1 - white)}</td></tr>`)
         .join('')
 
     el('moves').replaceChildren(
       ...reviewed.map((m, i) => {
         const item = document.createElement('li')
         const button = document.createElement('button')
-        button.textContent = `${game.moves[i].san} ${MARKS[m.cls]}` // text, never HTML: SAN can come from a file
+        button.innerHTML = icon(m.cls)
+        button.append(` ${game.moves[i].san}`) // as text: SAN can come from a file
+        button.setAttribute('aria-label', `${game.moves[i].san}, ${m.cls}`)
         button.className = m.cls
         button.addEventListener('click', () => show(i))
         item.append(button)
