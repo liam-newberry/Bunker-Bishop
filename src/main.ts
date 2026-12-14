@@ -2,11 +2,9 @@ import { createBot } from './bot/bot'
 import { mountGame } from './game/view'
 import { exportGame, listGames, openGame, saveGame } from './library'
 import { mountReview } from './review/view'
-import type { GameRecord, ThinkTime } from './types'
+import { thinkTime } from './timing/timing'
+import type { GameRecord } from './types'
 import './main.css'
-
-// Stand-in until T6: a short pause that shrinks as the clock runs down.
-const thinkTime: ThinkTime = ({ clockMs }) => Math.min(500 + Math.random() * 2500, clockMs / 30)
 
 const app = document.getElementById('app')!
 app.innerHTML = `
