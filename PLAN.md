@@ -151,13 +151,13 @@ Stop: if either engine can't run in the window, stop and report. Do not start T1
 
 ### T1: Board and game (`src/game/`)
 
-- [ ] `chessground` board, legal moves only (from `chessops`), promotion picker.
-- [ ] Choose color, rating (600 to 2600) and time control: 1+0, 3+2, 5+0, 10+0, 15+10.
-- [ ] Clocks with increment, loss on time, checkmate and draw rules, resign, new game.
-- [ ] Takes `Bot` and `ThinkTime` as arguments. Test with a random-move fake.
-- [ ] Bot waits the `ThinkTime` value, minus the time the model took.
-- [ ] Ignore a late bot answer after new game or resign.
-- [ ] Keyboard move entry (type `e2e4`) for accessibility.
+- [x] `chessground` board, legal moves only (from `chessops`), promotion picker.
+- [x] Choose color, rating (600 to 2600) and time control: 1+0, 3+2, 5+0, 10+0, 15+10.
+- [x] Clocks with increment, loss on time, checkmate and draw rules, resign, new game.
+- [x] Takes `Bot` and `ThinkTime` as arguments. Test with a random-move fake.
+- [x] Bot waits the `ThinkTime` value, minus the time the model took.
+- [x] Ignore a late bot answer after new game or resign.
+- [x] Keyboard move entry (type `e2e4`) for accessibility.
 
 Accept: tests for clock math, loss on time, threefold repetition, stale bot answer. A full game vs. the fake finishes.
 

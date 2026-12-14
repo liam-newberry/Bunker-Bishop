@@ -1,0 +1,7 @@
+body { margin: 0; padding: 16px; font: 15px system-ui, sans-serif; background: #161512; color: #ddd; }
+.game { display: flex; gap: 24px; align-items: flex-start; }
+.board { width: min(calc(100vh - 110px), 60vw); aspect-ratio: 1; }
+.clock { font-size: 22px; font-variant-numeric: tabular-nums; padding: 4px 0; }
+.panel { display: grid; gap: 12px; min-width: 220px; }
+.panel form { display: grid; gap: 8px; }
+.moves { max-height: 40vh; overflow: auto; margin: 0; }
