@@ -19,6 +19,23 @@ import type { FromPgn, GameRecord, MoveRecord, ToPgn } from '../types'
 
 const MAX_BYTES = 1024 * 1024
 const RESULTS = ['1-0', '0-1', '1/2-1/2', '*'] as const
+const SAN = /^([NBRQK]?[a-h]?[1-8]?x?[a-h][1-8](=?[NBRQ])?|[O0]-[O0](-[O0])?)[+#]?[!?]*$/
+
+/** chessops silently skips text it can't read, so look for it ourselves. */
+function checkMovetext(text: string) {
+  let rest = text.replace(/^﻿/, '').replace(/^\s*(\[.*\]\s*$|%.*$)/gm, '').replace(/\{[^}]*\}|;.*$/gm, ' ')
+  // Drop variations, innermost first.
+  for (let previous = ''; previous !== rest; ) {
+    previous = rest
+    rest = rest.replace(/\([^()]*\)/g, ' ')
+  }
+  // Only the first game is read; it ends at its result.
+  for (const token of rest.replace(/\d+\.+|\$\d+/g, ' ').split(/\s+/)) {
+    if (/^(1-0|0-1|1\/2-1\/2|\*)$/.test(token)) return
+    if (token && !/^[!?]+$/.test(token) && !SAN.test(token)) throw new Error(`Can't read this file at: ${token.slice(0, 20)}`)
+  }
+}
+
 const tenths = (ms: number) => Math.round(ms / 100) / 10
 
 export const toPgn: ToPgn = (game) => {
@@ -30,7 +47,7 @@ export const toPgn: ToPgn = (game) => {
     ['White', game.white],
     ['Black', game.black],
     ['Result', game.result],
-    ['TimeControl', baseMs ? `${baseMs / 1000}+${incrementMs / 1000}` : '-'],
+    ['TimeControl', baseMs || incrementMs ? `${baseMs / 1000}+${incrementMs / 1000}` : '-'],
   ])
   if (game.moves.length) {
     const start = Chess.fromSetup(parseFen(game.moves[0].fenBefore).unwrap()).unwrap()
@@ -58,6 +75,7 @@ export const fromPgn: FromPgn = (text) => {
   if (start.isErr) throw new Error('The starting position in this file is invalid')
   const pos = start.value
 
+  checkMovetext(text)
   const moves: MoveRecord[] = []
   for (const node of pgn.moves.mainline()) {
     const move = parseSan(pos, node.san) as NormalMove | undefined
@@ -75,7 +93,8 @@ export const fromPgn: FromPgn = (text) => {
       elapsedMs: Math.round(seconds('emt') * 1000),
     })
   }
-  if (!moves.length) throw new Error('No chess moves found in this file')
+  // A game can end before the first move (resignation, time).
+  if (!moves.length && !pgn.headers.has('Result')) throw new Error('No chess moves found in this file')
 
   const [base, increment] = (pgn.headers.get('TimeControl') ?? '').split('+').map(Number)
   return {

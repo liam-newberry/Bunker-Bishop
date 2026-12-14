@@ -37,9 +37,21 @@ describe('pgn', () => {
     expect(fromPgn('1. d4 d5 *').moves.map((m) => [m.clockMs, m.elapsedMs])).toEqual([[0, 0], [0, 0]])
   })
 
+  it('round-trips a game with no moves and an increment-only clock', () => {
+    const game = fromPgn('[Result "0-1"]\n\n0-1')
+    game.timeControl = { baseMs: 0, incrementMs: 2000 }
+    expect(fromPgn(toPgn(game))).toEqual(game)
+  })
+
+  it('reads variations, comments and a second game', () => {
+    const text = '[Event "x"]\n\n1. e4 $1 (1. d4 (1. c4) d5) e5 ; note\n2. Nf3!? *\n\n[Event "y"]\n\n1. zz *'
+    expect(fromPgn(text).moves.map((m) => m.san)).toEqual(['e4', 'e5', 'Nf3'])
+  })
+
   it('rejects bad files with a clear message', () => {
     expect(() => fromPgn('')).toThrow('No chess')
-    expect(() => fromPgn('not a chess file')).toThrow('No chess')
+    expect(() => fromPgn('not a chess file')).toThrow(/No chess|read/)
+    expect(() => fromPgn('1. e4 e5 2. e9 *')).toThrow('e9')
     expect(() => fromPgn('1. e4 e5 2. Ke3 *')).toThrow('Illegal move Ke3')
     expect(() => fromPgn('[Variant "Atomic"]\n\n1. e4 *')).toThrow('variant')
     expect(() => fromPgn(`1. e4 {${'x'.repeat(1024 * 1024)}} *`)).toThrow('1 MB')
