@@ -86,7 +86,9 @@ export function mountReview(
         : []),
     ])
     // Before the first move White is a touch ahead (about +0.2).
-    const cp = current < 0 ? 20 : results[current].cpWhite
+    // A custom start position has no known score before its first move.
+    const start = game.moves[0]?.fenBefore.startsWith(INITIAL_BOARD_FEN) ? 20 : 0
+    const cp = current < 0 ? start : results[current].cpWhite
     el('fill').style.height = `${winPercent(cp)}%`
     el('score').textContent = Math.abs(cp) >= 10_000 ? '#' : `${cp > 0 ? '+' : ''}${(cp / 100).toFixed(1)}`
     const at = String(current < 0 ? 0 : (current / Math.max(1, results.length - 1)) * 100)
