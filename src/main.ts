@@ -8,16 +8,25 @@ import type { GameRecord, ReviewedMove } from './types'
 import './main.css'
 
 const app = document.getElementById('app')!
+// Our own line icons for the sidebar.
+const glyph = (d: string) =>
+  `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`
+
 app.innerHTML = `
-  <nav>
-    <button data-id="play">Play</button>
-    <button data-id="saved">Saved games</button>
-    <button data-id="import">Import PGN…</button>
-    <button data-id="last" hidden>Review last game</button>
+  <aside>
+    <div class="brand">${glyph('M7 20h10M8 20l1-8M16 20l-1-8M7 12h10M7 12V5h2.5v2h1.2V5h2.6v2h1.2V5H17v7')} chess-bot</div>
+    <nav>
+      <button data-id="play">${glyph('M7 5l12 7-12 7z')} Play</button>
+      <button data-id="saved">${glyph('M6 4h12v16l-6-4-6 4z')} Saved games</button>
+      <button data-id="import">${glyph('M12 4v11M7 10l5 5 5-5M5 20h14')} Import PGN…</button>
+      <button data-id="last" hidden>${glyph('M4 20V11M12 20V4M20 20v-6')} Review last game</button>
+    </nav>
     <span data-id="message" role="alert"></span>
-  </nav>
-  <section data-id="game"></section>
-  <section data-id="other" hidden></section>`
+  </aside>
+  <div class="screen">
+    <section data-id="game"></section>
+    <section data-id="other" hidden></section>
+  </div>`
 const el = (id: string) => app.querySelector<HTMLElement>(`[data-id="${id}"]`)!
 const other = el('other')
 let leave: (() => void) | undefined
@@ -68,16 +77,15 @@ function mark(id: string) {
 
 function review(game: GameRecord, name = fileOf(game)) {
   show('other')
-  const bar = document.createElement('p')
   const exporter = document.createElement('button')
   exporter.textContent = 'Export PGN'
   exporter.addEventListener('click', () => attempt('Could not export', () => exportGame(game)))
-  bar.append(exporter)
   const body = document.createElement('div')
-  other.append(bar, body)
+  other.append(body)
   leave = mountReview(body, game, (reviewed) =>
     attempt('Could not tag the game', async () => note(name, reviewed)),
   )
+  body.querySelector('.report')!.append(exporter)
 }
 
 const importPgn = () =>

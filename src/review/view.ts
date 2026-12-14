@@ -26,20 +26,31 @@ export function mountReview(
 ) {
   root.innerHTML = `
     <div class="review">
-      <div class="board" data-id="board"></div>
-      <div class="panel">
-        <p data-id="status" role="status">Starting Stockfish…</p>
-        <svg data-id="graph" viewBox="0 0 100 100" preserveAspectRatio="none" role="img"
+      <div class="evalbar" aria-hidden="true"><div data-id="fill"></div><span data-id="score"></span></div>
+      <div class="column">
+        <div class="player"><span class="who"><span class="avatar">B</span><span data-id="black-top"></span></span></div>
+        <div class="board" data-id="board"></div>
+        <div class="player"><span class="who"><span class="avatar">W</span><span data-id="white-bottom"></span></span></div>
+        <div class="strip">
+          <button data-id="prev" aria-label="Previous move">‹</button>
+          <ol data-id="moves"></ol>
+          <button data-id="next" aria-label="Next move">›</button>
+        </div>
+      </div>
+      <div class="panel report">
+        <p class="status" data-id="status" role="status">Starting Stockfish…</p>
+        <svg class="graph" data-id="graph" viewBox="0 0 100 100" preserveAspectRatio="none" role="img"
           aria-label="White's winning chances over the game"></svg>
-        <p data-id="summary"></p>
-        <p data-id="rating"></p>
         <p data-id="opening"></p>
         <table data-id="counts"></table>
-        <ol data-id="moves"></ol>
+        <button class="primary" data-id="start" disabled>Start review</button>
       </div>
     </div>`
   const el = (id: string) => root.querySelector<HTMLElement>(`[data-id="${id}"]`)!
   const ground = Chessground(el('board'), { viewOnly: true })
+  // textContent: these names come from files.
+  el('white-bottom').textContent = game.white
+  el('black-top').textContent = game.black
   const { review, cancel } = createReview()
   let closed = false
 
@@ -74,6 +85,13 @@ export function mountReview(
         ? [{ orig: square(move.uci, 2), customSvg: { html: `<g transform="translate(60 0) scale(0.4)">${iconShapes(results[current].cls)}</g>` } }]
         : []),
     ])
+    // Before the first move White is a touch ahead (about +0.2).
+    const cp = current < 0 ? 20 : results[current].cpWhite
+    el('fill').style.height = `${winPercent(cp)}%`
+    el('score').textContent = Math.abs(cp) >= 10_000 ? '#' : `${cp > 0 ? '+' : ''}${(cp / 100).toFixed(1)}`
+    const at = String(current < 0 ? 0 : (current / Math.max(1, results.length - 1)) * 100)
+    el('graph').querySelector('.cursor')?.setAttribute('x1', at)
+    el('graph').querySelector('.cursor')?.setAttribute('x2', at)
     if (!move) el('status').textContent = 'Start. Use the arrow keys.'
     else {
       const { cls } = results[current]
@@ -82,7 +100,7 @@ export function mountReview(
     }
     el('moves').querySelectorAll('button').forEach((b, n) => {
       b.setAttribute('aria-current', String(n === current))
-      if (n === current) b.scrollIntoView({ block: 'nearest' })
+      if (n === current) b.scrollIntoView({ block: 'nearest', inline: 'center' })
     })
   }
 
@@ -106,36 +124,52 @@ export function mountReview(
     const dots = reviewed.map((m, i) => `${x(i)},${100 - winPercent(m.cpWhite)}`)
     // One move is drawn as a flat line, so it can be seen.
     const points = (dots.length === 1 ? [dots[0], `100,${dots[0].split(',')[1]}`] : dots).join(' ')
-    el('graph').innerHTML = `<line x1="0" y1="50" x2="100" y2="50" /><polyline points="${points}" />`
+    // A grade dot is a zero-length line: it stays round when the graph stretches.
+    const marks = reviewed
+      .map((m, i) =>
+        ['brilliant', 'great', 'mistake', 'miss', 'blunder'].includes(m.cls)
+          ? `<path class="dot ${m.cls}" d="M${x(i)} ${100 - winPercent(m.cpWhite)}h0"/>`
+          : '',
+      )
+      .join('')
+    el('graph').innerHTML =
+      `<polygon points="0,100 ${points} 100,100"/><line class="middle" x1="0" y1="50" x2="100" y2="50"/>` +
+      `<line class="cursor" x1="0" y1="0" x2="0" y2="100"/>${marks}`
 
     const white = game.moves[0]?.fenBefore.split(' ')[1] === 'b' ? 1 : 0
     const average = (parity: number) => {
       const side = reviewed.filter((_, i) => i % 2 === parity)
-      return side.length ? `${(side.reduce((s, m) => s + m.accuracy, 0) / side.length).toFixed(1)}%` : '-'
+      return side.length ? (side.reduce((s, m) => s + m.accuracy, 0) / side.length).toFixed(1) : '-'
     }
-    el('summary').textContent = `Accuracy: White ${average(white)}, Black ${average(1 - white)}`
-
     const custom = !game.moves[0]?.fenBefore.startsWith(INITIAL_BOARD_FEN)
-    const rating = (side: 'white' | 'black') => gameRating(reviewed, side, white === 1, custom) ?? 'too short'
-    el('rating').textContent = `Game rating (estimate): White ${rating('white')}, Black ${rating('black')}`
+    const rating = (side: 'white' | 'black') => gameRating(reviewed, side, white === 1, custom) ?? '-'
 
     const opening = reviewed.map((m) => m.opening).filter(Boolean).pop()
-    el('opening').textContent = opening ? `Opening: ${opening}` : ''
+    el('opening').textContent = opening ?? ''
     const count = (cls: MoveClass, parity: number) =>
       reviewed.filter((m, i) => m.cls === cls && i % 2 === parity).length
+    const boxes = (label: string, w: unknown, b: unknown) =>
+      `<tr class="boxes"><td><b>${w}</b></td><th>${label}</th><td><b>${b}</b></td></tr>`
     // Our icons, class names and numbers only, so this is safe as HTML.
     el('counts').innerHTML =
-      '<tr><th></th><th>White</th><th>Black</th></tr>' +
-      ORDER.filter((cls) => reviewed.some((m) => m.cls === cls))
-        .map((cls) => `<tr class="${cls}"><th>${icon(cls)} ${cls}</th><td>${count(cls, white)}</td><td>${count(cls, 1 - white)}</td></tr>`)
-        .join('')
+      '<tr class="sides"><td>White</td><th></th><td>Black</td></tr>' +
+      boxes('Accuracy', average(white), average(1 - white)) +
+      ORDER.map((cls) => {
+        const cell = (parity: number) => {
+          const n = count(cls, parity)
+          return `<td class="${n ? cls : 'none'}">${n}</td>`
+        }
+        return `<tr>${cell(white)}<th>${icon(cls)} ${cls}</th>${cell(1 - white)}</tr>`
+      }).join('') +
+      boxes('Game rating (estimate)', rating('white'), rating('black'))
+    ;(el('start') as HTMLButtonElement).disabled = !reviewed.length
 
     el('moves').replaceChildren(
       ...reviewed.map((m, i) => {
         const item = document.createElement('li')
         const button = document.createElement('button')
-        button.innerHTML = icon(m.cls)
-        button.append(` ${game.moves[i].san}`) // as text: SAN can come from a file
+        button.append(`${game.moves[i].san} `) // as text: SAN can come from a file
+        button.insertAdjacentHTML('beforeend', icon(m.cls))
         button.setAttribute('aria-label', `${game.moves[i].san}, ${m.cls}`)
         button.className = m.cls
         button.addEventListener('click', () => show(i))
@@ -146,6 +180,15 @@ export function mountReview(
     if (reviewed.length) show(-1)
     else el('status').textContent = 'No moves to review'
   }
+
+  el('prev').addEventListener('click', () => results.length && show(current - 1))
+  el('next').addEventListener('click', () => results.length && show(current + 1))
+  el('start').addEventListener('click', () => show(0))
+  el('graph').addEventListener('click', (event) => {
+    if (!results.length) return
+    const { left, width } = el('graph').getBoundingClientRect()
+    show(Math.round(((event.clientX - left) / width) * (results.length - 1)))
+  })
 
   review(game, (done, total) => {
     if (!closed) el('status').textContent = `Reviewing ${done} of ${total}…`
