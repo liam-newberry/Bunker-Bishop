@@ -40,6 +40,13 @@ describe('Game', () => {
     expect(game.playerMove('e2e4')).toBe(false)
   })
 
+  it('keeps the used time when the player resigns', async () => {
+    const game = start(scripted([]))
+    await vi.advanceTimersByTimeAsync(5000)
+    game.resign()
+    expect(game.timeLeft('white')).toBe(55_000)
+  })
+
   it('draws by threefold repetition', async () => {
     const game = start(scripted(['g8f6', 'f6g8', 'g8f6', 'f6g8']))
     await play(game, ['g1f3', 'f3g1', 'g1f3', 'f3g1'])

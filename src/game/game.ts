@@ -43,7 +43,7 @@ export class Game {
       white: playerColor === 'white' ? 'You' : botName,
       black: playerColor === 'black' ? 'You' : botName,
       result: '*',
-      date: new Date().toISOString().slice(0, 10).replaceAll('-', '.'),
+      date: new Date().toLocaleDateString('sv').replaceAll('-', '.'), // local day
     }
     this.flagTimer = setInterval(() => this.checkFlag(), 100)
     void this.botTurn()
@@ -123,6 +123,7 @@ export class Game {
   }
 
   private finish(winner: Color | undefined, reason: string) {
+    this.clock[this.pos.turn] = this.timeLeft(this.pos.turn) // keep the time already used
     this.record.result = winner === 'white' ? '1-0' : winner === 'black' ? '0-1' : '1/2-1/2'
     this.reason = reason
     clearTimeout(this.botTimer)
