@@ -1,0 +1,12 @@
+.review { display: flex; gap: 24px; align-items: flex-start; }
+.review .board { width: min(calc(100vh - 60px), 55vw); aspect-ratio: 1; }
+.review .panel { min-width: 240px; }
+.review [data-id='graph'] { width: 100%; height: 90px; background: #262421; }
+.review [data-id='graph'] * { fill: none; stroke: #ddd; vector-effect: non-scaling-stroke; }
+.review [data-id='graph'] line { opacity: 0.3; }
+.review ol { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 0; list-style: none; max-height: 50vh; overflow: auto; }
+.review ol button { width: 100%; text-align: left; }
+.review button[aria-current='true'] { outline: 2px solid #8ab4f8; }
+.review .inaccuracy { color: #1c6e8c; }
+.review .mistake { color: #a65f00; }
+.review .blunder { color: #b00020; }
