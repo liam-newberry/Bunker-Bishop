@@ -60,6 +60,12 @@ describe('analyse', () => {
     expect(reviewed[3]).toMatchObject({ cpWhite: -MATE, winDrop: 0 })
   })
 
+  it('scores a threefold repetition as a draw', async () => {
+    const back = ['g1f3', 'g8f6', 'f3g1', 'f6g8']
+    const reviewed = await analyse(fromUci([...back, ...back]), { evaluate: async () => ({ cp: 300, best: '' }) }, () => {})
+    expect(reviewed[7].cpWhite).toBeCloseTo(0)
+  })
+
   it('finds the blunder with the real Stockfish', { timeout: 60_000 }, async () => {
     const process_ = spawn('node', ['node_modules/stockfish/bin/stockfish-19-lite-single.js'])
     const t: Transport = {

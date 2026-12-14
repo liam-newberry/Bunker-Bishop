@@ -30,13 +30,18 @@ export async function analyse(
   last.play(parseUci(game.moves[game.moves.length - 1].uci)!)
   fens.push(makeFen(last.toSetup()))
 
+  // A FEN has no history, so spot a threefold or fifty-move draw at the end here.
+  const key = (fen: string) => fen.split(' ').slice(0, 4).join(' ')
+  const final = fens[fens.length - 1]
+  const drawn = fens.filter((f) => key(f) === key(final)).length >= 3 || last.halfmoves >= 100
+
   const evaluations: Evaluation[] = []
-  for (const fen of fens) {
+  for (const [i, fen] of fens.entries()) {
     const pos = position(fen)
     // A finished position needs no search: mated, or drawn.
-    evaluations.push(
-      pos.isEnd() ? { cp: pos.isCheckmate() ? -MATE : 0, best: '' } : await engine.evaluate(fen),
-    )
+    if (pos.isEnd()) evaluations.push({ cp: pos.isCheckmate() ? -MATE : 0, best: '' })
+    else if (drawn && i === fens.length - 1) evaluations.push({ cp: 0, best: '' })
+    else evaluations.push(await engine.evaluate(fen))
     onProgress(evaluations.length, fens.length)
   }
 

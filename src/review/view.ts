@@ -41,7 +41,9 @@ export function mountReview(root: HTMLElement, game: GameRecord) {
 
   function draw(reviewed: ReviewedMove[]) {
     const x = (i: number) => (i / Math.max(1, reviewed.length - 1)) * 100
-    const points = reviewed.map((m, i) => `${x(i)},${100 - winPercent(m.cpWhite)}`).join(' ')
+    const dots = reviewed.map((m, i) => `${x(i)},${100 - winPercent(m.cpWhite)}`)
+    // One move is drawn as a flat line, so it can be seen.
+    const points = (dots.length === 1 ? [dots[0], `100,${dots[0].split(',')[1]}`] : dots).join(' ')
     el('graph').innerHTML = `<line x1="0" y1="50" x2="100" y2="50" /><polyline points="${points}" />`
 
     const white = game.moves[0]?.fenBefore.split(' ')[1] === 'b' ? 1 : 0
