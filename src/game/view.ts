@@ -92,6 +92,8 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     ground.set({
       fen: makeFen(pos.toSetup()),
       turnColor: pos.turn,
+      viewOnly: false,
+      premovable: { enabled: !game.over },
       check: pos.isCheck(),
       lastMove: lastMove ? [lastMove.slice(0, 2) as Key, lastMove.slice(2, 4) as Key] : [],
       movable: {
@@ -164,7 +166,14 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
       deps.bot,
       deps.thinkTime,
       render,
-      (error) => (el('status').textContent = `Bot error: ${error}`),
+      (error) => {
+        el('status').textContent = `Bot error: ${error}`
+        // The game is dead: offer a new one.
+        setup.hidden = false
+        el('resign').hidden = true
+        ground.cancelPremove()
+        ground.set({ viewOnly: true })
+      },
     )
     render()
   }
