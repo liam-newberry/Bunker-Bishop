@@ -186,10 +186,10 @@ Accept: tests for the formulas, mate scores, and a known blunder (`1. f3 e5 2. g
 
 ### T4: PGN (`src/pgn/`)
 
-- [ ] `toPgn` / `fromPgn` with `chessops/pgn`. Every move gets `{[%clk h:mm:ss.s] [%emt h:mm:ss.s]}`.
-- [ ] Headers: `Event`, `Date`, `White`, `Black`, `Result`, `TimeControl` (seconds, like `180+2`).
-- [ ] PGN with no clock comments still loads (times are 0).
-- [ ] Reject illegal moves and files over 1 MB with a clear error.
+- [x] `toPgn` / `fromPgn` with `chessops/pgn`. Every move gets `{[%clk h:mm:ss.s] [%emt h:mm:ss.s]}`.
+- [x] Headers: `Event`, `Date`, `White`, `Black`, `Result`, `TimeControl` (seconds, like `180+2`).
+- [x] PGN with no clock comments still loads (times are 0).
+- [x] Reject illegal moves and files over 1 MB with a clear error.
 
 Accept: round-trip test (times within 0.1 s), a Lichess sample with `%clk`, a broken file.
 
