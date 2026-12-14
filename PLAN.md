@@ -172,15 +172,15 @@ Accept: tests for black mirroring, castling, promotion, en passant: only legal m
 
 ### T3: Stockfish review (`src/review/`)
 
-- [ ] Run Stockfish in its own worker over UCI. Depth 14 per position, one constant.
-- [ ] Skip the search on a finished position (mate or stalemate); score it directly.
-- [ ] Use these formulas (from Lichess), no others:
+- [x] Run Stockfish in its own worker over UCI. Depth 14 per position, one constant.
+- [x] Skip the search on a finished position (mate or stalemate); score it directly.
+- [x] Use these formulas (from Lichess), no others:
   - `win% = 50 + 50 * (2 / (1 + exp(-0.00368208 * cp)) - 1)`, from the mover's side
   - `winDrop = max(0, before - after)`
   - `accuracy = clamp(103.1668 * exp(-0.04354 * winDrop) - 3.1669, 0, 100)`
   - drop 15+ blunder, 10+ mistake, 5+ inaccuracy; else `best` if it matches `bestUci`, else `good`
-- [ ] Panel: move list with marks, eval graph, accuracy per side, best-move arrow. Export a function that draws it into a given element.
-- [ ] Cancel cleanly when the user leaves review.
+- [x] Panel: move list with marks, eval graph, accuracy per side, best-move arrow. Export a function that draws it into a given element.
+- [x] Cancel cleanly when the user leaves review.
 
 Accept: tests for the formulas, mate scores, and a known blunder (`1. f3 e5 2. g4 Qh4#`: `g4` is a blunder).
 
