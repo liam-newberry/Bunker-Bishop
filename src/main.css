@@ -1,6 +1,7 @@
 #app { display: flex; gap: 20px; height: 100%; }
 aside { width: 180px; flex: none; display: flex; flex-direction: column; gap: 16px; background: var(--card); border-right: 1px solid var(--line); padding: 16px 12px; overflow: auto; }
-.brand { display: flex; gap: 8px; align-items: center; font-size: 16px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
+.brand { display: flex; gap: 8px; align-items: center; font-size: 15px; font-weight: 800; line-height: 1.2; }
+.brand small { display: block; font-size: 11px; font-weight: 500; color: var(--muted); }
 aside svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 nav { display: flex; flex-direction: column; gap: 8px; }
 nav button { display: flex; gap: 10px; align-items: center; text-align: left; padding: 11px 12px; font-weight: 600; }

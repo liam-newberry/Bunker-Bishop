@@ -101,7 +101,7 @@ export async function openGame() {
 }
 
 export async function exportGame(game: GameRecord) {
-  const path = await save({ filters: PGN, defaultPath: `chess-bot-${game.date}.pgn` })
+  const path = await save({ filters: PGN, defaultPath: `bunker-bishop-${game.date}.pgn` })
   if (path) await writeTextFile(path, toPgn(game))
   return !!path // false if the user cancelled
 }

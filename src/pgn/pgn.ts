@@ -42,7 +42,7 @@ export const toPgn: ToPgn = (game) => {
   const pgn = defaultGame<PgnNodeData>(() => new Map())
   const { baseMs, incrementMs } = game.timeControl
   pgn.headers = new Map([
-    ['Event', 'chess-bot game'],
+    ['Event', 'Bunker Bishop game'],
     ['Date', game.date],
     ['White', game.white],
     ['Black', game.black],

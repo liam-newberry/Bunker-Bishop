@@ -20,7 +20,7 @@ const glyph = (d: string) =>
 
 app.innerHTML = `
   <aside>
-    <div class="brand">${glyph('M7 20h10M8 20l1-8M16 20l-1-8M7 12h10M7 12V5h2.5v2h1.2V5h2.6v2h1.2V5H17v7')} chess-bot</div>
+    <div class="brand">${glyph('M6 21h12M8 18h8M9 18c-4-4-2-9 3-13 5 4 7 9 3 13M12 5V3M10.5 12.5l3-3')} <span>Bunker Bishop<small>Offline chess</small></span></div>
     <nav>
       <button data-id="play">${glyph('M7 5l12 7-12 7z')} Play</button>
       <button data-id="saved">${glyph('M6 4h12v16l-6-4-6 4z')} Saved games</button>
@@ -239,10 +239,10 @@ function about() {
   // Fixed text of ours, so safe as HTML. The address is not a link: the app stays offline.
   other.innerHTML = `
     <div class="about">
-      <h2>chess-bot</h2>
-      <p>Copyright © 2026 the chess-bot authors. Free software under the GNU General Public License, version 3 or later.</p>
+      <h2>Bunker Bishop</h2>
+      <p>Copyright © 2026 the Bunker Bishop authors. Free software under the GNU General Public License, version 3 or later.</p>
       <p>It comes with ABSOLUTELY NO WARRANTY. You may share and change it under that license.</p>
-      <p>Source code: <code>https://github.com/liam-newberry/chess-bot</code></p>
+      <p>Source code: <code>https://github.com/liam-newberry/Bunker-Bishop</code></p>
       <p>Bot: Maia-3 by the University of Toronto CSSLab. Review: Stockfish. Board: chessground and chessops by Lichess and Niklas Fiekas. Pieces: Colin M.L. Burnett.</p>
       <h3>Licenses</h3>
       <pre data-id="licenses">Loading…</pre>

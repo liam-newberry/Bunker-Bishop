@@ -1,4 +1,6 @@
-# chess-bot
+# Bunker Bishop
+
+Offline chess.
 
 A free, offline desktop chess app with a human-like bot. See `PLAN.md`.
 
@@ -14,7 +16,7 @@ npm run tauri dev
 CI=true npm run tauri build
 ```
 
-Open the `.dmg` in `src-tauri/target/release/bundle/dmg/` and drag chess-bot to Applications.
+Open the `.dmg` in `src-tauri/target/release/bundle/dmg/` and drag Bunker Bishop to Applications.
 The app is not signed by Apple, so a copied app is blocked the first time:
 System Settings -> Privacy & Security -> Open Anyway.
 
