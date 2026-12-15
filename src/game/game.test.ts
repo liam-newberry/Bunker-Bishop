@@ -8,7 +8,8 @@ const options: GameOptions = {
   botElo: 1500,
   timeControl: { baseMs: 60_000, incrementMs: 2_000 },
 }
-const reply = (uci: string): BotMove => ({ uci, probabilities: { [uci]: 1 } })
+// Two choices, as in a real position: a lone one would count as forced and be rushed.
+const reply = (uci: string): BotMove => ({ uci, probabilities: { [uci]: 1, other: 0 } })
 const scripted = (moves: string[]): Bot => ({ load: async () => {}, move: async () => reply(moves.shift()!) })
 const start = (bot: Bot, over: Partial<GameOptions> = {}, think = 1000) =>
   new Game({ ...options, ...over }, bot, () => think, () => {}, (e) => { throw e })

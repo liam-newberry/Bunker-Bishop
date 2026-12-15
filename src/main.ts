@@ -12,6 +12,7 @@ import { mountReview } from './review/view'
 import { thinkTime } from './timing/timing'
 import type { GameRecord, ReviewedMove } from './types'
 import './main.css'
+import { installMenu } from './menu'
 
 const app = document.getElementById('app')!
 // Our own line icons for the sidebar.
@@ -90,6 +91,7 @@ function review(game: GameRecord, name = fileOf(game)) {
   show('other')
   const exporter = document.createElement('button')
   exporter.textContent = 'Export PGN'
+  exporter.dataset.id = 'export'
   exporter.addEventListener('click', () => showExport(toPgn(game), () => exportGame(game)))
   const body = document.createElement('div')
   other.append(body)
@@ -297,6 +299,34 @@ slider.value = String(volume)
 slider.addEventListener('input', () => setVolume(Number(slider.value)))
 slider.addEventListener('change', () => playMove('e4')) // hear the new level
 el('about').addEventListener('click', () => (say(''), about()))
+
+/** The button of that name on whichever screen is showing. */
+const shown = (id: string) =>
+  [...app.querySelectorAll<HTMLButtonElement>(`section:not([hidden]) [data-id="${id}"]`)].find(
+    (b) => !b.disabled && b.offsetParent,
+  )
+
+installMenu({
+  open: (to) => el(to).click(),
+  press(id) {
+    if (id === 'newgame') {
+      el('play').click()
+      // While a game is running the form is away, so this just goes back to it.
+      app.querySelector<HTMLButtonElement>('[data-id="setup"]:not([hidden]) button.primary:not(:disabled)')?.click()
+    } else if (id === 'export' && !shown(id)) say('Open a game to export it.')
+    else shown(id)?.click()
+  },
+  changed() {
+    slider.value = String(volume)
+    if (app.querySelector('nav [data-id="settings"][aria-current]')) settings()
+  },
+}).then(
+  ({ sync }) => {
+    document.addEventListener('settings', () => void sync())
+    slider.addEventListener('change', () => void sync())
+  },
+  (error) => say(`Could not make the menu: ${error}`),
+)
 el('stats').addEventListener('click', () => attempt('Could not list games', stats))
 el('settings').addEventListener('click', () => (say(''), settings()))
 applySettings()

@@ -55,7 +55,7 @@ export function renderStats(root: HTMLElement, games: GameRecord[]) {
 }
 
 /** Each choice in Settings: saved under `key`, shown as a data attribute of <body>. */
-const CHOICES = [
+export const CHOICES = [
   { key: 'mode', title: 'Appearance', options: ['Dark', 'Light'] },
   { key: 'accent', title: 'Button color', options: ACCENTS.map((a) => a.name) },
   { key: 'board', title: 'Board', options: BOARDS.map((b) => b.name) },
@@ -98,6 +98,7 @@ export function renderSettings(root: HTMLElement) {
     if (input.type === 'radio') setPref(input.name, input.value)
     else setPref('coords', input.checked ? 'on' : 'off')
     applySettings()
+    document.dispatchEvent(new Event('settings'))
   })
   root.querySelector('[data-id="guide"]')!.addEventListener('click', showGuide)
 }
