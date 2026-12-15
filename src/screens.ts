@@ -1,0 +1,101 @@
+// The stats, settings and first-time screens. Numbers and fixed text only, so safe as HTML.
+import { getPref, setPref } from './prefs'
+import { history, totals, type Played } from './stats/stats'
+import type { GameRecord } from './types'
+
+/** One line: your estimated rating after each game. */
+function chart(played: Played[]) {
+  const ratings = played.map((p) => p.rating)
+  const low = Math.floor((Math.min(...ratings) - 20) / 100) * 100
+  const high = Math.ceil((Math.max(...ratings) + 20) / 100) * 100
+  const x = (i: number) => 48 + (played.length > 1 ? (i / (played.length - 1)) * 560 : 280)
+  const y = (r: number) => 10 + (1 - (r - low) / (high - low)) * 170
+  const grid = [low, (low + high) / 2, high]
+    .map((r) => `<line x1="48" x2="608" y1="${y(r)}" y2="${y(r)}"/><text x="40" y="${y(r) + 4}">${r}</text>`)
+    .join('')
+  const dots = played
+    .map((p, i) => {
+      const tip = `Game ${i + 1}, ${p.date}: ${p.rating} (${p.score === 1 ? 'won' : p.score ? 'drew' : 'lost'} against ${p.botElo})`
+      return `<g><circle class="hit" cx="${x(i)}" cy="${y(p.rating)}" r="10"/><circle class="dot" cx="${x(i)}" cy="${y(p.rating)}" r="${played.length > 60 ? 0 : 4}"/><title>${tip}</title></g>`
+    })
+    .join('')
+  return `<svg class="chart" viewBox="0 0 620 190" role="img" aria-label="Your estimated rating after each game">
+    ${grid}<polyline points="${ratings.map((r, i) => `${x(i)},${y(r)}`).join(' ')}"/>${dots}</svg>`
+}
+
+export function renderStats(root: HTMLElement, games: GameRecord[]) {
+  const played = history(games)
+  if (!played.length) {
+    root.innerHTML = '<div class="page"><h2>Your stats</h2><p>Finish a game against the bot to see stats.</p></div>'
+    return
+  }
+  const all = totals(played)
+  const tile = (label: string, value: number) => `<div class="tile"><b>${value}</b>${label}</div>`
+  const bots = [...new Set(played.map((p) => p.botElo))].sort((a, b) => a - b)
+  const rows = bots
+    .map((elo) => {
+      const t = totals(played.filter((p) => p.botElo === elo))
+      return `<tr><th>Bot ${elo}</th><td>${t.games}</td><td>${t.wins}</td><td>${t.draws}</td><td>${t.losses}</td></tr>`
+    })
+    .join('')
+  root.innerHTML = `
+    <div class="page">
+      <h2>Your stats</h2>
+      <div class="tiles">
+        ${tile('Estimated rating', played[played.length - 1].rating)}${tile('Games', all.games)}
+        ${tile('Wins', all.wins)}${tile('Draws', all.draws)}${tile('Losses', all.losses)}
+      </div>
+      <h3>Estimated rating, game by game</h3>
+      ${chart(played)}
+      <p class="quiet">An estimate from your results against the bot, not an official rating.</p>
+      <table><tr><th></th><th>Games</th><th>Won</th><th>Drew</th><th>Lost</th></tr>${rows}</table>
+    </div>`
+}
+
+const BOARDS = ['Brown', 'Blue', 'Green', 'Grey']
+
+/** Puts the saved look on the page. */
+export function applySettings() {
+  document.body.dataset.board = getPref('board') ?? 'Brown'
+  document.body.classList.toggle('no-coords', getPref('coords') === 'off')
+}
+
+export function renderSettings(root: HTMLElement) {
+  root.innerHTML = `
+    <div class="page">
+      <h2>Settings</h2>
+      <fieldset class="chips"><legend>Board colors</legend>
+        ${BOARDS.map((b) => `<label><input type="radio" name="board" value="${b}"${b === document.body.dataset.board ? ' checked' : ''} /><span>${b}</span></label>`).join('')}
+      </fieldset>
+      <label><input type="checkbox" name="coords"${getPref('coords') === 'off' ? '' : ' checked'} /> Show letters and numbers on the board</label>
+      <p><button data-id="guide">Show the first-time guide</button></p>
+    </div>`
+  root.querySelector('.page')!.addEventListener('change', (event) => {
+    const input = event.target as HTMLInputElement
+    if (input.name === 'board') setPref('board', input.value)
+    else setPref('coords', input.checked ? 'on' : 'off')
+    applySettings()
+  })
+  root.querySelector('[data-id="guide"]')!.addEventListener('click', showGuide)
+}
+
+export function showGuide() {
+  const guide = document.createElement('dialog')
+  guide.className = 'guide'
+  guide.innerHTML = `
+    <h2>Welcome</h2>
+    <ul>
+      <li>Pick a color, a bot rating and a time. Press New game.</li>
+      <li>Click or drag a piece to move it.</li>
+      <li>Use the arrows to look back. Nothing is undone.</li>
+      <li>After a game, press Review game to see your best and worst moves.</li>
+      <li>Every game is saved under Saved games.</li>
+    </ul>
+    <form method="dialog"><button class="primary">Got it</button></form>`
+  guide.addEventListener('close', () => {
+    setPref('guided', 'yes')
+    guide.remove()
+  })
+  document.body.append(guide)
+  guide.showModal()
+}

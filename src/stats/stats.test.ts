@@ -1,0 +1,19 @@
+import { expect, it } from 'vitest'
+import type { GameRecord } from '../types'
+import { history, totals } from './stats'
+
+const game = (white: string, black: string, result: GameRecord['result']): GameRecord => ({
+  moves: [{ uci: 'e2e4', san: 'e4', fenBefore: '', clockMs: 0, elapsedMs: 0 }],
+  timeControl: { baseMs: 0, incrementMs: 0 }, white, black, result, date: '2026.01.01',
+})
+
+it('counts only finished games against the bot, oldest first', () => {
+  const played = history([
+    game('Bot (1500)', 'You', '1-0'), // newest: a loss as black
+    game('A', 'B', '1-0'), // imported
+    game('You', 'Bot (1500)', '*'), // unfinished
+    game('You', 'Bot (1500)', '1-0'), // oldest: a win
+  ])
+  expect(played.map((p) => [p.score, p.rating])).toEqual([[1, 1520], [0, 1498]])
+  expect(totals(played)).toEqual({ games: 2, wins: 1, draws: 0, losses: 1 })
+})

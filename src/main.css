@@ -19,3 +19,23 @@ aside [data-id='message'] { color: #ff8a80; }
 .about { max-width: 720px; }
 .about code { user-select: text; }
 .about pre { white-space: pre-wrap; font-size: 11px; background: var(--card); border-radius: 10px; padding: 12px; user-select: text; }
+.search { width: min(620px, 100%); box-sizing: border-box; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; }
+.page { max-width: 660px; display: flex; flex-direction: column; gap: 14px; }
+.page h2, .page h3, .page p { margin: 0; }
+.page .quiet { color: var(--muted); font-size: 13px; }
+.page .chips { max-width: 420px; }
+.tiles { display: flex; gap: 8px; }
+.tile { flex: 1; background: var(--card); border-radius: 10px; padding: 10px; color: var(--muted); }
+.tile b { display: block; font-size: 24px; color: #e8e6e3; }
+.chart { width: 100%; background: var(--card); border-radius: 10px; }
+.chart line { stroke: var(--line); }
+.chart text { fill: var(--muted); font-size: 11px; text-anchor: end; }
+.chart polyline { fill: none; stroke: #3987e5; stroke-width: 2; stroke-linejoin: round; }
+.chart .dot { fill: #3987e5; stroke: var(--card); stroke-width: 2; }
+.chart .hit { fill: transparent; }
+.chart g:hover .dot { stroke: #e8e6e3; }
+.page table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.page th, .page td { text-align: right; padding: 4px 14px; }
+.page th:first-child { text-align: left; }
+.guide { max-width: 460px; padding: 20px 28px; }
+.guide li { margin-bottom: 8px; }
