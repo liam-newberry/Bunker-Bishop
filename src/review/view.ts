@@ -89,10 +89,11 @@ export function mountReview(
   let results: ReviewedMove[] = []
   let current = -1 // the move on the board; -1 is the starting position
 
-  function taken(fen: string) {
-    const { board } = parseFen(fen).unwrap()
+  function taken(at: string) {
+    const { board } = parseFen(at).unwrap()
     for (const color of ['white', 'black'] as const) el(`${color}-material`).innerHTML = takenHtml(board, color)
   }
+
   /** Puts a position on the board, ready for either side to be moved by hand. */
   function place(next: string, last?: string) {
     fen = next
@@ -109,6 +110,126 @@ export function mountReview(
 
   /** `cp` is from White's side. */
   function setBar(cp: number) {
+    el('fill').style.height = `${winPercent(cp)}%`
+    el('score').textContent = Math.abs(cp) >= 10_000 ? '#' : `${cp > 0 ? '+' : ''}${(cp / 100).toFixed(1)}`
+  }
+
+  const blackToMove = (at: string) => at.split(' ')[1] === 'b'
+
+  /** Shows the line Stockfish expects from here, if the board hasn't moved on. */
+  async function showLine() {
+    const at = fen
+    const found = await live.evaluate(at)
+    if (closed || at !== fen || retry) return
+    const line = lineSan(at, found.pv ?? [])
+    el('line').textContent = line.length ? `Best line: ${line.join(' ')}` : ''
+    if (!trying) return
+    setBar(blackToMove(at) ? -found.cp : found.cp)
+    ground.setAutoShapes(found.best ? [{ orig: square(found.best, 0), dest: square(found.best, 2), brush: 'green' }] : [])
+  }
+
+  const WEAK: MoveClass[] = ['inaccuracy', 'mistake', 'miss', 'blunder']
+  async function showWhy(i: number) {
+    const [before, after] = await Promise.all([live.evaluate(positions[i]), live.evaluate(positions[i + 1])])
+    if (!closed && !trying && !retry && current === i)
+      el('why').textContent = explain(positions[i], game.moves[i].uci, before, after)
+  }
+
+  const lost = (what: unknown) => void (closed || (el('line').textContent = String(what)))
+
+  async function tryMove(from: Key, to: Key) {
+    if (!results.length) return place(fen)
+    const pos = Chess.fromSetup(parseFen(fen).unwrap()).unwrap()
+    const promotes = pos.board.getRole(parseSquare(from)!) === 'pawn' && (to[1] === '1' || to[1] === '8')
+    const uci = from + to + (promotes ? 'q' : '')
+    const before = fen
+    const san = makeSanAndPlay(pos, normalizeMove(pos, parseUci(uci)!))
+    playMove(san)
+    if (retry) return judgeRetry(before, uci, makeFen(pos.toSetup()))
+    trying = true
+    place(makeFen(pos.toSetup()), uci)
+    ground.setAutoShapes([])
+    el('why').textContent = el('line').textContent = ''
+    el('status').textContent = `Trying ${san}. Arrows go back to the game.`
+    await showLine().catch(lost)
+  }
+
+  function ask() {
+    if (!retry) return
+    const i = retry.list[retry.at]
+    current = i - 1
+    place(positions[i], game.moves[i - 1]?.uci)
+    ground.setAutoShapes([])
+    el('why').textContent = el('line').textContent = ''
+    el('status').textContent = `${blackToMove(positions[i]) ? 'Black' : 'White'} to move. You played ${game.moves[i].san}. Find better (${retry.at + 1} of ${retry.list.length}).`
+  }
+
+  async function judgeRetry(before: string, uci: string, after: string) {
+    const i = retry!.list[retry!.at]
+    place(after, uci)
+    ground.set({ movable: { dests: new Map() } })
+    el('status').textContent = 'Checking…'
+    const [was, now] = await Promise.all([live.evaluate(before), live.evaluate(after)])
+    if (closed || !retry || retry.list[retry.at] !== i) return
+    // As good as the engine's choice, or within a whisker of it.
+    if (uci === results[i].bestUci || winPercent(was.cp) - winPercent(-now.cp) < 5) {
+      el('status').textContent = 'Good move!'
+      return
+    }
+    el('status').textContent = 'Not quite. Try again.'
+    setTimeout(() => {
+      if (!closed && retry?.list[retry.at] === i && fen === after) place(before, game.moves[i - 1]?.uci)
+    }, 900)
+  }
+
+  function setRetry(next: typeof retry) {
+    retry = next
+    el('answer').hidden = el('skip').hidden = !retry
+    el('retry').textContent = retry ? 'Stop retrying' : 'Retry mistakes'
+  }
+
+  /** The mistakes worth another go: yours, or both sides' in an imported game. */
+  function mistakes() {
+    const first = blackToMove(positions[0] ?? INITIAL_BOARD_FEN) ? 1 : 0
+    const mine = game.white === 'You' ? first : game.black === 'You' ? 1 - first : undefined
+    return results.flatMap((m, i) =>
+      ['mistake', 'miss', 'blunder'].includes(m.cls) && (mine === undefined || i % 2 === mine) ? [i] : [],
+    )
+  }
+
+  function flip(to = !el('column').classList.contains('flipped')) {
+    el('column').classList.toggle('flipped', to)
+    el('evalbar').classList.toggle('flipped', to)
+    ground.set({ orientation: to ? 'black' : 'white' })
+  }
+  flip(game.black === 'You')
+  place(positions[0] ?? INITIAL_BOARD_FEN)
+
+  function show(i: number) {
+    const to = Math.max(-1, Math.min(results.length - 1, i))
+    if (to !== current && to >= 0) playMove(game.moves[to].san)
+    current = to
+    trying = false
+    setRetry(undefined)
+    const move = game.moves[current]
+    const best = results[current]?.bestUci
+    place(positions[current + 1], move?.uci)
+    el('why').textContent = el('line').textContent = ''
+    if (move && WEAK.includes(results[current].cls)) void showWhy(current).catch(lost)
+    void showLine().catch(lost)
+    // The arrow is Stockfish's choice for whoever moves next.
+    const next = results[current + 1]?.bestUci
+    ground.setAutoShapes([
+      ...(next ? [{ orig: square(next, 0), dest: square(next, 2), brush: 'green' }] : []),
+      // The grade sits on the corner of the square the piece landed on.
+      ...(move
+        ? [{ orig: square(move.uci, 2), customSvg: { html: `<g transform="translate(60 0) scale(0.4)">${iconShapes(results[current].cls)}</g>` } }]
+        : []),
+    ])
+    // Before the first move White is a touch ahead (about +0.2).
+    // A custom start position has no known score before its first move.
+    const start = game.moves[0]?.fenBefore.startsWith(INITIAL_BOARD_FEN) ? 20 : 0
+    const cp = current < 0 ? start : results[current].cpWhite
     setBar(cp)
     const at = String(current < 0 ? 0 : (current / Math.max(1, results.length - 1)) * 100)
     el('graph').querySelector('.cursor')?.setAttribute('x1', at)
