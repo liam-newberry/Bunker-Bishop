@@ -21,7 +21,7 @@ function say(text: string) {
   const voices = speech.getVoices().filter((v) => v.localService && v.lang.startsWith('en'))
   // The list fills in shortly after it is first asked for.
   if (!voices.length) return speech.addEventListener('voiceschanged', () => say(text), { once: true })
-  const voice = voices.find((v) => v.default) ?? voices.find((v) => v.name === 'Samantha') ?? voices[0]
+  const voice = voices.find((v) => v.name === 'Samantha') ?? voices.find((v) => v.default) ?? voices[0]
   if (!voice) return
   const words = new SpeechSynthesisUtterance(text)
   words.voice = voice
