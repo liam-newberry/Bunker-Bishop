@@ -8,6 +8,7 @@ import { winPercent } from './analyse'
 import { Chess } from 'chessops/chess'
 import { INITIAL_BOARD_FEN, makeFen, parseFen } from 'chessops/fen'
 import { parseUci } from 'chessops/util'
+import { takenHtml } from '../game/material'
 import { playMove } from '../sound'
 import { icon, iconShapes } from './icons'
 import { gameRating } from './rating'
@@ -28,9 +29,9 @@ export function mountReview(
     <div class="review">
       <div class="evalbar" aria-hidden="true"><div data-id="fill"></div><span data-id="score"></span></div>
       <div class="column">
-        <div class="player"><span class="who"><span class="avatar">B</span><span data-id="black-top"></span></span></div>
+        <div class="player"><span class="avatar">B</span><span class="id"><span class="name" data-id="black-top"></span><span class="material" data-id="black-material"></span></span></div>
         <div class="board" data-id="board"></div>
-        <div class="player"><span class="who"><span class="avatar">W</span><span data-id="white-bottom"></span></span></div>
+        <div class="player"><span class="avatar">W</span><span class="id"><span class="name" data-id="white-bottom"></span><span class="material" data-id="white-material"></span></span></div>
         <div class="strip">
           <button data-id="prev" aria-label="Previous move">‹</button>
           <ol data-id="moves"></ol>
@@ -66,6 +67,12 @@ export function mountReview(
   let results: ReviewedMove[] = []
   let current = -1 // the move on the board; -1 is the starting position
 
+  function taken(fen: string) {
+    const { board } = parseFen(fen).unwrap()
+    for (const color of ['white', 'black'] as const) el(`${color}-material`).innerHTML = takenHtml(board, color)
+  }
+  taken(positions[0] ?? INITIAL_BOARD_FEN)
+
   function show(i: number) {
     const to = Math.max(-1, Math.min(results.length - 1, i))
     if (to !== current && to >= 0) playMove(game.moves[to].san)
@@ -76,6 +83,7 @@ export function mountReview(
       fen: positions[current + 1],
       lastMove: move ? [square(move.uci, 0), square(move.uci, 2)] : [],
     })
+    taken(positions[current + 1])
     // The arrow is Stockfish's choice for whoever moves next.
     const next = results[current + 1]?.bestUci
     ground.setAutoShapes([

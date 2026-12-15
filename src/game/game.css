@@ -35,9 +35,9 @@ legend { margin-bottom: 6px; padding: 0; }
 .moves li { grid-column: 1; color: var(--muted); }
 dialog { background: var(--card); color: inherit; border: 1px solid var(--line); border-radius: 12px; }
 /* Name on top, taken pieces in a thin line under it. */
-.game .player { justify-content: flex-start; gap: 10px; padding: 4px 0; }
-.game .avatar { width: 40px; height: 40px; font-size: 18px; }
-.game .id { flex: 1; display: flex; flex-direction: column; line-height: 18px; }
+.game .player, .review .player { justify-content: flex-start; gap: 10px; padding: 4px 0; }
+.game .avatar, .review .player .avatar { width: 40px; height: 40px; font-size: 18px; }
+.game .id, .review .id { flex: 1; display: flex; flex-direction: column; line-height: 18px; }
 .material { display: flex; align-items: center; gap: 4px; height: 20px; font-size: 13px; font-weight: 500; color: var(--muted); }
 .taken.cg-wrap { display: flex; width: auto; height: auto; }
 .taken.cg-wrap piece { position: static; width: 19px; height: 19px; background-size: cover; }

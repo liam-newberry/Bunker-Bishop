@@ -10,7 +10,7 @@ import type { Color } from 'chessops/types'
 import type { Bot, GameRecord, ThinkTime, TimeControl } from '../types'
 import { playMove, unlockSound } from '../sound'
 import { Game } from './game'
-import { material } from './material'
+import { takenHtml } from './material'
 import './game.css'
 
 const TIME_CONTROLS: Record<string, TimeControl> = {
@@ -117,12 +117,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     resign.hidden = game.over
     const bottom = game.options.playerColor
     for (const [row, color] of [['top', bottom === 'white' ? 'black' : 'white'], ['bottom', bottom]] as const) {
-      const { captured, lead } = material(pos.board, color)
-      // The board's own piece art; chessground styles it inside `.cg-wrap`. Fixed names, so safe as HTML.
-      const enemy = color === 'white' ? 'black' : 'white'
-      el(`${row}-material`).innerHTML =
-        `<span class="taken cg-wrap">${captured.map((r) => `<piece class="${r} ${enemy}"></piece>`).join('')}</span>` +
-        (lead > 0 ? `+${lead}` : '')
+      el(`${row}-material`).innerHTML = takenHtml(pos.board, color)
     }
     renderClocks()
     if (record.moves.length > movesSeen) {
