@@ -5,9 +5,15 @@ import 'chessground/assets/chessground.brown.css'
 import 'chessground/assets/chessground.cburnett.css'
 import type { GameRecord, MoveClass, ReviewedMove } from '../types'
 import { winPercent } from './analyse'
-import { Chess } from 'chessops/chess'
+import { Chess, normalizeMove } from 'chessops/chess'
+import { chessgroundDests } from 'chessops/compat'
 import { INITIAL_BOARD_FEN, makeFen, parseFen } from 'chessops/fen'
-import { parseUci } from 'chessops/util'
+import { makeSanAndPlay } from 'chessops/san'
+import { parseSquare, parseUci } from 'chessops/util'
+import { copyText } from '../clipboard'
+import { toPgn } from '../pgn/pgn'
+import { explain, lineSan } from './explain'
+import { createLive } from './live'
 import { takenHtml } from '../game/material'
 import { playMove } from '../sound'
 import { icon, iconShapes } from './icons'
@@ -27,8 +33,8 @@ export function mountReview(
 ) {
   root.innerHTML = `
     <div class="review">
-      <div class="evalbar" aria-hidden="true"><div data-id="fill"></div><span data-id="score"></span></div>
-      <div class="column">
+      <div class="evalbar" data-id="evalbar" aria-hidden="true"><div data-id="fill"></div><span data-id="score"></span></div>
+      <div class="column" data-id="column">
         <div class="player"><span class="avatar">B</span><span class="id"><span class="name" data-id="black-top"></span><span class="material" data-id="black-material"></span></span></div>
         <div class="board" data-id="board"></div>
         <div class="player"><span class="avatar">W</span><span class="id"><span class="name" data-id="white-bottom"></span><span class="material" data-id="white-material"></span></span></div>
@@ -42,17 +48,33 @@ export function mountReview(
         <p class="status" data-id="status" role="status">Starting Stockfish…</p>
         <svg class="graph" data-id="graph" viewBox="0 0 100 100" preserveAspectRatio="none" role="img"
           aria-label="White's winning chances over the game"></svg>
+        <p data-id="why"></p>
+        <p data-id="line"></p>
         <p data-id="opening"></p>
         <table data-id="counts"></table>
         <button class="primary" data-id="start" disabled>Start review</button>
+        <div class="tools">
+          <button data-id="retry" disabled>Retry mistakes</button>
+          <button data-id="answer" hidden>Show answer</button>
+          <button data-id="skip" hidden>Next mistake</button>
+          <button data-id="flip">Flip board</button>
+          <button data-id="copy-moves">Copy moves</button>
+          <button data-id="copy-position">Copy position</button>
+        </div>
       </div>
     </div>`
   const el = (id: string) => root.querySelector<HTMLElement>(`[data-id="${id}"]`)!
-  const ground = Chessground(el('board'), { viewOnly: true })
+  const ground = Chessground(el('board'), {
+    movable: { free: false, events: { after: (from, to) => void tryMove(from, to) } },
+  })
   // textContent: these names come from files.
   el('white-bottom').textContent = game.white
   el('black-top').textContent = game.black
   const { review, cancel } = createReview()
+  const live = createLive()
+  let fen = '' // on the board now, whether from the game or tried by hand
+  let trying = false
+  let retry: { list: number[]; at: number } | undefined
   let closed = false
 
   // The position after each move; `positions[0]` is the start.
@@ -71,41 +93,30 @@ export function mountReview(
     const { board } = parseFen(fen).unwrap()
     for (const color of ['white', 'black'] as const) el(`${color}-material`).innerHTML = takenHtml(board, color)
   }
-  taken(positions[0] ?? INITIAL_BOARD_FEN)
-
-  function show(i: number) {
-    const to = Math.max(-1, Math.min(results.length - 1, i))
-    if (to !== current && to >= 0) playMove(game.moves[to].san)
-    current = to
-    const move = game.moves[current]
-    const best = results[current]?.bestUci
+  /** Puts a position on the board, ready for either side to be moved by hand. */
+  function place(next: string, last?: string) {
+    fen = next
+    const pos = Chess.fromSetup(parseFen(next).unwrap()).unwrap()
     ground.set({
-      fen: positions[current + 1],
-      lastMove: move ? [square(move.uci, 0), square(move.uci, 2)] : [],
+      fen: next,
+      turnColor: pos.turn,
+      check: pos.isCheck(),
+      lastMove: last ? [square(last, 0), square(last, 2)] : [],
+      movable: { color: pos.turn, dests: chessgroundDests(pos) as Map<Key, Key[]> },
     })
-    taken(positions[current + 1])
-    // The arrow is Stockfish's choice for whoever moves next.
-    const next = results[current + 1]?.bestUci
-    ground.setAutoShapes([
-      ...(next ? [{ orig: square(next, 0), dest: square(next, 2), brush: 'green' }] : []),
-      // The grade sits on the corner of the square the piece landed on.
-      ...(move
-        ? [{ orig: square(move.uci, 2), customSvg: { html: `<g transform="translate(60 0) scale(0.4)">${iconShapes(results[current].cls)}</g>` } }]
-        : []),
-    ])
-    // Before the first move White is a touch ahead (about +0.2).
-    // A custom start position has no known score before its first move.
-    const start = game.moves[0]?.fenBefore.startsWith(INITIAL_BOARD_FEN) ? 20 : 0
-    const cp = current < 0 ? start : results[current].cpWhite
-    el('fill').style.height = `${winPercent(cp)}%`
-    el('score').textContent = Math.abs(cp) >= 10_000 ? '#' : `${cp > 0 ? '+' : ''}${(cp / 100).toFixed(1)}`
+    taken(next)
+  }
+
+  /** `cp` is from White's side. */
+  function setBar(cp: number) {
+    setBar(cp)
     const at = String(current < 0 ? 0 : (current / Math.max(1, results.length - 1)) * 100)
     el('graph').querySelector('.cursor')?.setAttribute('x1', at)
     el('graph').querySelector('.cursor')?.setAttribute('x2', at)
     if (!move) el('status').textContent = 'Start. Use the arrow keys.'
     else {
       const { cls } = results[current]
-      const hint = best && best !== move.uci && cls !== 'book' ? `. Best was ${best}` : ''
+      const hint = best && best !== move.uci && cls !== 'book' ? `. Best was ${lineSan(positions[current], [best])[0] ?? best}` : ''
       el('status').textContent = `${move.san}: ${cls}${hint}`
     }
     el('moves').querySelectorAll('button').forEach((b, n) => {
@@ -173,6 +184,7 @@ export function mountReview(
       }).join('') +
       boxes('Game rating (estimate)', rating('white'), rating('black'))
     ;(el('start') as HTMLButtonElement).disabled = !reviewed.length
+    ;(el('retry') as HTMLButtonElement).disabled = !mistakes().length
 
     el('moves').replaceChildren(
       ...reviewed.map((m, i) => {
@@ -200,6 +212,36 @@ export function mountReview(
     show(Math.round(((event.clientX - left) / width) * (results.length - 1)))
   })
 
+  el('flip').addEventListener('click', () => flip())
+  el('retry').addEventListener('click', () => {
+    if (retry) return show(current)
+    const list = mistakes()
+    if (!list.length) return
+    trying = false
+    setRetry({ list, at: 0 })
+    ask()
+  })
+  el('skip').addEventListener('click', () => {
+    if (!retry) return
+    retry.at = (retry.at + 1) % retry.list.length
+    ask()
+  })
+  el('answer').addEventListener('click', () => {
+    if (!retry) return
+    const i = retry.list[retry.at]
+    const best = results[i].bestUci
+    place(positions[i], game.moves[i - 1]?.uci)
+    ground.setAutoShapes([{ orig: square(best, 0), dest: square(best, 2), brush: 'green' }])
+    el('status').textContent = `The best move was ${lineSan(positions[i], [best])[0] ?? best}.`
+  })
+  const copy = (what: string, text: () => string) =>
+    copyText(text()).then(
+      () => (el('status').textContent = `${what} copied.`),
+      (error) => (el('status').textContent = String(error)),
+    )
+  el('copy-moves').addEventListener('click', () => copy('Moves', () => toPgn(game)))
+  el('copy-position').addEventListener('click', () => copy('Position', () => fen))
+
   review(game, (done, total) => {
     if (!closed) el('status').textContent = `Reviewing ${done} of ${total}…`
   }).then(
@@ -215,6 +257,7 @@ export function mountReview(
     closed = true
     document.removeEventListener('keydown', onKey)
     cancel()
+    live.close()
     ground.destroy()
   }
 }
