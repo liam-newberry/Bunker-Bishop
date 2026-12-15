@@ -12,6 +12,9 @@ export interface GameOptions {
   timeControl: TimeControl
 }
 
+/** Long enough to see your own move land. */
+const NO_CLOCK_MS = 400
+
 const positionKey = (pos: Chess) => makeFen(pos.toSetup()).split(' ').slice(0, 4).join(' ')
 
 /** How to carry on a saved game, or nothing if it isn't an unfinished game against the bot. */
@@ -180,12 +183,13 @@ export class Game {
     try {
       const { uci, probabilities } = await this.bot.move(makeFen(this.pos.toSetup()), botElo, playerElo)
       if (stale()) return
-      // Without a clock the bot paces itself as in a fresh 15+10 game.
-      const untimed = !timeControl.baseMs
-      const pace = untimed ? { baseMs: 900_000, incrementMs: 10_000 } : timeControl
-      const clockMs = untimed ? pace.baseMs : this.timeLeft(color)
-      const wanted = this.thinkTime({ elo: botElo, timeControl: pace, clockMs, ply, probabilities })
-      const wait = Math.min(wanted - (Date.now() - this.turnStart), untimed ? Infinity : clockMs - 100)
+      // Without a clock there is nothing to pace: answer after a short beat.
+      let wait = NO_CLOCK_MS - (Date.now() - this.turnStart)
+      if (timeControl.baseMs) {
+        const clockMs = this.timeLeft(color)
+        const wanted = this.thinkTime({ elo: botElo, timeControl, clockMs, ply, probabilities })
+        wait = Math.min(wanted - (Date.now() - this.turnStart), clockMs - 100)
+      }
       this.botTimer = setTimeout(() => {
         if (stale() || this.checkFlag()) return
         if (!this.apply(uci)) this.fail(new Error(`Bot chose an illegal move: ${uci}`))
