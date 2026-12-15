@@ -1,3 +1,5 @@
+import { bubbleHtml, mountBubble } from '../coach/bubble'
+import { comment, summary } from '../coach/talk'
 import { Chessground } from 'chessground'
 import type { Key } from 'chessground/types'
 import 'chessground/assets/chessground.base.css'
@@ -12,7 +14,7 @@ import { makeSanAndPlay } from 'chessops/san'
 import { parseSquare, parseUci } from 'chessops/util'
 import { copyText } from '../clipboard'
 import { toPgn } from '../pgn/pgn'
-import { explain, lineSan } from './explain'
+import { lineSan } from './explain'
 import { createLive } from './live'
 import { takenHtml } from '../game/material'
 import { playMove } from '../sound'
@@ -48,7 +50,7 @@ export function mountReview(
         <p class="status" data-id="status" role="status">Starting Stockfish…</p>
         <svg class="graph" data-id="graph" viewBox="0 0 100 100" preserveAspectRatio="none" role="img"
           aria-label="White's winning chances over the game"></svg>
-        <p data-id="why"></p>
+        <div class="coach" data-id="coach">${bubbleHtml}</div>
         <p data-id="line"></p>
         <p data-id="opening"></p>
         <table data-id="counts"></table>
@@ -57,6 +59,8 @@ export function mountReview(
           <button data-id="retry" disabled>Retry mistakes</button>
           <button data-id="answer" hidden>Show answer</button>
           <button data-id="skip" hidden>Next mistake</button>
+          <button data-id="key" disabled>Next key moment</button>
+          <button data-id="follow" disabled>Show follow-up</button>
           <button data-id="flip">Flip board</button>
           <button data-id="copy-moves">Copy moves</button>
           <button data-id="copy-position">Copy position</button>
@@ -72,6 +76,8 @@ export function mountReview(
   el('black-top').textContent = game.black
   const { review, cancel } = createReview()
   const live = createLive()
+  const bubble = mountBubble(el('coach'))
+  let followed = 0 // moves of the best line played out on the board
   let fen = '' // on the board now, whether from the game or tried by hand
   let trying = false
   let retry: { list: number[]; at: number } | undefined
@@ -128,17 +134,61 @@ export function mountReview(
     ground.setAutoShapes(found.best ? [{ orig: square(found.best, 0), dest: square(found.best, 2), brush: 'green' }] : [])
   }
 
-  const WEAK: MoveClass[] = ['inaccuracy', 'mistake', 'miss', 'blunder']
-  async function showWhy(i: number) {
+  /** The side that was you: 0 moved first. Undefined for other people's games. */
+  const mySide = () => {
+    const first = blackToMove(positions[0] ?? INITIAL_BOARD_FEN) ? 1 : 0
+    return game.white === 'You' ? first : game.black === 'You' ? 1 - first : undefined
+  }
+
+  async function explainMove(i: number) {
     const [before, after] = await Promise.all([live.evaluate(positions[i]), live.evaluate(positions[i + 1])])
-    if (!closed && !trying && !retry && current === i)
-      el('why').textContent = explain(positions[i], game.moves[i].uci, before, after)
+    if (closed || trying || retry || current !== i) return
+    const { cls, opening } = results[i]
+    const side = mySide()
+    bubble.show(
+      comment({
+        fen: positions[i], uci: game.moves[i].uci, cls, opening, before, after, ply: i,
+        yours: side === undefined || i % 2 === side,
+      }),
+    )
+  }
+
+  /** Plays the engine's line from the move on screen, one move per press. */
+  async function followUp() {
+    if (retry || trying && !followed) return
+    const i = current
+    const from = positions[i + 1]
+    const found = await live.evaluate(from)
+    if (closed || retry || current !== i) return
+    const line = (found.pv ?? []).slice(0, 6)
+    const sans = lineSan(from, line)
+    if (followed >= sans.length) return void show(i) // back to the game
+    const pos = Chess.fromSetup(parseFen(from).unwrap()).unwrap()
+    for (const uci of line.slice(0, ++followed)) pos.play(normalizeMove(pos, parseUci(uci)!))
+    trying = true
+    playMove(sans[followed - 1])
+    ground.setAutoShapes([])
+    place(makeFen(pos.toSetup()), line[followed - 1])
+    el('line').textContent = ''
+    el('status').textContent = `Follow-up: ${sans.slice(0, followed).join(' ')}`
+    el('follow').textContent = followed < sans.length ? 'Next move' : 'Back to game'
+    bubble.show('This is how play could go on. The arrows take you back.')
+  }
+
+  /** The next move worth stopping at, going round to the start. */
+  function nextKey() {
+    const keys = results.flatMap((m, i) => (['brilliant', 'great', 'mistake', 'miss', 'blunder'].includes(m.cls) ? [i] : []))
+    const to = keys.find((i) => i > current) ?? keys[0]
+    if (to !== undefined) show(to)
   }
 
   const lost = (what: unknown) => void (closed || (el('line').textContent = String(what)))
 
   async function tryMove(from: Key, to: Key) {
     if (!results.length) return place(fen)
+    followed = 0
+    el('follow').textContent = 'Show follow-up'
+    if (!retry) bubble.show()
     const pos = Chess.fromSetup(parseFen(fen).unwrap()).unwrap()
     const promotes = pos.board.getRole(parseSquare(from)!) === 'pawn' && (to[1] === '1' || to[1] === '8')
     // A queen, unless the answer to a retry is a different piece on these squares.
@@ -156,7 +206,7 @@ export function mountReview(
     trying = true
     place(makeFen(pos.toSetup()), uci)
     ground.setAutoShapes([])
-    el('why').textContent = el('line').textContent = ''
+    el('line').textContent = ''
     el('status').textContent = `Trying ${san}. Arrows go back to the game.`
     await showLine().catch(lost)
   }
@@ -171,7 +221,8 @@ export function mountReview(
     el('moves').querySelectorAll('button').forEach((b, n) => b.setAttribute('aria-current', String(n === current)))
     place(positions[i], game.moves[i - 1]?.uci)
     ground.setAutoShapes([])
-    el('why').textContent = el('line').textContent = ''
+    el('line').textContent = ''
+    bubble.show('Your turn to find something better.')
     el('status').textContent = `${blackToMove(positions[i]) ? 'Black' : 'White'} to move. You played ${game.moves[i].san}. Find better (${retry.at + 1} of ${retry.list.length}).`
   }
 
@@ -199,6 +250,7 @@ export function mountReview(
     retry = next
     el('answer').hidden = el('skip').hidden = !retry
     el('retry').textContent = retry ? 'Stop retrying' : 'Retry mistakes'
+    ;(el('follow') as HTMLButtonElement).disabled = !!retry || !results.length
   }
 
   /** The mistakes worth another go: yours, or both sides' in an imported game. */
@@ -227,8 +279,11 @@ export function mountReview(
     const move = game.moves[current]
     const best = results[current]?.bestUci
     place(positions[current + 1], move?.uci)
-    el('why').textContent = el('line').textContent = ''
-    if (move && WEAK.includes(results[current].cls)) void showWhy(current).catch(lost)
+    el('line').textContent = ''
+    followed = 0
+    el('follow').textContent = 'Show follow-up'
+    bubble.show(move ? '' : summary(results, mySide()))
+    if (move) void explainMove(current).catch(lost)
     void showLine().catch(lost)
     // The arrow is Stockfish's choice for whoever moves next.
     const next = results[current + 1]?.bestUci
@@ -322,6 +377,8 @@ export function mountReview(
       boxes('Game rating (estimate)', rating('white'), rating('black'))
     ;(el('start') as HTMLButtonElement).disabled = !reviewed.length
     ;(el('retry') as HTMLButtonElement).disabled = !mistakes().length
+    ;(el('follow') as HTMLButtonElement).disabled = !reviewed.length
+    ;(el('key') as HTMLButtonElement).disabled = !reviewed.some((m) => ['brilliant', 'great', 'mistake', 'miss', 'blunder'].includes(m.cls))
 
     el('moves').replaceChildren(
       ...reviewed.map((m, i) => {
@@ -350,6 +407,8 @@ export function mountReview(
   })
 
   el('flip').addEventListener('click', () => flip())
+  el('key').addEventListener('click', nextKey)
+  el('follow').addEventListener('click', () => void followUp().catch(lost))
   el('retry').addEventListener('click', () => {
     if (retry) return show(current)
     const list = mistakes()
@@ -393,6 +452,7 @@ export function mountReview(
 
   return () => {
     closed = true
+    bubble.hush()
     document.removeEventListener('keydown', onKey)
     cancel()
     live.close()

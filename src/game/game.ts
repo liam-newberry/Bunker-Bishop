@@ -11,10 +11,18 @@ export interface GameOptions {
   playerElo: number
   botElo: number
   timeControl: TimeControl
+  coach?: boolean // comments, hints and take-backs; never timed
 }
 
 /** Long enough to see your own move land. */
 const NO_CLOCK_MS = 400
+
+/** Where `color` last moved, or -1. */
+export function lastMoveBy(moves: GameRecord['moves'], color: Color) {
+  let i = moves.length - 1
+  while (i >= 0 && moves[i].fenBefore.split(' ')[1] !== color[0]) i--
+  return i
+}
 
 const positionKey = (pos: Chess) => makeFen(pos.toSetup()).split(' ').slice(0, 4).join(' ')
 
@@ -30,7 +38,7 @@ export function resumeOptions(record: GameRecord): GameOptions | undefined {
 
 /** One game against the bot: rules, clocks and the bot's turns. No DOM. */
 export class Game {
-  readonly pos = Chess.default()
+  pos = Chess.default()
   readonly record: GameRecord
   lastMove: string | undefined
   reason = ''
@@ -38,6 +46,7 @@ export class Game {
   private turnStart = Date.now()
   private seen = new Map([[positionKey(this.pos), 1]])
   private closed = false
+  private era = 0 // goes up with each take-back
   private botTimer: ReturnType<typeof setTimeout> | undefined
   private flagTimer: ReturnType<typeof setInterval>
 
@@ -104,6 +113,23 @@ export class Game {
     if (this.closed || this.checkFlag()) return // out of time already decides it
     const winner = opposite(this.options.playerColor)
     this.finish(this.pos.hasInsufficientMaterial(winner) ? undefined : winner, 'resignation')
+  }
+
+  /** Undoes the player's last move and any answer to it. Unfinished games only. */
+  takeBack(): boolean {
+    if (this.closed || this.over) return false
+    const mine = lastMoveBy(this.record.moves, this.options.playerColor)
+    if (mine < 0) return false
+    clearTimeout(this.botTimer)
+    this.era++ // the bot's answer to the undone move no longer counts
+    this.record.moves.length = mine
+    this.pos = Chess.default()
+    this.seen = new Map([[positionKey(this.pos), 1]])
+    this.lastMove = undefined
+    this.replay()
+    this.turnStart = Date.now()
+    this.onChange()
+    return true
   }
 
   /** Both sides agreed to stop here. */
@@ -180,7 +206,8 @@ export class Game {
     const { botElo, playerElo, timeControl } = this.options
     const color = this.pos.turn
     const ply = this.record.moves.length
-    const stale = () => this.closed || this.over || this.record.moves.length !== ply
+    const era = this.era
+    const stale = () => this.closed || this.over || this.era !== era || this.record.moves.length !== ply
     try {
       // Short of time, it plays like someone weaker.
       const elo = pressureElo(botElo, this.timeLeft(color), timeControl)

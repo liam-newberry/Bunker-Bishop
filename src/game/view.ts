@@ -9,6 +9,8 @@ import { makeFen, parseFen } from 'chessops/fen'
 import { parseSquare } from 'chessops/util'
 import type { Color } from 'chessops/types'
 import type { Bot, GameRecord, ThinkTime, TimeControl } from '../types'
+import { mountCoach } from '../coach/panel'
+import { getPref, setPref } from '../prefs'
 import { playMove, playSound, unlockSound } from '../sound'
 import { botTakesDraw } from './draw'
 import { Game, resumeOptions, type GameOptions } from './game'
@@ -31,6 +33,10 @@ export interface GameDeps {
   /** After each move, so unfinished games can be kept. */
   onMove?: (game: GameRecord) => void
   onReview?: (game: GameRecord) => void
+  /** A coached game was saved. */
+  onCoached?: (game: GameRecord) => void
+  /** Whether that saved game was a coached one. */
+  coached?: (game: GameRecord) => Promise<boolean>
   /** The saved game that could be carried on, if any. */
   unfinished?: () => Promise<GameRecord | undefined>
   /** The engine's score for the side to move, to answer draw offers. */
@@ -64,10 +70,12 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
           <label class="rating">Bot rating <output data-id="elo">1500</output>
             <input type="range" name="elo" min="600" max="2600" step="100" value="1500" />
           </label>
-          <fieldset class="chips"><legend>Time</legend>${chips('time', Object.keys(TIME_CONTROLS), '5+0')}</fieldset>
+          <label class="check"><input type="checkbox" name="coach" /> Coach me (no clock)</label>
+          <fieldset class="chips" data-id="times"><legend>Time</legend>${chips('time', Object.keys(TIME_CONTROLS), '5+0')}</fieldset>
           <button class="primary">New game</button>
           <button type="button" data-id="resume" hidden>Continue last game</button>
         </form>
+        <div data-id="coach" hidden></div>
         <div class="card" data-id="live" hidden>
           <ol class="moves" data-id="moves"></ol>
           <div class="arrows">
@@ -118,16 +126,30 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
   const over = el<HTMLDialogElement>('over')
   const resume = el<HTMLButtonElement>('resume')
   let waiting: GameRecord | undefined
+  let waitingCoached = false
   let ready = false
   let warned = false
   let offeredAt = -10
   let note = '' // the bot's answer to a draw offer, until the next move
   const draw = el<HTMLButtonElement>('draw')
+  const coach = mountCoach(el('coach'), ground, () => game?.takeBack())
+  const coachBox = setup.elements.namedItem('coach') as HTMLInputElement
+  coachBox.checked = getPref('coach') === 'on'
   const untimed = () => !!game && !game.options.timeControl.baseMs
 
   function render() {
     if (!game || failed) return
     const { record } = game
+    // Moves were taken back.
+    if (record.moves.length < movesSeen) {
+      movesSeen = record.moves.length
+      viewing = undefined
+      note = ''
+      offeredAt = -10
+      ground.cancelPremove()
+      ground.selectSquare(null)
+      keepMove()
+    }
     // A new move jumps the board back to the game.
     const moved = record.moves.length > movesSeen
     if (moved) (viewing = undefined), (note = '')
@@ -174,12 +196,14 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     if (moved) {
       movesSeen = record.moves.length
       playMove(record.moves[movesSeen - 1].san)
-      if (!game.over) deps.onMove?.(record)
+      if (!game.over) keepMove()
     }
+    coach.update(game.options.coach ? game : undefined, live)
     if (game.over && !reported) {
       reported = true
       if (promotion.open) promotion.close()
       deps.onGameEnd?.(record)
+      if (game.options.coach) deps.onCoached?.(record)
       const mine = game.options.playerColor === 'white' ? '1-0' : '0-1'
       el('over-title').textContent = record.result === '1/2-1/2' ? 'Draw' : record.result === mine ? 'You won' : 'You lost'
       el('over-why').textContent = `by ${game.reason}`
@@ -189,6 +213,12 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
         over.showModal()
       }
     }
+  }
+
+  function keepMove() {
+    if (!game) return
+    deps.onMove?.(game.record)
+    if (game.options.coach) deps.onCoached?.(game.record)
   }
 
   function renderClocks() {
@@ -303,7 +333,9 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     const playerColor = (choice === 'Random' ? (Math.random() < 0.5 ? 'White' : 'Black') : choice).toLowerCase() as Color
     const botElo = Number(data.get('elo'))
     // The player's rating is unknown; assume an even match.
-    start({ playerColor, playerElo: botElo, botElo, timeControl: TIME_CONTROLS[data.get('time') as string] })
+    const coached = data.has('coach')
+    const timeControl = TIME_CONTROLS[coached ? 'No clock' : (data.get('time') as string)]
+    start({ playerColor, playerElo: botElo, botElo, timeControl, coach: coached })
   }
 
   function start(options: GameOptions, saved?: GameRecord) {
@@ -324,6 +356,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     el('side').classList.remove('flipped')
     resume.hidden = true
     el('top-material').textContent = el('bottom-material').textContent = ''
+    coach.update(undefined, true)
     ground.cancelPremove()
     ground.selectSquare(null)
     ground.set({ orientation: options.playerColor })
@@ -341,6 +374,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
         el('resign').hidden = true
         ground.cancelPremove()
         ground.set({ viewOnly: true })
+        coach.update(undefined, true)
       },
       saved,
     )
@@ -351,8 +385,10 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
   async function refresh() {
     const mine = ++asked
     const found = await deps.unfinished?.().catch(() => undefined)
+    const wasCoached = !!found && !!(await deps.coached?.(found).catch(() => false))
     if (mine !== asked || (game && !game.over && !failed)) return
     waiting = found && resumeOptions(found) ? found : undefined
+    waitingCoached = wasCoached
     resume.hidden = !ready || !waiting
   }
 
@@ -360,7 +396,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     const options = waiting && resumeOptions(waiting)
     if (!options) return
     try {
-      start(options, waiting)
+      start({ ...options, coach: waitingCoached }, waiting)
     } catch (error) {
       el('status').textContent = String(error)
     }
@@ -377,8 +413,10 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
   setup.addEventListener('input', () => {
     const data = new FormData(setup)
     el('elo').textContent = String(data.get('elo'))
+    el('times').hidden = coachBox.checked
+    setPref('coach', coachBox.checked ? 'on' : 'off')
     if (game) return
-    const { baseMs } = TIME_CONTROLS[data.get('time') as string]
+    const { baseMs } = TIME_CONTROLS[coachBox.checked ? 'No clock' : (data.get('time') as string)]
     el('top').hidden = el('bottom').hidden = !baseMs
     el('top').textContent = el('bottom').textContent = formatClock(baseMs)
   })
@@ -387,6 +425,8 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
   const ticker = setInterval(renderClocks, 100)
 
   el('top').textContent = el('bottom').textContent = '5:00'
+  el('times').hidden = coachBox.checked
+  el('top').hidden = el('bottom').hidden = coachBox.checked
   const begin = setup.querySelector('button')!
   begin.disabled = true
   deps.bot.load().then(
@@ -408,6 +448,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
       clearInterval(ticker)
       document.removeEventListener('keydown', onKey)
       game?.close()
+      coach.close()
     },
   }
 }

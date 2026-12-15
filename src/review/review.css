@@ -46,7 +46,7 @@
 .review .flipped > .strip { order: 4; }
 .evalbar.flipped div { bottom: auto; top: 0; }
 .evalbar.flipped span { bottom: auto; top: 2px; }
-.report [data-id='why'] { font-weight: 600; }
+.report .coach { display: flex; flex-direction: column; gap: 6px; }
 .report [data-id='line'] { color: var(--muted); font-size: 13px; }
 .report p:empty { display: none; }
 .tools { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }

@@ -226,7 +226,8 @@ async function stats() {
   const here = screen
   await settled()
   const games = await listGames()
-  if (here === screen) renderStats(other, games.flatMap((g) => (g.game ? [g.game] : [])))
+  const coached = await marks('coached') // hints and take-backs would flatter the rating
+  if (here === screen) renderStats(other, games.flatMap((g) => (g.game && !coached.has(g.name) ? [g.game] : [])))
 }
 
 function settings() {
@@ -267,6 +268,8 @@ async function unfinished() {
   return newest.game
 }
 
+const coached = async (game: GameRecord) => (await marks('coached')).has(fileOf(game) ?? '')
+
 /** A quick Stockfish look, for draw offers. */
 async function judge(fen: string) {
   const engine = createStockfish()
@@ -283,7 +286,13 @@ const play = mountGame(el('game'), {
   thinkTime,
   unfinished,
   onReview: (game) => review(game),
+  coached,
   onMove: keep,
+  onCoached: (game) =>
+    attempt('Could not mark the coached game', async () => {
+      const name = fileOf(game)
+      if (name) await setMark('coached', name, true)
+    }),
   onGameEnd(game) {
     lastGame = game
     el('last').hidden = false
