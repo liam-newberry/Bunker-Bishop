@@ -1,9 +1,10 @@
 import { ask } from '@tauri-apps/plugin-dialog'
 import { createBot } from './bot/bot'
+import { toPgn } from './pgn/pgn'
 import { mountGame } from './game/view'
 import { adopt, deleteGame, exportGame, fileOf, listGames, marked, openGame, saveGame, setMark, settled, type Mark } from './library'
 import { getPref } from './prefs'
-import { applySettings, renderSettings, renderStats, showGuide } from './screens'
+import { applySettings, renderSettings, renderStats, showExport, showGuide } from './screens'
 import { playMove, setVolume, volume } from './sound'
 import { createStockfish } from './review/engine'
 import { createReview } from './review/review'
@@ -89,7 +90,7 @@ function review(game: GameRecord, name = fileOf(game)) {
   show('other')
   const exporter = document.createElement('button')
   exporter.textContent = 'Export PGN'
-  exporter.addEventListener('click', () => attempt('Could not export', () => exportGame(game)))
+  exporter.addEventListener('click', () => showExport(toPgn(game), () => exportGame(game)))
   const body = document.createElement('div')
   other.append(body)
   leave = mountReview(body, game, (reviewed) =>

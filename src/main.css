@@ -39,3 +39,9 @@ aside [data-id='message'] { color: #ff8a80; }
 .page th:first-child { text-align: left; }
 .guide { max-width: 460px; padding: 20px 28px; }
 .guide li { margin-bottom: 8px; }
+.export { width: min(520px, 90vw); padding: 18px 22px; }
+.export h2 { margin: 0 0 10px; }
+.export textarea { width: 100%; box-sizing: border-box; resize: none; background: #141413; color: inherit; border: 1px solid var(--line); border-radius: 8px; padding: 10px; font: 12px/1.5 ui-monospace, Menlo, monospace; }
+.export div { display: flex; gap: 8px; margin-top: 10px; }
+.export div button { flex: 1; }
+.export p { margin: 8px 0 0; min-height: 1.4em; color: var(--muted); }
