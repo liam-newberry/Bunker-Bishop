@@ -1,12 +1,17 @@
 html, body { height: 100%; }
-body { margin: 0; overflow: hidden; font: 14px/1.4 -apple-system, system-ui, sans-serif; background: #141413; color: #e8e6e3; }
-:root { color-scheme: dark; --card: #232220; --raised: #32302c; --line: #3d3a35; --muted: #a09c95; --accent: #7fa650; --gold: #fdbf2d; --board: min(calc(100vh - 155px), calc(100vw - 600px)); }
+body { margin: 0; overflow: hidden; font: 14px/1.4 -apple-system, system-ui, sans-serif; background: var(--bg); color: var(--text); }
+:root { color-scheme: dark; --board: min(calc(100vh - 155px), calc(100vw - 600px)); }
+:root:has(body[data-mode='Light']) { color-scheme: light; }
+/* The default look: dark, with gold. themes.ts holds the others. */
+body { --bg: #141413; --card: #232220; --raised: #32302c; --line: #3d3a35; --muted: #a09c95; --text: #e8e6e3; --inset: #141413; --gold: #fdbf2d; --gold-dark: #b78512; --on-gold: #1a1403; --gold-ink: color-mix(in srgb, var(--gold) 70%, white); --error: #ff8a80; }
+body[data-mode='Light'] { --gold-ink: color-mix(in srgb, var(--gold-dark) 75%, black); --error: #b3261e; }
+:root { --board: min(calc(100vh - 155px), calc(100vw - 600px)); }
 button, input { font: inherit; color: inherit; }
 button { background: var(--raised); border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; cursor: pointer; }
 button:hover { border-color: var(--muted); }
 button { box-shadow: 0 2px 0 #0006; }
 button:active:enabled { transform: translateY(1px); box-shadow: none; }
-button.primary { background: var(--gold); border-color: var(--gold); color: #1a1403; font-weight: 700; font-size: 16px; padding: 12px; box-shadow: 0 4px 0 #b78512; }
+button.primary { background: var(--gold); border-color: var(--gold); color: var(--on-gold); font-weight: 700; font-size: 16px; padding: 12px; box-shadow: 0 4px 0 var(--gold-dark); }
 button:disabled { opacity: 0.5; cursor: default; }
 :focus-visible, label:has(input:focus-visible) span { outline: 2px solid #8ab4f8; outline-offset: 2px; }
 .game { display: flex; gap: 20px; align-items: stretch; justify-content: center; }
@@ -17,7 +22,7 @@ aside, .panel { box-sizing: border-box; }
 .player.active .who { border-color: var(--gold); }
 .player { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; font-weight: 600; }
 .clock { background: var(--card); border-radius: 8px; padding: 2px 12px; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.player.active .clock { background: var(--gold); color: #1a1403; }
+.player.active .clock { background: var(--gold); color: var(--on-gold); }
 .panel { width: 320px; flex: none; display: flex; flex-direction: column; gap: 12px; }
 .status { margin: 0; padding: 6px 0; font-size: 18px; font-weight: 600; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 16px; }
@@ -29,13 +34,13 @@ legend { margin-bottom: 6px; padding: 0; }
 .chips input { position: absolute; opacity: 0; }
 .chips span { display: block; text-align: center; padding: 6px 8px; border-radius: 8px; background: var(--raised); border: 1px solid var(--line); }
 .chips input:checked + span { border-color: var(--gold); box-shadow: 0 3px 0 var(--gold); }
-.rating output { float: right; color: #e8e6e3; font-weight: 600; font-size: 16px; }
+.rating output { float: right; color: var(--text); font-weight: 600; font-size: 16px; }
 .rating input { width: 100%; margin: 10px 0 0; accent-color: var(--gold); }
 .moves { display: grid; grid-template-columns: 3em 1fr 1fr; gap: 4px 8px; align-content: start; min-height: 80px; max-height: 40vh; overflow: auto; margin: 0; padding: 0; list-style: none; }
 .moves li { grid-column: 1; color: var(--muted); }
-.moves .shown { color: var(--gold); font-weight: 700; }
+.moves .shown { color: var(--gold-ink); font-weight: 700; }
 .arrows { display: flex; gap: 8px; }
-.arrows button { flex: 1; background: var(--gold); border-color: var(--gold); color: #1a1403; font-size: 22px; font-weight: 800; padding: 2px; }
+.arrows button { flex: 1; background: var(--gold); border-color: var(--gold); color: var(--on-gold); font-size: 22px; font-weight: 800; padding: 2px; }
 dialog { background: var(--card); color: inherit; border: 1px solid var(--line); border-radius: 12px; }
 /* Name on top, taken pieces in a thin line under it. */
 .game .player, .review .player { justify-content: flex-start; gap: 10px; padding: 4px 0; }
@@ -78,9 +83,6 @@ dialog::backdrop { background: #0009; }
 .arrows.extra button { background: var(--raised); border-color: var(--line); color: inherit; font-size: 14px; font-weight: 600; padding: 8px; }
 /* Board colors, chosen in Settings. The squares are drawn here, over chessground's picture. */
 body { --light-square: #f0d9b5; --dark-square: #b58863; }
-body[data-board='Blue'] { --light-square: #e8ebef; --dark-square: #5b7ea8; }
-body[data-board='Green'] { --light-square: #ebecd0; --dark-square: #6f9254; }
-body[data-board='Grey'] { --light-square: #dcdcdc; --dark-square: #86888a; }
 .cg-wrap cg-board {
   background-color: var(--light-square);
   background-image: conic-gradient(var(--dark-square) 0 25%, var(--light-square) 0 50%, var(--dark-square) 0 75%, var(--light-square) 0);

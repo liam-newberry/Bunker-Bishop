@@ -1,0 +1,81 @@
+{
+  "boards": [
+    {
+      "name": "Willow Grove",
+      "light": "#E4EBD6",
+      "dark": "#789B80"
+    },
+    {
+      "name": "Harbor Mist",
+      "light": "#DCE8ED",
+      "dark": "#7594AC"
+    },
+    {
+      "name": "Honey Oak",
+      "light": "#F3E2C4",
+      "dark": "#B78259"
+    },
+    {
+      "name": "Lavender Dusk",
+      "light": "#E9E2F0",
+      "dark": "#9583AE"
+    },
+    {
+      "name": "Rose Clay",
+      "light": "#F3DFD5",
+      "dark": "#BB8073"
+    },
+    {
+      "name": "Coastal Slate",
+      "light": "#DFE9E5",
+      "dark": "#688D90"
+    }
+  ],
+  "accents": [
+    {
+      "name": "Sunflower",
+      "color": "#F6C94D",
+      "shade": "#C49421",
+      "text": "#29210D"
+    },
+    {
+      "name": "Fern",
+      "color": "#287653",
+      "shade": "#195438",
+      "text": "#FFFFFF"
+    },
+    {
+      "name": "Atlantic",
+      "color": "#3268B0",
+      "shade": "#214A85",
+      "text": "#FFFFFF"
+    },
+    {
+      "name": "Orchid",
+      "color": "#7951B5",
+      "shade": "#57358C",
+      "text": "#FFFFFF"
+    },
+    {
+      "name": "Persimmon",
+      "color": "#F18A62",
+      "shade": "#C45B36",
+      "text": "#321B12"
+    },
+    {
+      "name": "Lagoon",
+      "color": "#167572",
+      "shade": "#0D514F",
+      "text": "#FFFFFF"
+    }
+  ],
+  "light": {
+    "bg": "#F3F5F4",
+    "card": "#FFFFFF",
+    "raised": "#FAFCFB",
+    "line": "#D8DFDC",
+    "muted": "#596861",
+    "text": "#202C27",
+    "inset": "#E8EDEA"
+  }
+}

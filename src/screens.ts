@@ -2,6 +2,7 @@
 import { copyText } from './clipboard'
 import { getPref, setPref } from './prefs'
 import { history, totals, type Played } from './stats/stats'
+import { ACCENTS, BOARDS, PIECE_SETS, themeCss } from './themes/themes'
 import type { GameRecord } from './types'
 
 /** One line: your estimated rating after each game. */
@@ -53,27 +54,48 @@ export function renderStats(root: HTMLElement, games: GameRecord[]) {
     </div>`
 }
 
-const BOARDS = ['Brown', 'Blue', 'Green', 'Grey']
+/** Each choice in Settings: saved under `key`, shown as a data attribute of <body>. */
+const CHOICES = [
+  { key: 'mode', title: 'Appearance', options: ['Dark', 'Light'] },
+  { key: 'accent', title: 'Button color', options: ACCENTS.map((a) => a.name) },
+  { key: 'board', title: 'Board', options: BOARDS.map((b) => b.name) },
+  { key: 'pieces', title: 'Pieces', options: PIECE_SETS },
+]
 
 /** Puts the saved look on the page. */
 export function applySettings() {
-  document.body.dataset.board = getPref('board') ?? 'Brown'
+  for (const { key, options } of CHOICES) {
+    const saved = getPref(key)
+    document.body.dataset[key] = saved && options.includes(saved) ? saved : options[0]
+  }
   document.body.classList.toggle('no-coords', getPref('coords') === 'off')
+  if (!document.getElementById('themes')) {
+    const style = document.createElement('style')
+    style.id = 'themes'
+    style.textContent = themeCss()
+    document.head.append(style)
+  }
 }
 
 export function renderSettings(root: HTMLElement) {
+  const group = ({ key, title, options }: (typeof CHOICES)[number]) =>
+    `<fieldset class="chips"><legend>${title}</legend>${options
+      .map((v) => `<label><input type="radio" name="${key}" value="${v}"${v === document.body.dataset[key] ? ' checked' : ''} /><span>${v}</span></label>`)
+      .join('')}</fieldset>`
+  const sample = ['king white', 'queen black', 'rook white', 'bishop black', 'knight white', 'pawn black']
+    .map((p) => `<span><piece class="${p}"></piece></span>`)
+    .join('')
   root.innerHTML = `
     <div class="page">
       <h2>Settings</h2>
-      <fieldset class="chips"><legend>Board colors</legend>
-        ${BOARDS.map((b) => `<label><input type="radio" name="board" value="${b}"${b === document.body.dataset.board ? ' checked' : ''} /><span>${b}</span></label>`).join('')}
-      </fieldset>
+      <div class="sample cg-wrap">${sample}</div>
+      ${CHOICES.map(group).join('')}
       <label><input type="checkbox" name="coords"${getPref('coords') === 'off' ? '' : ' checked'} /> Show letters and numbers on the board</label>
       <p><button data-id="guide">Show the first-time guide</button></p>
     </div>`
   root.querySelector('.page')!.addEventListener('change', (event) => {
     const input = event.target as HTMLInputElement
-    if (input.name === 'board') setPref('board', input.value)
+    if (input.type === 'radio') setPref(input.name, input.value)
     else setPref('coords', input.checked ? 'on' : 'off')
     applySettings()
   })
