@@ -141,11 +141,18 @@ export function mountReview(
     if (!results.length) return place(fen)
     const pos = Chess.fromSetup(parseFen(fen).unwrap()).unwrap()
     const promotes = pos.board.getRole(parseSquare(from)!) === 'pawn' && (to[1] === '1' || to[1] === '8')
-    const uci = from + to + (promotes ? 'q' : '')
+    // A queen, unless the answer to a retry is a different piece on these squares.
+    const answer = retry ? results[retry.list[retry.at]].bestUci : ''
+    const uci = from + to + (promotes ? (answer.startsWith(from + to) && answer[4]) || 'q' : '')
     const before = fen
     const san = makeSanAndPlay(pos, normalizeMove(pos, parseUci(uci)!))
     playMove(san)
-    if (retry) return judgeRetry(before, uci, makeFen(pos.toSetup()))
+    if (retry)
+      return judgeRetry(before, uci, makeFen(pos.toSetup())).catch(() => {
+        if (closed || !retry) return
+        ask()
+        el('status').textContent = 'Stockfish could not check that.'
+      })
     trying = true
     place(makeFen(pos.toSetup()), uci)
     ground.setAutoShapes([])
@@ -154,8 +161,11 @@ export function mountReview(
     await showLine().catch(lost)
   }
 
+  let tries = 0 // a verdict counts only for the latest thing on screen
+
   function ask() {
     if (!retry) return
+    tries++
     const i = retry.list[retry.at]
     current = i - 1
     place(positions[i], game.moves[i - 1]?.uci)
@@ -166,11 +176,12 @@ export function mountReview(
 
   async function judgeRetry(before: string, uci: string, after: string) {
     const i = retry!.list[retry!.at]
+    const mine = ++tries
     place(after, uci)
     ground.set({ movable: { dests: new Map() } })
     el('status').textContent = 'Checking…'
     const [was, now] = await Promise.all([live.evaluate(before), live.evaluate(after)])
-    if (closed || !retry || retry.list[retry.at] !== i) return
+    if (closed || !retry || mine !== tries) return
     // As good as the engine's choice, or within a whisker of it.
     if (uci === results[i].bestUci || winPercent(was.cp) - winPercent(-now.cp) < 5) {
       el('status').textContent = 'Good move!'
@@ -178,11 +189,12 @@ export function mountReview(
     }
     el('status').textContent = 'Not quite. Try again.'
     setTimeout(() => {
-      if (!closed && retry?.list[retry.at] === i && fen === after) place(before, game.moves[i - 1]?.uci)
+      if (!closed && retry && mine === tries) place(before, game.moves[i - 1]?.uci)
     }, 900)
   }
 
   function setRetry(next: typeof retry) {
+    tries++
     retry = next
     el('answer').hidden = el('skip').hidden = !retry
     el('retry').textContent = retry ? 'Stop retrying' : 'Retry mistakes'
@@ -351,6 +363,7 @@ export function mountReview(
     if (!retry) return
     const i = retry.list[retry.at]
     const best = results[i].bestUci
+    tries++
     place(positions[i], game.moves[i - 1]?.uci)
     ground.setAutoShapes([{ orig: square(best, 0), dest: square(best, 2), brush: 'green' }])
     el('status').textContent = `The best move was ${lineSan(positions[i], [best])[0] ?? best}.`

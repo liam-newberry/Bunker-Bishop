@@ -24,6 +24,7 @@ export function createEngine(transport: Transport, depth = DEPTH) {
   let mate: number | undefined
   let pv: string[] | undefined
   let turn: Promise<unknown> = Promise.resolve()
+  let queued = 0 // searches asked for and not yet finished
 
   transport.onLine = (line) => {
     const score = / score (cp|mate) (-?\d+)\b(?! (lower|upper)bound)/.exec(line)
@@ -69,8 +70,9 @@ export function createEngine(transport: Transport, depth = DEPTH) {
   return {
     /** Searches run one at a time, so an answer can't be taken for another position's. */
     evaluate(fen: string) {
-      const result = pending ? turn.then(() => search(fen)) : search(fen)
-      turn = result.catch(() => {})
+      const result = queued++ ? turn.then(() => search(fen)) : search(fen)
+      const done = () => void queued--
+      turn = result.then(done, done)
       return result
     },
     fail,

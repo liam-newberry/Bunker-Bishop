@@ -15,7 +15,7 @@ function chart(played: Played[]) {
     .join('')
   const dots = played
     .map((p, i) => {
-      const tip = `Game ${i + 1}, ${p.date}: ${p.rating} (${p.score === 1 ? 'won' : p.score ? 'drew' : 'lost'} against ${p.botElo})`
+      const tip = `Game ${i + 1}, ${p.date.replace(/[<>&]/g, '')}: ${p.rating} (${p.score === 1 ? 'won' : p.score ? 'drew' : 'lost'} against ${p.botElo})`
       return `<g><circle class="hit" cx="${x(i)}" cy="${y(p.rating)}" r="10"/><circle class="dot" cx="${x(i)}" cy="${y(p.rating)}" r="${played.length > 60 ? 0 : 4}"/><title>${tip}</title></g>`
     })
     .join('')
