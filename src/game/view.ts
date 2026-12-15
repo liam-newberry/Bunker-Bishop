@@ -8,6 +8,7 @@ import { makeFen } from 'chessops/fen'
 import { parseSquare } from 'chessops/util'
 import type { Color } from 'chessops/types'
 import type { Bot, GameRecord, ThinkTime, TimeControl } from '../types'
+import { playMove, unlockSound } from '../sound'
 import { Game } from './game'
 import { material } from './material'
 import './game.css'
@@ -41,12 +42,13 @@ function formatClock(ms: number) {
 }
 
 export function mountGame(root: HTMLElement, deps: GameDeps) {
+  unlockSound()
   root.innerHTML = `
     <div class="game">
       <div>
-        <div class="player" data-id="top-row"><span data-id="top-name">Bot</span><span class="material" data-id="top-material"></span><span class="clock" data-id="top"></span></div>
+        <div class="player" data-id="top-row"><span class="who"><span class="avatar">B</span><span data-id="top-name">Bot</span></span><span class="material" data-id="top-material"></span><span class="clock" data-id="top"></span></div>
         <div class="board" data-id="board"></div>
-        <div class="player" data-id="bottom-row"><span>You</span><span class="material" data-id="bottom-material"></span><span class="clock" data-id="bottom"></span></div>
+        <div class="player" data-id="bottom-row"><span class="who"><span class="avatar">Y</span>You</span><span class="material" data-id="bottom-material"></span><span class="clock" data-id="bottom"></span></div>
       </div>
       <div class="panel">
         <p class="status" data-id="status" role="status">Loading bot…</p>
@@ -121,6 +123,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     renderClocks()
     if (record.moves.length > movesSeen) {
       movesSeen = record.moves.length
+      playMove(record.moves[movesSeen - 1].san)
       if (!game.over) deps.onMove?.(record)
     }
     if (game.over && !reported) {

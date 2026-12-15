@@ -13,8 +13,10 @@
     "windows": [
       {
         "title": "chess-bot",
-        "width": 1100,
-        "height": 750,
+        "width": 1280,
+        "height": 820,
+        "minWidth": 1100,
+        "minHeight": 700,
         "resizable": true,
         "fullscreen": false
       }
