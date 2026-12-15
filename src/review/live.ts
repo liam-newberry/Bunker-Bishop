@@ -15,7 +15,11 @@ export function createLive() {
           ? Promise.resolve({ cp: pos.isCheckmate() ? -MATE : 0, best: '' })
           : (engine ??= createStockfish()).evaluate(fen)
         known.set(fen, result)
-        result.catch(() => known.delete(fen))
+        result.catch(() => {
+          known.delete(fen)
+          engine?.close() // a failed engine stays failed, so start a new one next time
+          engine = undefined
+        })
       }
       return result
     },

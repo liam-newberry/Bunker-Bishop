@@ -55,7 +55,9 @@ export const toPgn: ToPgn = (game) => {
   }
   let node = pgn.moves
   for (const move of game.moves) {
-    const comment = makeComment({ clock: tenths(move.clockMs), emt: tenths(move.elapsedMs) })
+    // A game without a clock has no time left to record.
+    const clock = baseMs || incrementMs ? tenths(move.clockMs) : undefined
+    const comment = makeComment({ clock, emt: tenths(move.elapsedMs) })
     const child = new ChildNode<PgnNodeData>({ san: move.san, comments: [comment] })
     node.children.push(child)
     node = child

@@ -101,14 +101,14 @@ export class Game {
   }
 
   resign() {
-    if (this.over || this.closed) return
+    if (this.closed || this.checkFlag()) return // out of time already decides it
     const winner = opposite(this.options.playerColor)
     this.finish(this.pos.hasInsufficientMaterial(winner) ? undefined : winner, 'resignation')
   }
 
   /** Both sides agreed to stop here. */
   agreeDraw() {
-    if (!this.over && !this.closed) this.finish(undefined, 'agreement')
+    if (!this.closed && !this.checkFlag()) this.finish(undefined, 'agreement')
   }
 
   /** Stops timers; a bot answer that arrives later is ignored. */

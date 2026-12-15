@@ -23,7 +23,6 @@ const TIME_CONTROLS: Record<string, TimeControl> = {
   '15+10': { baseMs: 900_000, incrementMs: 10_000 },
   'No clock': { baseMs: 0, incrementMs: 0 },
 }
-const RATINGS = Array.from({ length: 21 }, (_, i) => 600 + i * 100)
 
 export interface GameDeps {
   bot: Bot
@@ -112,6 +111,8 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
   let game: Game | undefined
   let reported = false
   let movesSeen = 0
+  let failed = '' // why the bot stopped; the game is then over for good
+  let asked = 0 // only the newest look for a game to continue counts
   /** How many moves the board shows while looking back; undefined follows the game. */
   let viewing: number | undefined
   const over = el<HTMLDialogElement>('over')
@@ -125,7 +126,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
   const untimed = () => !!game && !game.options.timeControl.baseMs
 
   function render() {
-    if (!game) return
+    if (!game || failed) return
     const { record } = game
     // A new move jumps the board back to the game.
     const moved = record.moves.length > movesSeen
@@ -241,6 +242,10 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
   async function offerDraw() {
     const current = game
     if (!current || current.over || !deps.judge) return
+    if (!current.playersTurn) {
+      note = 'Offer a draw on your turn.'
+      return render()
+    }
     const ply = current.record.moves.length
     if (ply - offeredAt < 10) {
       note = 'Wait a few moves before asking again.'
@@ -255,10 +260,12 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
       if (botTakesDraw(botCp, ply)) current.agreeDraw()
       else note = 'The bot says no to a draw.'
     } catch {
-      note = 'The bot could not answer.'
+      if (current === game) note = 'The bot could not answer.'
     } finally {
-      draw.disabled = false
-      render()
+      if (current === game) {
+        draw.disabled = false
+        render()
+      }
     }
   }
   draw.addEventListener('click', () => void offerDraw())
@@ -275,6 +282,8 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     let uci: string = from + to
     const isPawn = current.pos.board.getRole(parseSquare(from)!) === 'pawn'
     if (isPawn && (to[1] === '1' || to[1] === '8')) {
+      // A queued move can fire while another screen is up; a pop-up there would be unseen.
+      if (root.hidden) return render()
       promotion.returnValue = ''
       for (const piece of promotion.querySelectorAll('piece')) {
         piece.classList.remove('white', 'black')
@@ -304,6 +313,9 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     reported = false
     movesSeen = saved?.moves.length ?? 0
     viewing = undefined
+    failed = ''
+    draw.disabled = false
+    asked++
     game = undefined
     waiting = undefined
     warned = false
@@ -322,6 +334,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
       deps.thinkTime,
       render,
       (error) => {
+        failed = String(error)
         el('status').textContent = `Bot error: ${error}`
         // The game is dead: offer a new one.
         setup.hidden = false
@@ -336,8 +349,9 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
 
   /** Shows the Continue button when there is a game to carry on and none running. */
   async function refresh() {
+    const mine = ++asked
     const found = await deps.unfinished?.().catch(() => undefined)
-    if (game && !game.over) return
+    if (mine !== asked || (game && !game.over && !failed)) return
     waiting = found && resumeOptions(found) ? found : undefined
     resume.hidden = !ready || !waiting
   }
@@ -360,7 +374,14 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
       start({ ...options, playerColor: options.playerColor === 'white' ? 'black' : 'white' })
   })
 
-  setup.addEventListener('input', () => (el('elo').textContent = String(new FormData(setup).get('elo'))))
+  setup.addEventListener('input', () => {
+    const data = new FormData(setup)
+    el('elo').textContent = String(data.get('elo'))
+    if (game) return
+    const { baseMs } = TIME_CONTROLS[data.get('time') as string]
+    el('top').hidden = el('bottom').hidden = !baseMs
+    el('top').textContent = el('bottom').textContent = formatClock(baseMs)
+  })
   setup.addEventListener('submit', (e) => (e.preventDefault(), newGame()))
   resign.addEventListener('click', () => game?.resign())
   const ticker = setInterval(renderClocks, 100)

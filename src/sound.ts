@@ -2,15 +2,24 @@
 import { getPref, setPref } from './prefs'
 let context: AudioContext | undefined
 
+let seen = { time: -1, at: 0 } // the context's own clock, to notice one that has stopped
+
+/** A working audio output. The web view's can die quietly, after sleep or a change of speakers. */
 function audio() {
+  const stuck = context?.state === 'running' && context.currentTime === seen.time && performance.now() - seen.at > 1000
+  if (context && (stuck || context.state === 'closed' || (context.state as string) === 'interrupted')) {
+    void context.close().catch(() => {})
+    context = undefined
+  }
   context ??= new AudioContext()
-  void context.resume()
+  if (context.state !== 'running') void context.resume().catch(() => {})
+  seen = { time: context.currentTime, at: performance.now() }
   return context
 }
 
 const stored = getPref('volume')
 /** 0 is off, 1 is full. */
-export let volume = stored === undefined ? 0.8 : Number(stored)
+export let volume = stored !== undefined && Number(stored) >= 0 && Number(stored) <= 1 ? Number(stored) : 0.8
 
 export function setVolume(to: number) {
   volume = to
@@ -19,7 +28,8 @@ export function setVolume(to: number) {
 
 /** Browsers only allow sound after a click or key press. */
 export function unlockSound() {
-  for (const event of ['pointerdown', 'keydown']) addEventListener(event, () => audio(), { once: true })
+  // Every click and key, so sound comes back if it was cut off.
+  for (const event of ['pointerdown', 'keydown']) addEventListener(event, () => void audio(), { capture: true })
 }
 
 export type Sound = 'move' | 'capture' | 'castle' | 'check' | 'mate' | 'low'
@@ -84,7 +94,7 @@ export function playSound(sound: Sound) {
     const source = new AudioBufferSourceNode(ctx, { buffer })
     source.connect(new GainNode(ctx, { gain: volume })).connect(ctx.destination)
     source.start()
-  } catch {
-    // No sound is fine; the game must carry on.
+  } catch (error) {
+    console.warn('No sound:', error) // the game must carry on
   }
 }
