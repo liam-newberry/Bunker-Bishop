@@ -34,7 +34,12 @@ legend { margin-bottom: 6px; padding: 0; }
 .moves { display: grid; grid-template-columns: 3em 1fr 1fr; gap: 4px 8px; align-content: start; min-height: 80px; max-height: 40vh; overflow: auto; margin: 0; padding: 0; list-style: none; }
 .moves li { grid-column: 1; color: var(--muted); }
 dialog { background: var(--card); color: inherit; border: 1px solid var(--line); border-radius: 12px; }
-.material { flex: 1; margin-left: 10px; color: var(--muted); font-weight: normal; letter-spacing: -2px; }
+.material { flex: 1; display: flex; align-items: center; gap: 6px; margin-left: 10px; color: var(--muted); }
+.taken.cg-wrap { display: flex; width: auto; height: auto; background: #8f8b85; border-radius: 8px; padding: 1px 6px; }
+.taken.cg-wrap piece { position: static; width: 26px; height: 26px; background-size: cover; }
+/* Pieces of one kind overlap; a new kind gets its own space. */
+.taken piece.pawn + piece.pawn, .taken piece.knight + piece.knight, .taken piece.bishop + piece.bishop,
+.taken piece.rook + piece.rook { margin-left: -15px; }
 /* Board letters and numbers: small, inside the corner of each edge square. */
 .cg-wrap coords { font: 600 11px -apple-system, system-ui, sans-serif; opacity: 1; text-transform: none; }
 .cg-wrap coords.ranks { left: 0; top: 0; width: 12.5%; }

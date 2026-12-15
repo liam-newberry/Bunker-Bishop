@@ -118,7 +118,11 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     const bottom = game.options.playerColor
     for (const [row, color] of [['top', bottom === 'white' ? 'black' : 'white'], ['bottom', bottom]] as const) {
       const { captured, lead } = material(pos.board, color)
-      el(`${row}-material`).textContent = lead > 0 ? `${captured} +${lead}` : captured
+      // The board's own piece art; chessground styles it inside `.cg-wrap`. Fixed names, so safe as HTML.
+      const enemy = color === 'white' ? 'black' : 'white'
+      el(`${row}-material`).innerHTML =
+        (captured.length ? `<span class="taken cg-wrap">${captured.map((r) => `<piece class="${r} ${enemy}"></piece>`).join('')}</span>` : '') +
+        (lead > 0 ? `<b>+${lead}</b>` : '')
     }
     renderClocks()
     if (record.moves.length > movesSeen) {
