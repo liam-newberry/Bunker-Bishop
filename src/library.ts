@@ -1,6 +1,6 @@
 // Saved games: PGN files in the app's own data folder, plus files the user picks.
 import { open, save } from '@tauri-apps/plugin-dialog'
-import { BaseDirectory, exists, mkdir, readDir, readTextFile, rename, stat, writeTextFile } from '@tauri-apps/plugin-fs'
+import { BaseDirectory, exists, mkdir, readDir, readTextFile, remove, rename, stat, writeTextFile } from '@tauri-apps/plugin-fs'
 import { fromPgn, toPgn } from './pgn/pgn'
 import type { GameRecord } from './types'
 
@@ -9,6 +9,7 @@ const inAppData = { baseDir: BaseDirectory.AppData }
 const PGN = [{ name: 'Chess game', extensions: ['pgn'] }]
 
 const names = new WeakMap<GameRecord, string>() // so each game keeps one file
+const deleted = new Set<string>() // a game deleted mid-play stays deleted
 let writes: Promise<void> = Promise.resolve()
 
 /** Writes run one at a time, so an older copy of a game can't land last. */
@@ -30,6 +31,7 @@ export function saveGame(game: GameRecord) {
   names.set(game, name)
   const text = toPgn(game) // copied now; the game keeps changing
   return queue(async () => {
+    if (deleted.has(name)) return
     await mkdir(DIR, { ...inAppData, recursive: true })
     await replace(`${DIR}/${name}`, text)
   })
@@ -59,6 +61,17 @@ export function setMark(mark: Mark, name: string, on: boolean) {
     await replace(`${mark}.json`, JSON.stringify([...all]))
   })
 }
+
+/** Deletes a saved game for good, and its marks. */
+export async function deleteGame(name: string) {
+  deleted.add(name)
+  await queue(() => remove(`${DIR}/${name}`, inAppData))
+  await setMark('favorites', name, false)
+  await setMark('brilliant', name, false)
+}
+
+/** Keeps a reopened game writing to the file it came from. */
+export const adopt = (game: GameRecord, name: string) => void names.set(game, name)
 
 /** The file a game played this session is saved in. */
 export const fileOf = (game: GameRecord) => names.get(game)

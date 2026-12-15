@@ -33,8 +33,23 @@ legend { margin-bottom: 6px; padding: 0; }
 .rating input { width: 100%; margin: 10px 0 0; accent-color: var(--gold); }
 .moves { display: grid; grid-template-columns: 3em 1fr 1fr; gap: 4px 8px; align-content: start; min-height: 80px; max-height: 40vh; overflow: auto; margin: 0; padding: 0; list-style: none; }
 .moves li { grid-column: 1; color: var(--muted); }
+.moves .shown { color: var(--gold); font-weight: 700; }
+.arrows { display: flex; gap: 8px; }
+.arrows button { flex: 1; background: var(--gold); border-color: var(--gold); color: #1a1403; font-size: 22px; font-weight: 800; padding: 2px; }
 dialog { background: var(--card); color: inherit; border: 1px solid var(--line); border-radius: 12px; }
-.material { flex: 1; margin-left: 10px; color: var(--muted); font-weight: normal; letter-spacing: -2px; }
+/* Name on top, taken pieces in a thin line under it. */
+.game .player, .review .player { justify-content: flex-start; gap: 10px; padding: 4px 0; }
+.game .avatar, .review .player .avatar { width: 40px; height: 40px; font-size: 18px; }
+.game .id, .review .id { flex: 1; display: flex; flex-direction: column; line-height: 18px; }
+.material { display: flex; align-items: center; gap: 4px; height: 20px; font-size: 13px; font-weight: 500; color: var(--muted); }
+.taken.cg-wrap { display: flex; width: auto; height: auto; }
+.taken.cg-wrap piece { position: static; width: 19px; height: 19px; background-size: cover; }
+/* A light edge so black pieces show on the dark page. */
+.taken.cg-wrap piece.black { filter: drop-shadow(0 0 1px #ddd) drop-shadow(0 0 0.5px #ddd); }
+/* Pieces of one kind stack closely; the next kind sits just beside them. */
+.taken.cg-wrap piece + piece { margin-left: -3px; }
+.taken piece.pawn + piece.pawn, .taken piece.knight + piece.knight, .taken piece.bishop + piece.bishop,
+.taken piece.rook + piece.rook { margin-left: -12px !important; }
 /* Board letters and numbers: small, inside the corner of each edge square. */
 .cg-wrap coords { font: 600 11px -apple-system, system-ui, sans-serif; opacity: 1; text-transform: none; }
 .cg-wrap coords.ranks { left: 0; top: 0; width: 12.5%; }
@@ -45,3 +60,13 @@ dialog { background: var(--card); color: inherit; border: 1px solid var(--line);
 .orientation-black coords.ranks coord:nth-child(even), .orientation-black coords.files coord:nth-child(even) { color: #f0d9b5; }
 .orientation-white coords.ranks coord:nth-child(even), .orientation-white coords.files coord:nth-child(even),
 .orientation-black coords.ranks coord:nth-child(odd), .orientation-black coords.files coord:nth-child(odd) { color: #946f51; }
+/* Pop-ups */
+dialog::backdrop { background: #0009; }
+.promote.cg-wrap { display: flex; gap: 8px; width: auto; height: auto; }
+.promote button { padding: 6px; }
+.promote.cg-wrap piece { position: static; display: block; width: 56px; height: 56px; background-size: cover; }
+.promote piece.black { filter: drop-shadow(0 0 1px #ddd); }
+.over { text-align: center; padding: 24px 32px; }
+.over h2 { margin: 0; font-size: 28px; }
+.over p { margin: 4px 0 16px; color: var(--muted); }
+.over form { display: flex; flex-direction: column; gap: 10px; min-width: 200px; }

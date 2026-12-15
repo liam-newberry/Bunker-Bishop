@@ -4,13 +4,14 @@ import 'chessground/assets/chessground.base.css'
 import 'chessground/assets/chessground.brown.css'
 import 'chessground/assets/chessground.cburnett.css'
 import { chessgroundDests } from 'chessops/compat'
-import { makeFen } from 'chessops/fen'
+import { Chess } from 'chessops/chess'
+import { makeFen, parseFen } from 'chessops/fen'
 import { parseSquare } from 'chessops/util'
 import type { Color } from 'chessops/types'
 import type { Bot, GameRecord, ThinkTime, TimeControl } from '../types'
 import { playMove, unlockSound } from '../sound'
-import { Game } from './game'
-import { material } from './material'
+import { Game, resumeOptions, type GameOptions } from './game'
+import { takenHtml } from './material'
 import './game.css'
 
 const TIME_CONTROLS: Record<string, TimeControl> = {
@@ -28,6 +29,9 @@ export interface GameDeps {
   onGameEnd?: (game: GameRecord) => void
   /** After each move, so unfinished games can be kept. */
   onMove?: (game: GameRecord) => void
+  onReview?: (game: GameRecord) => void
+  /** The saved game that could be carried on, if any. */
+  unfinished?: () => Promise<GameRecord | undefined>
 }
 
 const chips = (name: string, values: string[], checked: string) =>
@@ -46,9 +50,9 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
   root.innerHTML = `
     <div class="game">
       <div>
-        <div class="player" data-id="top-row"><span class="who"><span class="avatar">B</span><span data-id="top-name">Bot</span></span><span class="material" data-id="top-material"></span><span class="clock" data-id="top"></span></div>
+        <div class="player" data-id="top-row"><span class="avatar">B</span><span class="id"><span data-id="top-name">Bot</span><span class="material" data-id="top-material"></span></span><span class="clock" data-id="top"></span></div>
         <div class="board" data-id="board"></div>
-        <div class="player" data-id="bottom-row"><span class="who"><span class="avatar">Y</span>You</span><span class="material" data-id="bottom-material"></span><span class="clock" data-id="bottom"></span></div>
+        <div class="player" data-id="bottom-row"><span class="avatar">Y</span><span class="id"><span>You</span><span class="material" data-id="bottom-material"></span></span><span class="clock" data-id="bottom"></span></div>
       </div>
       <div class="panel">
         <p class="status" data-id="status" role="status">Loading bot…</p>
@@ -59,18 +63,32 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
           </label>
           <fieldset class="chips"><legend>Time</legend>${chips('time', Object.keys(TIME_CONTROLS), '5+0')}</fieldset>
           <button class="primary">New game</button>
+          <button type="button" data-id="resume" hidden>Continue last game</button>
         </form>
         <div class="card" data-id="live" hidden>
           <ol class="moves" data-id="moves"></ol>
+          <div class="arrows">
+            <button data-id="back" aria-label="Previous move">‹</button>
+            <button data-id="forward" aria-label="Next move">›</button>
+          </div>
           <button data-id="resign">Resign</button>
         </div>
       </div>
     </div>
     <dialog data-id="promotion">
+      <form method="dialog" class="cg-wrap promote">
+        ${[['q', 'queen'], ['r', 'rook'], ['b', 'bishop'], ['n', 'knight']]
+          .map(([v, role]) => `<button value="${v}" aria-label="${role}"><piece class="${role} white"></piece></button>`)
+          .join('')}
+      </form>
+    </dialog>
+    <dialog data-id="over" class="over">
+      <h2 data-id="over-title"></h2>
+      <p data-id="over-why"></p>
       <form method="dialog">
-        Promote to
-        <button value="q">Queen</button><button value="r">Rook</button>
-        <button value="b">Bishop</button><button value="n">Knight</button>
+        <button class="primary" value="rematch">Rematch</button>
+        <button value="review">Review game</button>
+        <button value="">Close</button>
       </form>
     </dialog>`
 
@@ -86,23 +104,36 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
   let game: Game | undefined
   let reported = false
   let movesSeen = 0
+  /** How many moves the board shows while looking back; undefined follows the game. */
+  let viewing: number | undefined
+  const over = el<HTMLDialogElement>('over')
+  const resume = el<HTMLButtonElement>('resume')
+  let waiting: GameRecord | undefined
+  let ready = false
 
   function render() {
     if (!game) return
-    const { pos, lastMove, record } = game
+    const { record } = game
+    // A new move jumps the board back to the game.
+    const moved = record.moves.length > movesSeen
+    if (moved) viewing = undefined
+    const live = viewing === undefined
+    const shown = viewing ?? record.moves.length
+    const pos = live ? game.pos : Chess.fromSetup(parseFen(record.moves[shown].fenBefore).unwrap()).unwrap()
+    const last = live ? game.lastMove : record.moves[shown - 1]?.uci
     ground.set({
       fen: makeFen(pos.toSetup()),
       turnColor: pos.turn,
       viewOnly: false,
-      premovable: { enabled: !game.over },
+      premovable: { enabled: live && !game.over },
       check: pos.isCheck(),
-      lastMove: lastMove ? [lastMove.slice(0, 2) as Key, lastMove.slice(2, 4) as Key] : [],
+      lastMove: last ? [last.slice(0, 2) as Key, last.slice(2, 4) as Key] : [],
       movable: {
-        color: game.options.playerColor,
-        dests: game.playersTurn ? (chessgroundDests(pos) as Map<Key, Key[]>) : new Map(),
+        color: live ? game.options.playerColor : undefined,
+        dests: live && game.playersTurn ? (chessgroundDests(pos) as Map<Key, Key[]>) : new Map(),
       },
     })
-    if (game.playersTurn) ground.playPremove()
+    if (live && game.playersTurn) ground.playPremove()
     else if (game.over) ground.cancelPremove()
     setup.hidden = !game.over
     el('live').hidden = false
@@ -111,17 +142,22 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
       : game.playersTurn ? 'Your move' : 'Bot is thinking…'
     // SAN is generated by chessops from legal moves, so it is safe as HTML.
     el('moves').innerHTML = record.moves
-      .map((m, i) => (i % 2 ? `<span>${m.san}</span>` : `<li>${i / 2 + 1}.</li><span>${m.san}</span>`))
+      .map((m, i) => {
+        const san = `<span${!live && i === shown - 1 ? ' class="shown"' : ''}>${m.san}</span>`
+        return i % 2 ? san : `<li>${i / 2 + 1}.</li>${san}`
+      })
       .join('')
-    el('moves').scrollTop = el('moves').scrollHeight
+    if (live) el('moves').scrollTop = el('moves').scrollHeight
+    else el('moves').querySelector('.shown')?.scrollIntoView({ block: 'nearest' })
+    el<HTMLButtonElement>('back').disabled = shown === 0
+    el<HTMLButtonElement>('forward').disabled = live
     resign.hidden = game.over
     const bottom = game.options.playerColor
     for (const [row, color] of [['top', bottom === 'white' ? 'black' : 'white'], ['bottom', bottom]] as const) {
-      const { captured, lead } = material(pos.board, color)
-      el(`${row}-material`).textContent = lead > 0 ? `${captured} +${lead}` : captured
+      el(`${row}-material`).innerHTML = takenHtml(pos.board, color)
     }
     renderClocks()
-    if (record.moves.length > movesSeen) {
+    if (moved) {
       movesSeen = record.moves.length
       playMove(record.moves[movesSeen - 1].san)
       if (!game.over) deps.onMove?.(record)
@@ -130,6 +166,14 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
       reported = true
       if (promotion.open) promotion.close()
       deps.onGameEnd?.(record)
+      const mine = game.options.playerColor === 'white' ? '1-0' : '0-1'
+      el('over-title').textContent = record.result === '1/2-1/2' ? 'Draw' : record.result === mine ? 'You won' : 'You lost'
+      el('over-why').textContent = `by ${game.reason}`
+      // Never open it on a hidden screen: it would block the page unseen.
+      if (!root.hidden) {
+        over.returnValue = ''
+        over.showModal()
+      }
     }
   }
 
@@ -143,6 +187,37 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     el('bottom-row').classList.toggle('active', !game.over && game.pos.turn === bottom)
   }
 
+  /** Looks at an earlier position, or a later one. Nothing is taken back. */
+  function look(to: number) {
+    if (!game) return
+    const total = game.record.moves.length
+    const next = Math.max(0, Math.min(total, to))
+    const before = viewing ?? total
+    if (next === before) return
+    viewing = next === total ? undefined : next
+    ground.selectSquare(null)
+    if (next > before) playMove(game.record.moves[next - 1].san)
+    render()
+  }
+  const step = (by: number) => game && look((viewing ?? game.record.moves.length) + by)
+
+  function onKey(event: KeyboardEvent) {
+    // Not while another screen is up, a dialog is open, or a slider or choice has the keys.
+    if (root.hidden || promotion.open || over.open) return
+    // A slider or choice that can be seen keeps its arrow keys.
+    if (event.target instanceof HTMLInputElement && event.target.offsetParent) return
+    if (event.metaKey || event.ctrlKey || event.altKey || !game) return
+    if (event.key === 'ArrowLeft') step(-1)
+    else if (event.key === 'ArrowRight') step(1)
+    else if (event.key === 'ArrowUp') look(0)
+    else if (event.key === 'ArrowDown') look(Infinity)
+    else return
+    event.preventDefault()
+  }
+  document.addEventListener('keydown', onKey)
+  el('back').addEventListener('click', () => step(-1))
+  el('forward').addEventListener('click', () => step(1))
+
   async function boardMove(from: Key, to: Key) {
     const current = game
     if (!current) return
@@ -150,6 +225,10 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     const isPawn = current.pos.board.getRole(parseSquare(from)!) === 'pawn'
     if (isPawn && (to[1] === '1' || to[1] === '8')) {
       promotion.returnValue = ''
+      for (const piece of promotion.querySelectorAll('piece')) {
+        piece.classList.remove('white', 'black')
+        piece.classList.add(current.options.playerColor)
+      }
       promotion.showModal()
       await new Promise((done) => promotion.addEventListener('close', done, { once: true }))
       if (current !== game) return
@@ -159,23 +238,31 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
   }
 
   function newGame() {
-    game?.close()
-    if (promotion.open) promotion.close()
     const data = new FormData(setup)
     const choice = data.get('color') as string
     const playerColor = (choice === 'Random' ? (Math.random() < 0.5 ? 'White' : 'Black') : choice).toLowerCase() as Color
     const botElo = Number(data.get('elo'))
+    // The player's rating is unknown; assume an even match.
+    start({ playerColor, playerElo: botElo, botElo, timeControl: TIME_CONTROLS[data.get('time') as string] })
+  }
+
+  function start(options: GameOptions, saved?: GameRecord) {
+    game?.close()
+    if (promotion.open) promotion.close()
+    if (over.open) over.close()
     reported = false
-    movesSeen = 0
+    movesSeen = saved?.moves.length ?? 0
+    viewing = undefined
     game = undefined
+    waiting = undefined
+    resume.hidden = true
     el('top-material').textContent = el('bottom-material').textContent = ''
     ground.cancelPremove()
     ground.selectSquare(null)
-    ground.set({ orientation: playerColor })
-    el('top-name').textContent = `Bot (${botElo})`
+    ground.set({ orientation: options.playerColor })
+    el('top-name').textContent = `Bot (${options.botElo})`
     game = new Game(
-      // The player's rating is unknown; assume an even match.
-      { playerColor, playerElo: botElo, botElo, timeControl: TIME_CONTROLS[data.get('time') as string] },
+      options,
       deps.bot,
       deps.thinkTime,
       render,
@@ -187,9 +274,36 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
         ground.cancelPremove()
         ground.set({ viewOnly: true })
       },
+      saved,
     )
     render()
   }
+
+  /** Shows the Continue button when there is a game to carry on and none running. */
+  async function refresh() {
+    const found = await deps.unfinished?.().catch(() => undefined)
+    if (game && !game.over) return
+    waiting = found && resumeOptions(found) ? found : undefined
+    resume.hidden = !ready || !waiting
+  }
+
+  resume.addEventListener('click', () => {
+    const options = waiting && resumeOptions(waiting)
+    if (!options) return
+    try {
+      start(options, waiting)
+    } catch (error) {
+      el('status').textContent = String(error)
+    }
+  })
+  over.addEventListener('close', () => {
+    if (!game) return
+    const { options, record } = game
+    if (over.returnValue === 'review') deps.onReview?.(record)
+    else if (over.returnValue === 'rematch')
+      // Same bot and clock, other colour.
+      start({ ...options, playerColor: options.playerColor === 'white' ? 'black' : 'white' })
+  })
 
   setup.addEventListener('input', () => (el('elo').textContent = String(new FormData(setup).get('elo'))))
   setup.addEventListener('submit', (e) => (e.preventDefault(), newGame()))
@@ -197,16 +311,27 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
   const ticker = setInterval(renderClocks, 100)
 
   el('top').textContent = el('bottom').textContent = '5:00'
-  const start = setup.querySelector('button')!
-  start.disabled = true
+  const begin = setup.querySelector('button')!
+  begin.disabled = true
   deps.bot.load().then(
-    () => ((start.disabled = false), (el('status').textContent = 'Press New game')),
+    () => {
+      begin.disabled = false
+      el('status').textContent = 'Press New game'
+      ready = true
+      resume.hidden = !waiting
+    },
     (error) => (el('status').textContent = `Could not load the bot: ${error}`),
   )
 
-  /** Call before removing the view. */
-  return () => {
-    clearInterval(ticker)
-    game?.close()
+  void refresh()
+
+  return {
+    refresh,
+    /** Call before removing the view. */
+    close() {
+      clearInterval(ticker)
+      document.removeEventListener('keydown', onKey)
+      game?.close()
+    },
   }
 }

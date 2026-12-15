@@ -218,8 +218,8 @@ Accept: tests that the time is never negative, never past the limit, and obvious
 
 ### T7: Package for Mac
 
-- [ ] Icon and name (our own), version, unsigned `.dmg`, install notes in `README.md`.
-- [ ] Complete `THIRD_PARTY_LICENSES.md` and add an About screen with credits and the source link.
+- [x] Icon and name (our own), version, unsigned `.dmg`, install notes in `README.md`.
+- [x] Complete `THIRD_PARTY_LICENSES.md` and add an About screen with credits and the source link.
 
 Accept: the `.dmg` installs and plays offline. Publishing and paid Apple signing are the owner's decisions.
 

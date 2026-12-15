@@ -1,6 +1,8 @@
+import { ask } from '@tauri-apps/plugin-dialog'
 import { createBot } from './bot/bot'
 import { mountGame } from './game/view'
-import { exportGame, fileOf, listGames, marked, openGame, saveGame, setMark, settled, type Mark } from './library'
+import { adopt, deleteGame, exportGame, fileOf, listGames, marked, openGame, saveGame, setMark, settled, type Mark } from './library'
+import { playMove, setVolume, volume } from './sound'
 import { createReview } from './review/review'
 import { mountReview } from './review/view'
 import { thinkTime } from './timing/timing'
@@ -20,7 +22,9 @@ app.innerHTML = `
       <button data-id="saved">${glyph('M6 4h12v16l-6-4-6 4z')} Saved games</button>
       <button data-id="import">${glyph('M12 4v11M7 10l5 5 5-5M5 20h14')} Import PGN…</button>
       <button data-id="last" hidden>${glyph('M4 20V11M12 20V4M20 20v-6')} Review last game</button>
+      <button data-id="about">${glyph('M12 3a9 9 0 100 18 9 9 0 000-18zM12 11v6M12 7.5v.5')} About</button>
     </nav>
+    <label class="volume">Sound <input data-id="volume" type="range" min="0" max="1" step="0.05" /></label>
     <span data-id="message" role="alert"></span>
   </aside>
   <div class="screen">
@@ -66,6 +70,7 @@ function show(view: 'game' | 'other') {
   el('game').hidden = view !== 'game'
   other.hidden = view === 'game'
   mark(view === 'game' ? 'play' : '')
+  if (view === 'game') void play.refresh()
 }
 
 function mark(id: string) {
@@ -162,9 +167,22 @@ async function saved() {
           const button = document.createElement('button')
           // textContent, never HTML: these names come from files.
           button.textContent = `${date}: ${white} vs ${black}, ${result === '*' ? 'unfinished' : result}, ${turns} ${turns === 1 ? 'move' : 'moves'}${brilliant.has(entry.name) ? ' !!' : ''}`
+          button.className = 'open'
           button.addEventListener('click', () => review(entry.game, entry.name))
           item.append(button)
         } else item.append(`${entry.name}: ${entry.error}`)
+        const bin = document.createElement('button')
+        bin.textContent = 'Delete'
+        bin.addEventListener('click', () =>
+          attempt('Could not delete the game', async () => {
+            const sure = await ask('Delete this game? This cannot be undone.', { title: 'Delete game', kind: 'warning' })
+            if (!sure) return
+            await deleteGame(entry.name)
+            games.splice(games.indexOf(entry), 1)
+            if (here === screen) draw()
+          }),
+        )
+        item.append(bin)
         return item
       }),
     )
@@ -177,11 +195,43 @@ async function saved() {
   draw()
 }
 
+function about() {
+  show('other')
+  mark('about')
+  // Fixed text of ours, so safe as HTML. The address is not a link: the app stays offline.
+  other.innerHTML = `
+    <div class="about">
+      <h2>chess-bot</h2>
+      <p>Copyright © 2026 the chess-bot authors. Free software under the GNU General Public License, version 3 or later.</p>
+      <p>It comes with ABSOLUTELY NO WARRANTY. You may share and change it under that license.</p>
+      <p>Source code: <code>https://github.com/liam-newberry/chess-bot</code></p>
+      <p>Bot: Maia-3 by the University of Toronto CSSLab. Review: Stockfish. Board: chessground and chessops by Lichess and Niklas Fiekas. Pieces: Colin M.L. Burnett.</p>
+      <h3>Licenses</h3>
+      <pre data-id="licenses">Loading…</pre>
+    </div>`
+  const box = el('licenses')
+  fetch('/licenses.txt')
+    .then((r) => (r.ok ? r.text() : Promise.reject(r.status)))
+    .then((text) => (box.textContent = text))
+    .catch((error) => (box.textContent = `Could not load the licenses: ${error}`))
+}
+
 const keep = (game: GameRecord) => attempt('Could not save the game', () => saveGame(game))
 
-mountGame(el('game'), {
+/** Only the newest saved game is offered, so an old one never resurfaces. */
+async function unfinished() {
+  await settled()
+  const [newest] = await listGames()
+  if (!newest?.game) return
+  adopt(newest.game, newest.name)
+  return newest.game
+}
+
+const play = mountGame(el('game'), {
   bot: createBot(),
   thinkTime,
+  unfinished,
+  onReview: (game) => review(game),
   onMove: keep,
   onGameEnd(game) {
     lastGame = game
@@ -193,5 +243,10 @@ mountGame(el('game'), {
 mark('play')
 el('play').addEventListener('click', () => (say(''), show('game')))
 el('import').addEventListener('click', importPgn)
+const slider = el('volume') as HTMLInputElement
+slider.value = String(volume)
+slider.addEventListener('input', () => setVolume(Number(slider.value)))
+slider.addEventListener('change', () => playMove('e4')) // hear the new level
+el('about').addEventListener('click', () => (say(''), about()))
 el('saved').addEventListener('click', () => attempt('Could not list games', saved))
 el('last').addEventListener('click', () => lastGame && review(lastGame))

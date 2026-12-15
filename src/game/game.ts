@@ -14,6 +14,16 @@ export interface GameOptions {
 
 const positionKey = (pos: Chess) => makeFen(pos.toSetup()).split(' ').slice(0, 4).join(' ')
 
+/** How to carry on a saved game, or nothing if it isn't an unfinished game against the bot. */
+export function resumeOptions(record: GameRecord): GameOptions | undefined {
+  const playerColor = record.white === 'You' ? 'white' : record.black === 'You' ? 'black' : undefined
+  if (!playerColor || record.result !== '*' || !record.moves.length || !record.timeControl.baseMs) return
+  const bot = /^Bot \((\d+)\)$/.exec(playerColor === 'white' ? record.black : record.white)
+  if (!bot || record.moves[0].fenBefore !== makeFen(Chess.default().toSetup())) return
+  const botElo = Number(bot[1])
+  return { playerColor, botElo, playerElo: botElo, timeControl: record.timeControl }
+}
+
 /** One game against the bot: rules, clocks and the bot's turns. No DOM. */
 export class Game {
   readonly pos = Chess.default()
@@ -33,11 +43,13 @@ export class Game {
     private thinkTime: ThinkTime,
     private onChange: () => void,
     private onError: (error: unknown) => void,
+    /** A saved unfinished game to carry on; it keeps being written to. */
+    resume?: GameRecord,
   ) {
     const { timeControl, playerColor, botElo } = options
     const botName = `Bot (${botElo})`
     this.clock = { white: timeControl.baseMs, black: timeControl.baseMs }
-    this.record = {
+    this.record = resume ?? {
       moves: [],
       timeControl,
       white: playerColor === 'white' ? 'You' : botName,
@@ -45,8 +57,22 @@ export class Game {
       result: '*',
       date: new Date().toLocaleDateString('sv').replaceAll('-', '.'), // local day
     }
+    if (resume) this.replay()
     this.flagTimer = setInterval(() => this.checkFlag(), 100)
     void this.botTurn()
+  }
+
+  /** Plays the saved moves again and restores both clocks. Time away doesn't count. */
+  private replay() {
+    for (const { uci, clockMs } of this.record.moves) {
+      const move = normalizeMove(this.pos, parseUci(uci)!) as NormalMove
+      if (!this.pos.isLegal(move)) throw new Error(`Saved game has an illegal move: ${uci}`)
+      this.clock[this.pos.turn] = clockMs
+      this.pos.play(move)
+      this.lastMove = uci
+      const key = positionKey(this.pos)
+      this.seen.set(key, (this.seen.get(key) ?? 0) + 1)
+    }
   }
 
   get over() {

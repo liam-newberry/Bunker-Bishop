@@ -7,12 +7,12 @@ const board = (fen: string) => parseFen(fen).unwrap().board
 describe('material', () => {
   it('lists captures and the lead', () => {
     const b = board('rnb1kbnr/pppp1ppp/8/8/8/8/PPPPPPPP/RNBQKB1R')
-    expect(material(b, 'white')).toEqual({ captured: '♟♛', lead: 7 })
-    expect(material(b, 'black')).toEqual({ captured: '♞', lead: -7 })
+    expect(material(b, 'white')).toEqual({ captured: ['pawn', 'queen'], lead: 7 })
+    expect(material(b, 'black')).toEqual({ captured: ['knight'], lead: -7 })
   })
 
   it('does not show a promoted pawn as captured', () => {
-    expect(material(board('4k3/8/8/8/8/8/PPPPPPP1/QQ2K3'), 'black').captured).not.toContain('♟')
+    expect(material(board('4k3/8/8/8/8/8/PPPPPPP1/QQ2K3'), 'black').captured).not.toContain('pawn')
   })
 
   it('counts a promoted queen in the lead', () => {
