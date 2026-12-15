@@ -360,7 +360,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     ground.cancelPremove()
     ground.selectSquare(null)
     ground.set({ orientation: options.playerColor })
-    el('top-name').textContent = `Bot (${options.botElo})`
+    el('top-name').textContent = `${options.coach ? 'Coach' : 'Bot'} (${options.botElo})`
     game = new Game(
       options,
       deps.bot,

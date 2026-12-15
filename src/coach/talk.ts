@@ -87,7 +87,7 @@ export function headsUp(fen: string, uci: string, next: string): string {
   if (loose) parts.push(`Your ${loose.role} on ${loose.square} can be taken.`)
   const [prize] = hanging(pos, them)
   // Not named: finding it is the exercise. Hint tells.
-  if (prize) parts.push('One of my pieces is loose. Can you spot it?')
+  if (prize) parts.push(`One of my ${prize.role === 'pawn' ? 'pawns' : 'pieces'} is loose. Can you spot it?`)
   if (parts.length) return parts.join(' ')
   if (pos.fullmoves <= 4) return 'Fight for the middle and get your pieces out.'
   if (pos.fullmoves >= 8 && pos.castles.castlingRights.intersect(pos.board[you]).nonEmpty() && pos.fullmoves <= 16)
