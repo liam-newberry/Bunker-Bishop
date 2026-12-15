@@ -9,3 +9,8 @@ label.check { display: flex; gap: 6px; align-items: center; color: var(--muted);
 .coach-card .coach-buttons { display: flex; gap: 8px; }
 .coach-card .coach-buttons button { flex: 1; }
 .game:has(.coach-card:not([hidden])) .moves { max-height: 18vh; min-height: 40px; }
+.coach-buttons button svg { width: 18px; height: 18px; vertical-align: -4px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.moves .grade { width: 16px; height: 16px; vertical-align: -3px; }
+/* Room for the eval bar beside the board. */
+.game:has(.evalbar:not([hidden])) { --board: min(calc(100vh - 155px), calc(100vw - 632px)); gap: 12px; }
+.game .evalbar[hidden] { display: none; }
