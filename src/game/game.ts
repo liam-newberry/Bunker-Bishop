@@ -3,6 +3,7 @@ import { makeFen } from 'chessops/fen'
 import { makeSanAndPlay } from 'chessops/san'
 import { kingCastlesTo, makeSquare, makeUci, opposite, parseUci } from 'chessops/util'
 import type { Color, NormalMove } from 'chessops/types'
+import { pressureElo, reflex } from './human'
 import type { Bot, GameRecord, ThinkTime, TimeControl } from '../types'
 
 export interface GameOptions {
@@ -181,13 +182,17 @@ export class Game {
     const ply = this.record.moves.length
     const stale = () => this.closed || this.over || this.record.moves.length !== ply
     try {
-      const { uci, probabilities } = await this.bot.move(makeFen(this.pos.toSetup()), botElo, playerElo)
+      // Short of time, it plays like someone weaker.
+      const elo = pressureElo(botElo, this.timeLeft(color), timeControl)
+      const { uci, probabilities } = await this.bot.move(makeFen(this.pos.toSetup()), elo, playerElo)
       if (stale()) return
       // Without a clock there is nothing to pace: answer after a short beat.
       let wait = NO_CLOCK_MS - (Date.now() - this.turnStart)
       if (timeControl.baseMs) {
         const clockMs = this.timeLeft(color)
-        const wanted = this.thinkTime({ elo: botElo, timeControl, clockMs, ply, probabilities })
+        const share = reflex(uci, Object.keys(probabilities).length, this.record.moves[ply - 1])
+        // Even a move with nothing to decide takes a moment to make.
+        const wanted = Math.max(NO_CLOCK_MS, share * this.thinkTime({ elo: botElo, timeControl, clockMs, ply, probabilities }))
         wait = Math.min(wanted - (Date.now() - this.turnStart), clockMs - 100)
       }
       this.botTimer = setTimeout(() => {
