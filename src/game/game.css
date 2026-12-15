@@ -57,9 +57,9 @@ dialog { background: var(--card); color: inherit; border: 1px solid var(--line);
 .cg-wrap coords.files { left: 0; bottom: 0; height: auto; text-align: right; }
 .cg-wrap coords.files coord { padding: 0 3px 1px 0; box-sizing: border-box; flex-basis: 0; }
 .orientation-white coords.ranks coord:nth-child(odd), .orientation-white coords.files coord:nth-child(odd),
-.orientation-black coords.ranks coord:nth-child(even), .orientation-black coords.files coord:nth-child(even) { color: #f0d9b5; }
+.orientation-black coords.ranks coord:nth-child(even), .orientation-black coords.files coord:nth-child(even) { color: var(--light-square); }
 .orientation-white coords.ranks coord:nth-child(even), .orientation-white coords.files coord:nth-child(even),
-.orientation-black coords.ranks coord:nth-child(odd), .orientation-black coords.files coord:nth-child(odd) { color: #946f51; }
+.orientation-black coords.ranks coord:nth-child(odd), .orientation-black coords.files coord:nth-child(odd) { color: var(--dark-square); }
 /* Pop-ups */
 dialog::backdrop { background: #0009; }
 .promote.cg-wrap { display: flex; gap: 8px; width: auto; height: auto; }
@@ -70,3 +70,20 @@ dialog::backdrop { background: #0009; }
 .over h2 { margin: 0; font-size: 28px; }
 .over p { margin: 4px 0 16px; color: var(--muted); }
 .over form { display: flex; flex-direction: column; gap: 10px; min-width: 200px; }
+/* Flipped: the player rows trade places with the board's sides. */
+.side { display: flex; flex-direction: column; }
+.side.flipped > :first-child { order: 3; }
+.side.flipped > .board { order: 2; }
+.side.flipped > .player:nth-child(3) { order: 1; }
+.arrows.extra button { background: var(--raised); border-color: var(--line); color: inherit; font-size: 14px; font-weight: 600; padding: 8px; }
+/* Board colors, chosen in Settings. The squares are drawn here, over chessground's picture. */
+body { --light-square: #f0d9b5; --dark-square: #b58863; }
+body[data-board='Blue'] { --light-square: #e8ebef; --dark-square: #5b7ea8; }
+body[data-board='Green'] { --light-square: #ebecd0; --dark-square: #6f9254; }
+body[data-board='Grey'] { --light-square: #dcdcdc; --dark-square: #86888a; }
+.cg-wrap cg-board {
+  background-color: var(--light-square);
+  background-image: conic-gradient(var(--dark-square) 0 25%, var(--light-square) 0 50%, var(--dark-square) 0 75%, var(--light-square) 0);
+  background-size: 25% 25%;
+}
+body.no-coords coords { display: none; }

@@ -39,3 +39,15 @@
 .review .mistake, .graph .mistake { color: #f0a94a; }
 .review .miss, .graph .miss { color: #ff8f8f; }
 .review .blunder, .graph .blunder { color: #ff5c5c; }
+.review [data-id='column'] { display: flex; flex-direction: column; }
+.review .flipped > :nth-child(3) { order: 1; }
+.review .flipped > .board { order: 2; }
+.review .flipped > :nth-child(1) { order: 3; }
+.review .flipped > .strip { order: 4; }
+.evalbar.flipped div { bottom: auto; top: 0; }
+.evalbar.flipped span { bottom: auto; top: 2px; }
+.report [data-id='why'] { font-weight: 600; }
+.report [data-id='line'] { color: var(--muted); font-size: 13px; }
+.report p:empty { display: none; }
+.tools { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.tools button { font-size: 13px; padding: 7px 4px; }

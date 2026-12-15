@@ -5,9 +5,15 @@ import 'chessground/assets/chessground.brown.css'
 import 'chessground/assets/chessground.cburnett.css'
 import type { GameRecord, MoveClass, ReviewedMove } from '../types'
 import { winPercent } from './analyse'
-import { Chess } from 'chessops/chess'
+import { Chess, normalizeMove } from 'chessops/chess'
+import { chessgroundDests } from 'chessops/compat'
 import { INITIAL_BOARD_FEN, makeFen, parseFen } from 'chessops/fen'
-import { parseUci } from 'chessops/util'
+import { makeSanAndPlay } from 'chessops/san'
+import { parseSquare, parseUci } from 'chessops/util'
+import { copyText } from '../clipboard'
+import { toPgn } from '../pgn/pgn'
+import { explain, lineSan } from './explain'
+import { createLive } from './live'
 import { takenHtml } from '../game/material'
 import { playMove } from '../sound'
 import { icon, iconShapes } from './icons'
@@ -27,8 +33,8 @@ export function mountReview(
 ) {
   root.innerHTML = `
     <div class="review">
-      <div class="evalbar" aria-hidden="true"><div data-id="fill"></div><span data-id="score"></span></div>
-      <div class="column">
+      <div class="evalbar" data-id="evalbar" aria-hidden="true"><div data-id="fill"></div><span data-id="score"></span></div>
+      <div class="column" data-id="column">
         <div class="player"><span class="avatar">B</span><span class="id"><span class="name" data-id="black-top"></span><span class="material" data-id="black-material"></span></span></div>
         <div class="board" data-id="board"></div>
         <div class="player"><span class="avatar">W</span><span class="id"><span class="name" data-id="white-bottom"></span><span class="material" data-id="white-material"></span></span></div>
@@ -42,17 +48,33 @@ export function mountReview(
         <p class="status" data-id="status" role="status">Starting Stockfish…</p>
         <svg class="graph" data-id="graph" viewBox="0 0 100 100" preserveAspectRatio="none" role="img"
           aria-label="White's winning chances over the game"></svg>
+        <p data-id="why"></p>
+        <p data-id="line"></p>
         <p data-id="opening"></p>
         <table data-id="counts"></table>
         <button class="primary" data-id="start" disabled>Start review</button>
+        <div class="tools">
+          <button data-id="retry" disabled>Retry mistakes</button>
+          <button data-id="answer" hidden>Show answer</button>
+          <button data-id="skip" hidden>Next mistake</button>
+          <button data-id="flip">Flip board</button>
+          <button data-id="copy-moves">Copy moves</button>
+          <button data-id="copy-position">Copy position</button>
+        </div>
       </div>
     </div>`
   const el = (id: string) => root.querySelector<HTMLElement>(`[data-id="${id}"]`)!
-  const ground = Chessground(el('board'), { viewOnly: true })
+  const ground = Chessground(el('board'), {
+    movable: { free: false, events: { after: (from, to) => void tryMove(from, to) } },
+  })
   // textContent: these names come from files.
   el('white-bottom').textContent = game.white
   el('black-top').textContent = game.black
   const { review, cancel } = createReview()
+  const live = createLive()
+  let fen = '' // on the board now, whether from the game or tried by hand
+  let trying = false
+  let retry: { list: number[]; at: number } | undefined
   let closed = false
 
   // The position after each move; `positions[0]` is the start.
@@ -67,23 +89,146 @@ export function mountReview(
   let results: ReviewedMove[] = []
   let current = -1 // the move on the board; -1 is the starting position
 
-  function taken(fen: string) {
-    const { board } = parseFen(fen).unwrap()
+  function taken(at: string) {
+    const { board } = parseFen(at).unwrap()
     for (const color of ['white', 'black'] as const) el(`${color}-material`).innerHTML = takenHtml(board, color)
   }
-  taken(positions[0] ?? INITIAL_BOARD_FEN)
+
+  /** Puts a position on the board, ready for either side to be moved by hand. */
+  function place(next: string, last?: string) {
+    fen = next
+    const pos = Chess.fromSetup(parseFen(next).unwrap()).unwrap()
+    ground.set({
+      fen: next,
+      turnColor: pos.turn,
+      check: pos.isCheck(),
+      lastMove: last ? [square(last, 0), square(last, 2)] : [],
+      movable: { color: pos.turn, dests: chessgroundDests(pos) as Map<Key, Key[]> },
+    })
+    taken(next)
+  }
+
+  /** `cp` is from White's side. */
+  function setBar(cp: number) {
+    el('fill').style.height = `${winPercent(cp)}%`
+    el('score').textContent = Math.abs(cp) >= 10_000 ? '#' : `${cp > 0 ? '+' : ''}${(cp / 100).toFixed(1)}`
+  }
+
+  const blackToMove = (at: string) => at.split(' ')[1] === 'b'
+
+  /** Shows the line Stockfish expects from here, if the board hasn't moved on. */
+  async function showLine() {
+    const at = fen
+    const found = await live.evaluate(at)
+    if (closed || at !== fen || retry) return
+    const line = lineSan(at, found.pv ?? [])
+    el('line').textContent = line.length ? `Best line: ${line.join(' ')}` : ''
+    if (!trying) return
+    setBar(blackToMove(at) ? -found.cp : found.cp)
+    ground.setAutoShapes(found.best ? [{ orig: square(found.best, 0), dest: square(found.best, 2), brush: 'green' }] : [])
+  }
+
+  const WEAK: MoveClass[] = ['inaccuracy', 'mistake', 'miss', 'blunder']
+  async function showWhy(i: number) {
+    const [before, after] = await Promise.all([live.evaluate(positions[i]), live.evaluate(positions[i + 1])])
+    if (!closed && !trying && !retry && current === i)
+      el('why').textContent = explain(positions[i], game.moves[i].uci, before, after)
+  }
+
+  const lost = (what: unknown) => void (closed || (el('line').textContent = String(what)))
+
+  async function tryMove(from: Key, to: Key) {
+    if (!results.length) return place(fen)
+    const pos = Chess.fromSetup(parseFen(fen).unwrap()).unwrap()
+    const promotes = pos.board.getRole(parseSquare(from)!) === 'pawn' && (to[1] === '1' || to[1] === '8')
+    // A queen, unless the answer to a retry is a different piece on these squares.
+    const answer = retry ? results[retry.list[retry.at]].bestUci : ''
+    const uci = from + to + (promotes ? (answer.startsWith(from + to) && answer[4]) || 'q' : '')
+    const before = fen
+    const san = makeSanAndPlay(pos, normalizeMove(pos, parseUci(uci)!))
+    playMove(san)
+    if (retry)
+      return judgeRetry(before, uci, makeFen(pos.toSetup())).catch(() => {
+        if (closed || !retry) return
+        ask()
+        el('status').textContent = 'Stockfish could not check that.'
+      })
+    trying = true
+    place(makeFen(pos.toSetup()), uci)
+    ground.setAutoShapes([])
+    el('why').textContent = el('line').textContent = ''
+    el('status').textContent = `Trying ${san}. Arrows go back to the game.`
+    await showLine().catch(lost)
+  }
+
+  let tries = 0 // a verdict counts only for the latest thing on screen
+
+  function ask() {
+    if (!retry) return
+    tries++
+    const i = retry.list[retry.at]
+    current = i - 1
+    place(positions[i], game.moves[i - 1]?.uci)
+    ground.setAutoShapes([])
+    el('why').textContent = el('line').textContent = ''
+    el('status').textContent = `${blackToMove(positions[i]) ? 'Black' : 'White'} to move. You played ${game.moves[i].san}. Find better (${retry.at + 1} of ${retry.list.length}).`
+  }
+
+  async function judgeRetry(before: string, uci: string, after: string) {
+    const i = retry!.list[retry!.at]
+    const mine = ++tries
+    place(after, uci)
+    ground.set({ movable: { dests: new Map() } })
+    el('status').textContent = 'Checking…'
+    const [was, now] = await Promise.all([live.evaluate(before), live.evaluate(after)])
+    if (closed || !retry || mine !== tries) return
+    // As good as the engine's choice, or within a whisker of it.
+    if (uci === results[i].bestUci || winPercent(was.cp) - winPercent(-now.cp) < 5) {
+      el('status').textContent = 'Good move!'
+      return
+    }
+    el('status').textContent = 'Not quite. Try again.'
+    setTimeout(() => {
+      if (!closed && retry && mine === tries) place(before, game.moves[i - 1]?.uci)
+    }, 900)
+  }
+
+  function setRetry(next: typeof retry) {
+    tries++
+    retry = next
+    el('answer').hidden = el('skip').hidden = !retry
+    el('retry').textContent = retry ? 'Stop retrying' : 'Retry mistakes'
+  }
+
+  /** The mistakes worth another go: yours, or both sides' in an imported game. */
+  function mistakes() {
+    const first = blackToMove(positions[0] ?? INITIAL_BOARD_FEN) ? 1 : 0
+    const mine = game.white === 'You' ? first : game.black === 'You' ? 1 - first : undefined
+    return results.flatMap((m, i) =>
+      ['mistake', 'miss', 'blunder'].includes(m.cls) && (mine === undefined || i % 2 === mine) ? [i] : [],
+    )
+  }
+
+  function flip(to = !el('column').classList.contains('flipped')) {
+    el('column').classList.toggle('flipped', to)
+    el('evalbar').classList.toggle('flipped', to)
+    ground.set({ orientation: to ? 'black' : 'white' })
+  }
+  flip(game.black === 'You')
+  place(positions[0] ?? INITIAL_BOARD_FEN)
 
   function show(i: number) {
     const to = Math.max(-1, Math.min(results.length - 1, i))
     if (to !== current && to >= 0) playMove(game.moves[to].san)
     current = to
+    trying = false
+    setRetry(undefined)
     const move = game.moves[current]
     const best = results[current]?.bestUci
-    ground.set({
-      fen: positions[current + 1],
-      lastMove: move ? [square(move.uci, 0), square(move.uci, 2)] : [],
-    })
-    taken(positions[current + 1])
+    place(positions[current + 1], move?.uci)
+    el('why').textContent = el('line').textContent = ''
+    if (move && WEAK.includes(results[current].cls)) void showWhy(current).catch(lost)
+    void showLine().catch(lost)
     // The arrow is Stockfish's choice for whoever moves next.
     const next = results[current + 1]?.bestUci
     ground.setAutoShapes([
@@ -97,15 +242,14 @@ export function mountReview(
     // A custom start position has no known score before its first move.
     const start = game.moves[0]?.fenBefore.startsWith(INITIAL_BOARD_FEN) ? 20 : 0
     const cp = current < 0 ? start : results[current].cpWhite
-    el('fill').style.height = `${winPercent(cp)}%`
-    el('score').textContent = Math.abs(cp) >= 10_000 ? '#' : `${cp > 0 ? '+' : ''}${(cp / 100).toFixed(1)}`
+    setBar(cp)
     const at = String(current < 0 ? 0 : (current / Math.max(1, results.length - 1)) * 100)
     el('graph').querySelector('.cursor')?.setAttribute('x1', at)
     el('graph').querySelector('.cursor')?.setAttribute('x2', at)
     if (!move) el('status').textContent = 'Start. Use the arrow keys.'
     else {
       const { cls } = results[current]
-      const hint = best && best !== move.uci && cls !== 'book' ? `. Best was ${best}` : ''
+      const hint = best && best !== move.uci && cls !== 'book' ? `. Best was ${lineSan(positions[current], [best])[0] ?? best}` : ''
       el('status').textContent = `${move.san}: ${cls}${hint}`
     }
     el('moves').querySelectorAll('button').forEach((b, n) => {
@@ -173,6 +317,7 @@ export function mountReview(
       }).join('') +
       boxes('Game rating (estimate)', rating('white'), rating('black'))
     ;(el('start') as HTMLButtonElement).disabled = !reviewed.length
+    ;(el('retry') as HTMLButtonElement).disabled = !mistakes().length
 
     el('moves').replaceChildren(
       ...reviewed.map((m, i) => {
@@ -200,6 +345,37 @@ export function mountReview(
     show(Math.round(((event.clientX - left) / width) * (results.length - 1)))
   })
 
+  el('flip').addEventListener('click', () => flip())
+  el('retry').addEventListener('click', () => {
+    if (retry) return show(current)
+    const list = mistakes()
+    if (!list.length) return
+    trying = false
+    setRetry({ list, at: 0 })
+    ask()
+  })
+  el('skip').addEventListener('click', () => {
+    if (!retry) return
+    retry.at = (retry.at + 1) % retry.list.length
+    ask()
+  })
+  el('answer').addEventListener('click', () => {
+    if (!retry) return
+    const i = retry.list[retry.at]
+    const best = results[i].bestUci
+    tries++
+    place(positions[i], game.moves[i - 1]?.uci)
+    ground.setAutoShapes([{ orig: square(best, 0), dest: square(best, 2), brush: 'green' }])
+    el('status').textContent = `The best move was ${lineSan(positions[i], [best])[0] ?? best}.`
+  })
+  const copy = (what: string, text: () => string) =>
+    copyText(text()).then(
+      () => (el('status').textContent = `${what} copied.`),
+      (error) => (el('status').textContent = String(error)),
+    )
+  el('copy-moves').addEventListener('click', () => copy('Moves', () => toPgn(game)))
+  el('copy-position').addEventListener('click', () => copy('Position', () => fen))
+
   review(game, (done, total) => {
     if (!closed) el('status').textContent = `Reviewing ${done} of ${total}…`
   }).then(
@@ -215,6 +391,7 @@ export function mountReview(
     closed = true
     document.removeEventListener('keydown', onKey)
     cancel()
+    live.close()
     ground.destroy()
   }
 }

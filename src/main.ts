@@ -2,7 +2,10 @@ import { ask } from '@tauri-apps/plugin-dialog'
 import { createBot } from './bot/bot'
 import { mountGame } from './game/view'
 import { adopt, deleteGame, exportGame, fileOf, listGames, marked, openGame, saveGame, setMark, settled, type Mark } from './library'
+import { getPref } from './prefs'
+import { applySettings, renderSettings, renderStats, showGuide } from './screens'
 import { playMove, setVolume, volume } from './sound'
+import { createStockfish } from './review/engine'
 import { createReview } from './review/review'
 import { mountReview } from './review/view'
 import { thinkTime } from './timing/timing'
@@ -22,6 +25,8 @@ app.innerHTML = `
       <button data-id="saved">${glyph('M6 4h12v16l-6-4-6 4z')} Saved games</button>
       <button data-id="import">${glyph('M12 4v11M7 10l5 5 5-5M5 20h14')} Import PGN…</button>
       <button data-id="last" hidden>${glyph('M4 20V11M12 20V4M20 20v-6')} Review last game</button>
+      <button data-id="stats">${glyph('M4 19h16M6 15l4-5 3 3 5-7')} Stats</button>
+      <button data-id="settings">${glyph('M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4')} Settings</button>
       <button data-id="about">${glyph('M12 3a9 9 0 100 18 9 9 0 000-18zM12 11v6M12 7.5v.5')} About</button>
     </nav>
     <label class="volume">Sound <input data-id="volume" type="range" min="0" max="1" step="0.05" /></label>
@@ -126,17 +131,32 @@ async function saved() {
   }
   tick('Favorites only', favoritesOnly, (on) => (favoritesOnly = on))
   tick('With brilliant moves', brilliantOnly, (on) => (brilliantOnly = on))
+  const search = document.createElement('input')
+  search.type = 'search'
+  search.placeholder = 'Search: date, name, result or moves'
+  search.setAttribute('aria-label', 'Search saved games')
+  search.className = 'search'
+  search.disabled = true
   const list = document.createElement('ul')
-  other.append(filters, list)
+  other.append(search, filters, list)
   await settled()
   const games = await listGames()
   const starred = await marks('favorites')
   let brilliant = await marks('brilliant')
   if (here !== screen) return // the user moved on while the files loaded
 
+  function found({ name, game }: (typeof games)[number]) {
+    const words = search.value.trim().toLowerCase()
+    if (!words) return true
+    const text = game
+      ? `${game.date} ${game.white} ${game.black} ${game.result} ${game.moves.map((m) => m.san).join(' ')}`
+      : name
+    return text.toLowerCase().includes(words)
+  }
+
   function draw() {
     const shown = games.filter(
-      (g) => (!favoritesOnly || starred.has(g.name)) && (!brilliantOnly || brilliant.has(g.name)),
+      (g) => (!favoritesOnly || starred.has(g.name)) && (!brilliantOnly || brilliant.has(g.name)) && found(g),
     )
     list.replaceChildren(
       ...shown.map((entry) => {
@@ -187,12 +207,29 @@ async function saved() {
       }),
     )
     if (!shown.length)
-      list.textContent = brilliantOnly
+      list.textContent = search.value.trim() ? 'No games match.' : brilliantOnly
         ? 'No brilliant moves found yet. Finished and reviewed games are checked.'
         : favoritesOnly ? 'No favorites yet.' : 'No saved games yet.'
   }
   filters.querySelectorAll('input').forEach((box) => (box.disabled = false))
+  search.disabled = false
+  search.addEventListener('input', draw)
   draw()
+}
+
+async function stats() {
+  show('other')
+  mark('stats')
+  const here = screen
+  await settled()
+  const games = await listGames()
+  if (here === screen) renderStats(other, games.flatMap((g) => (g.game ? [g.game] : [])))
+}
+
+function settings() {
+  show('other')
+  mark('settings')
+  renderSettings(other)
 }
 
 function about() {
@@ -227,7 +264,18 @@ async function unfinished() {
   return newest.game
 }
 
+/** A quick Stockfish look, for draw offers. */
+async function judge(fen: string) {
+  const engine = createStockfish()
+  try {
+    return (await engine.evaluate(fen)).cp
+  } finally {
+    engine.close()
+  }
+}
+
 const play = mountGame(el('game'), {
+  judge,
   bot: createBot(),
   thinkTime,
   unfinished,
@@ -248,5 +296,9 @@ slider.value = String(volume)
 slider.addEventListener('input', () => setVolume(Number(slider.value)))
 slider.addEventListener('change', () => playMove('e4')) // hear the new level
 el('about').addEventListener('click', () => (say(''), about()))
+el('stats').addEventListener('click', () => attempt('Could not list games', stats))
+el('settings').addEventListener('click', () => (say(''), settings()))
+applySettings()
+if (!getPref('guided')) showGuide()
 el('saved').addEventListener('click', () => attempt('Could not list games', saved))
 el('last').addEventListener('click', () => lastGame && review(lastGame))

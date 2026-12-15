@@ -75,7 +75,7 @@ describe('engine', () => {
     t.onLine('info depth 9 score cp 34 nodes 1 pv e2e4')
     t.onLine('info depth 10 score cp 900 lowerbound nodes 1')
     t.onLine('bestmove e2e4 ponder e7e5')
-    expect(await result).toEqual({ cp: 34, best: 'e2e4' })
+    expect(await result).toEqual({ cp: 34, best: 'e2e4', pv: ['e2e4'] })
     result = engine.evaluate('x')
     t.onLine('info depth 9 score mate -3 pv a1a2')
     t.onLine('bestmove a1a2')

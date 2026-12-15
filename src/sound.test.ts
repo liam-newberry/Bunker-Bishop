@@ -6,7 +6,7 @@ it('picks the sound from the move notation', () => {
 })
 
 it('makes short sounds that are audible and do not clip', () => {
-  for (const sound of ['move', 'capture', 'castle', 'check', 'mate'] as const) {
+  for (const sound of ['move', 'capture', 'castle', 'check', 'mate', 'low'] as const) {
     const samples = render(sound, 44100)
     const peak = samples.reduce((max, s) => Math.max(max, Math.abs(s)), 0)
     expect(peak, sound).toBeGreaterThan(0.2)
