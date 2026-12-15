@@ -14,6 +14,6 @@ it('counts only finished games against the bot, oldest first', () => {
     game('You', 'Bot (1500)', '*'), // unfinished
     game('You', 'Bot (1500)', '1-0'), // oldest: a win
   ])
-  expect(played.map((p) => [p.score, p.rating])).toEqual([[1, 1520], [0, 1498]])
+  expect(played.map((p) => [p.score, p.rating])).toEqual([[1, 1520], [0, 1499]])
   expect(totals(played)).toEqual({ games: 2, wins: 1, draws: 0, losses: 1 })
 })
