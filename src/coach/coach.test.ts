@@ -20,6 +20,9 @@ describe('facts', () => {
     expect(facts(START, 'e2e4').center).toBe(true)
     expect(facts('4k3/8/8/3P4/8/8/8/4K3 w - - 0 1', 'd5d6').passer).toBe(true)
   })
+  it('does not count threats by a pinned piece', () => {
+    expect(facts('k3r3/8/8/3r4/8/8/4P3/4K3 w - - 0 1', 'e2e4').attacked).toEqual([])
+  })
   it('finds loose pieces and mate threats', () => {
     const pos = position('4k3/8/8/3n4/8/8/8/3QK3 b - - 0 1')
     expect(hanging(pos, 'black')).toEqual([{ role: 'knight', square: 'd5' }])

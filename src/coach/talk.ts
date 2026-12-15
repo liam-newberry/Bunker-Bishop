@@ -120,6 +120,6 @@ export function summary(reviewed: ReviewedMove[], side?: number): string {
     first,
     stars ? `${stars} standout ${stars === 1 ? 'move' : 'moves'}.` : '',
     bad ? `${bad} ${bad === 1 ? 'blunder' : 'blunders'} to learn from.` : slips ? `${slips} ${slips === 1 ? 'slip' : 'slips'} to look at.` : 'No big errors.',
-    'Press Next key moment and we’ll go through it.',
+    stars || bad || slips ? 'Press Next key moment and we’ll go through it.' : 'Use the arrows and we’ll go through it.',
   ].filter(Boolean).join(' ')
 }

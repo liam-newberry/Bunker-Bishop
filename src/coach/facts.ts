@@ -38,9 +38,12 @@ export function threatensMate(pos: Chess, color: Color): boolean {
   for (const [from, dests] of them.allDests()) {
     const pawn = them.board.getRole(from) === 'pawn'
     for (const to of dests) {
-      const next = them.clone()
-      next.play({ from, to, ...(pawn && (to < 8 || to > 55) && { promotion: 'queen' as const }) })
-      if (next.isCheckmate()) return true
+      // A knight is the one promotion that can mate where a queen can't.
+      for (const promotion of pawn && (to < 8 || to > 55) ? (['queen', 'knight'] as const) : [undefined]) {
+        const next = them.clone()
+        next.play({ from, to, promotion })
+        if (next.isCheckmate()) return true
+      }
     }
   }
   return false
@@ -53,6 +56,8 @@ function targets(pos: Chess, square: Square): Piece[] {
   const found: Piece[] = []
   for (const to of attacks(piece, square, pos.board.occupied).intersect(pos.board[opposite(piece.color)])) {
     const role = pos.board.getRole(to)!
+    // A pinned piece threatens nothing but the king.
+    if (role !== 'king' && !mine.dests(square).has(to)) continue
     if (role === 'king' || VALUE[role] > VALUE[piece.role] || exchange(mine, to) === VALUE[role])
       found.push({ role, square: makeSquare(to) })
   }

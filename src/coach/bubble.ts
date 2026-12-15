@@ -19,6 +19,8 @@ function say(text: string) {
   speech.cancel()
   if (getPref('speak') !== 'on' || !text) return
   const voices = speech.getVoices().filter((v) => v.localService && v.lang.startsWith('en'))
+  // The list fills in shortly after it is first asked for.
+  if (!voices.length) return speech.addEventListener('voiceschanged', () => say(text), { once: true })
   const voice = voices.find((v) => v.default) ?? voices.find((v) => v.name === 'Samantha') ?? voices[0]
   if (!voice) return
   const words = new SpeechSynthesisUtterance(text)
@@ -27,6 +29,7 @@ function say(text: string) {
 }
 
 export function mountBubble(root: HTMLElement) {
+  globalThis.speechSynthesis?.getVoices() // ask early, so they are there when needed
   const bubble = root.querySelector<HTMLElement>('.bubble')!
   const box = root.querySelector<HTMLInputElement>('[data-id="speak"]')!
   box.checked = getPref('speak') === 'on'

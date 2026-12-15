@@ -36,6 +36,7 @@ export function mountCoach(root: HTMLElement, ground: Api, takeBack: () => void)
   let hint = ''
   let step = 0
   let drawn = false // our arrows are on the board
+  let watching = true // the board shows the latest position, not an earlier one
 
   const paint = () => bubble.show(verdict, hint || news)
 
@@ -49,9 +50,11 @@ export function mountCoach(root: HTMLElement, ground: Api, takeBack: () => void)
     const move = moves[index]
     const fens = [...moves.map((m) => m.fenBefore), after(move.fenBefore, move.uci)]
     const previous = moves[index - 1]
+    // A lone position doesn't know it has been seen before.
+    const drawn = index === game!.record.moves.length - 1 && ['threefold repetition', 'fifty-move rule'].includes(game!.reason)
     const [before, then, earlier] = await Promise.all([
       live.evaluate(fens[index]),
-      live.evaluate(fens[index + 1]),
+      drawn ? { cp: 0, best: '' } : live.evaluate(fens[index + 1]),
       previous ? live.evaluate(fens[index - 1]) : undefined,
     ])
     if (judged !== key) return
@@ -79,6 +82,7 @@ export function mountCoach(root: HTMLElement, ground: Api, takeBack: () => void)
 
   function update(next: Game | undefined, atEnd: boolean) {
     game = next
+    watching = atEnd
     root.hidden = !game
     if (!game) {
       now = judged = verdict = news = hint = ''
@@ -128,7 +132,7 @@ export function mountCoach(root: HTMLElement, ground: Api, takeBack: () => void)
     hintButton.disabled = true
     try {
       const { best } = await live.evaluate(fen)
-      if (!game || now !== key || !best) return
+      if (!game || now !== key || !watching || !best) return (hintButton.disabled = false), undefined
       hint = hints(fen, best)[step]
       const from = best.slice(0, 2) as Key
       ground.setAutoShapes([{ orig: from, ...(step && { dest: best.slice(2, 4) as Key }), brush: 'blue' }])
