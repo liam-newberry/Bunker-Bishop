@@ -8,7 +8,7 @@
 .review .id { min-width: 0; font-weight: 600; }
 .review .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .strip { display: flex; gap: 8px; align-items: center; width: var(--board); margin-top: 4px; }
-.strip > button { background: var(--gold); border-color: var(--gold); color: #1a1403; font-size: 20px; font-weight: 800; padding: 2px 14px; }
+.strip > button { background: var(--gold); border-color: var(--gold); color: var(--on-gold); font-size: 20px; font-weight: 800; padding: 2px 14px; }
 .strip ol { flex: 1; min-width: 0; display: flex; gap: 2px; margin: 0; padding: 3px 0; list-style: none; overflow-x: auto; scrollbar-width: none; }
 .strip li button { white-space: nowrap; background: none; border-color: transparent; box-shadow: none; padding: 4px 8px; font-weight: 600; }
 .strip li button[aria-current='true'] { background: var(--raised); border-color: var(--gold); box-shadow: 0 3px 0 var(--gold); }
@@ -28,7 +28,7 @@
 .report td { text-align: center; width: 64px; font-weight: 700; padding: 0; }
 .report .sides td { color: var(--muted); font-weight: 600; }
 .report .boxes th { text-align: center; padding: 6px; color: var(--muted); }
-.report .boxes b { display: block; background: #141413; border-radius: 8px; padding: 6px 0; font-size: 17px; }
+.report .boxes b { display: block; background: var(--inset); border-radius: 8px; padding: 6px 0; font-size: 17px; }
 .report .primary:disabled { opacity: 0.4; }
 .report .none { color: var(--muted); font-weight: 400; }
 .review .brilliant, .graph .brilliant { color: #2fd6c3; }
@@ -51,3 +51,12 @@
 .report p:empty { display: none; }
 .tools { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .tools button { font-size: 13px; padding: 7px 4px; }
+/* The grade colors above are for dark; these read on white. */
+body[data-mode='Light'] :is(.review, .graph) .brilliant { color: #0b7d70; }
+body[data-mode='Light'] :is(.review, .graph) .great { color: #1f5fb8; }
+body[data-mode='Light'] .review :is(.best, .excellent) { color: #3f7a16; }
+body[data-mode='Light'] .review .book { color: #8a6038; }
+body[data-mode='Light'] .review .inaccuracy { color: #8a6a00; }
+body[data-mode='Light'] :is(.review, .graph) .mistake { color: #a85a00; }
+body[data-mode='Light'] :is(.review, .graph) .miss { color: #c23b3b; }
+body[data-mode='Light'] :is(.review, .graph) .blunder { color: #b3141b; }

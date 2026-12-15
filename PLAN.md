@@ -1,4 +1,4 @@
-# chess-bot: build plan
+# Bunker Bishop: build plan
 
 A free, offline desktop chess app. You play a bot that moves and thinks like a human at a chosen rating, then review the game with Stockfish.
 
@@ -228,9 +228,9 @@ Accept: the `.dmg` installs and plays offline. Publishing and paid Apple signing
 Each task is one branch and one pull request. Parallel tasks get their own folder:
 
 ```sh
-cd "$HOME/Documents/Personal Coding/chess-bot"
+cd "$HOME/Documents/Personal Coding/Bunker-Bishop"
 git pull
-git worktree add ../chess-bot-t3 -b t3-review
+git worktree add ../Bunker-Bishop-t3 -b t3-review
 ```
 
 Open Claude or Codex in that folder and say:

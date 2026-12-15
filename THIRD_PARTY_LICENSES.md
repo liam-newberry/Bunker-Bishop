@@ -14,6 +14,7 @@
 | Tauri | MIT or Apache-2.0 | https://github.com/tauri-apps/tauri |
 
 The sounds, move-grade icons and app icon are our own (made in code).
+The "Rounded" and "Sharp" pieces, the wood and marble boards, the color themes and the icon options were made for this project with Codex.
 
 Full license texts for every package are in `public/licenses.txt`, shown on the About screen.
 After changing a dependency, run `node scripts/build-licenses.mjs`.
