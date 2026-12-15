@@ -10,7 +10,7 @@ import { parseSquare } from 'chessops/util'
 import type { Color } from 'chessops/types'
 import type { Bot, GameRecord, ThinkTime, TimeControl } from '../types'
 import { playMove, unlockSound } from '../sound'
-import { Game } from './game'
+import { Game, resumeOptions, type GameOptions } from './game'
 import { takenHtml } from './material'
 import './game.css'
 
@@ -29,6 +29,9 @@ export interface GameDeps {
   onGameEnd?: (game: GameRecord) => void
   /** After each move, so unfinished games can be kept. */
   onMove?: (game: GameRecord) => void
+  onReview?: (game: GameRecord) => void
+  /** The saved game that could be carried on, if any. */
+  unfinished?: () => Promise<GameRecord | undefined>
 }
 
 const chips = (name: string, values: string[], checked: string) =>
@@ -60,6 +63,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
           </label>
           <fieldset class="chips"><legend>Time</legend>${chips('time', Object.keys(TIME_CONTROLS), '5+0')}</fieldset>
           <button class="primary">New game</button>
+          <button type="button" data-id="resume" hidden>Continue last game</button>
         </form>
         <div class="card" data-id="live" hidden>
           <ol class="moves" data-id="moves"></ol>
@@ -72,10 +76,19 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
       </div>
     </div>
     <dialog data-id="promotion">
+      <form method="dialog" class="cg-wrap promote">
+        ${[['q', 'queen'], ['r', 'rook'], ['b', 'bishop'], ['n', 'knight']]
+          .map(([v, role]) => `<button value="${v}" aria-label="${role}"><piece class="${role} white"></piece></button>`)
+          .join('')}
+      </form>
+    </dialog>
+    <dialog data-id="over" class="over">
+      <h2 data-id="over-title"></h2>
+      <p data-id="over-why"></p>
       <form method="dialog">
-        Promote to
-        <button value="q">Queen</button><button value="r">Rook</button>
-        <button value="b">Bishop</button><button value="n">Knight</button>
+        <button class="primary" value="rematch">Rematch</button>
+        <button value="review">Review game</button>
+        <button value="">Close</button>
       </form>
     </dialog>`
 
@@ -93,6 +106,10 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
   let movesSeen = 0
   /** How many moves the board shows while looking back; undefined follows the game. */
   let viewing: number | undefined
+  const over = el<HTMLDialogElement>('over')
+  const resume = el<HTMLButtonElement>('resume')
+  let waiting: GameRecord | undefined
+  let ready = false
 
   function render() {
     if (!game) return
@@ -149,6 +166,14 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
       reported = true
       if (promotion.open) promotion.close()
       deps.onGameEnd?.(record)
+      const mine = game.options.playerColor === 'white' ? '1-0' : '0-1'
+      el('over-title').textContent = record.result === '1/2-1/2' ? 'Draw' : record.result === mine ? 'You won' : 'You lost'
+      el('over-why').textContent = `by ${game.reason}`
+      // Never open it on a hidden screen: it would block the page unseen.
+      if (!root.hidden) {
+        over.returnValue = ''
+        over.showModal()
+      }
     }
   }
 
@@ -178,7 +203,9 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
 
   function onKey(event: KeyboardEvent) {
     // Not while another screen is up, a dialog is open, or a slider or choice has the keys.
-    if (root.hidden || promotion.open || (!setup.hidden && event.target instanceof HTMLInputElement)) return
+    if (root.hidden || promotion.open || over.open) return
+    // A slider or choice that can be seen keeps its arrow keys.
+    if (event.target instanceof HTMLInputElement && event.target.offsetParent) return
     if (event.metaKey || event.ctrlKey || event.altKey || !game) return
     if (event.key === 'ArrowLeft') step(-1)
     else if (event.key === 'ArrowRight') step(1)
@@ -198,6 +225,10 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     const isPawn = current.pos.board.getRole(parseSquare(from)!) === 'pawn'
     if (isPawn && (to[1] === '1' || to[1] === '8')) {
       promotion.returnValue = ''
+      for (const piece of promotion.querySelectorAll('piece')) {
+        piece.classList.remove('white', 'black')
+        piece.classList.add(current.options.playerColor)
+      }
       promotion.showModal()
       await new Promise((done) => promotion.addEventListener('close', done, { once: true }))
       if (current !== game) return
@@ -207,24 +238,31 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
   }
 
   function newGame() {
-    game?.close()
-    if (promotion.open) promotion.close()
     const data = new FormData(setup)
     const choice = data.get('color') as string
     const playerColor = (choice === 'Random' ? (Math.random() < 0.5 ? 'White' : 'Black') : choice).toLowerCase() as Color
     const botElo = Number(data.get('elo'))
+    // The player's rating is unknown; assume an even match.
+    start({ playerColor, playerElo: botElo, botElo, timeControl: TIME_CONTROLS[data.get('time') as string] })
+  }
+
+  function start(options: GameOptions, saved?: GameRecord) {
+    game?.close()
+    if (promotion.open) promotion.close()
+    if (over.open) over.close()
     reported = false
-    movesSeen = 0
+    movesSeen = saved?.moves.length ?? 0
     viewing = undefined
     game = undefined
+    waiting = undefined
+    resume.hidden = true
     el('top-material').textContent = el('bottom-material').textContent = ''
     ground.cancelPremove()
     ground.selectSquare(null)
-    ground.set({ orientation: playerColor })
-    el('top-name').textContent = `Bot (${botElo})`
+    ground.set({ orientation: options.playerColor })
+    el('top-name').textContent = `Bot (${options.botElo})`
     game = new Game(
-      // The player's rating is unknown; assume an even match.
-      { playerColor, playerElo: botElo, botElo, timeControl: TIME_CONTROLS[data.get('time') as string] },
+      options,
       deps.bot,
       deps.thinkTime,
       render,
@@ -236,9 +274,36 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
         ground.cancelPremove()
         ground.set({ viewOnly: true })
       },
+      saved,
     )
     render()
   }
+
+  /** Shows the Continue button when there is a game to carry on and none running. */
+  async function refresh() {
+    const found = await deps.unfinished?.().catch(() => undefined)
+    if (game && !game.over) return
+    waiting = found && resumeOptions(found) ? found : undefined
+    resume.hidden = !ready || !waiting
+  }
+
+  resume.addEventListener('click', () => {
+    const options = waiting && resumeOptions(waiting)
+    if (!options) return
+    try {
+      start(options, waiting)
+    } catch (error) {
+      el('status').textContent = String(error)
+    }
+  })
+  over.addEventListener('close', () => {
+    if (!game) return
+    const { options, record } = game
+    if (over.returnValue === 'review') deps.onReview?.(record)
+    else if (over.returnValue === 'rematch')
+      // Same bot and clock, other colour.
+      start({ ...options, playerColor: options.playerColor === 'white' ? 'black' : 'white' })
+  })
 
   setup.addEventListener('input', () => (el('elo').textContent = String(new FormData(setup).get('elo'))))
   setup.addEventListener('submit', (e) => (e.preventDefault(), newGame()))
@@ -246,17 +311,27 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
   const ticker = setInterval(renderClocks, 100)
 
   el('top').textContent = el('bottom').textContent = '5:00'
-  const start = setup.querySelector('button')!
-  start.disabled = true
+  const begin = setup.querySelector('button')!
+  begin.disabled = true
   deps.bot.load().then(
-    () => ((start.disabled = false), (el('status').textContent = 'Press New game')),
+    () => {
+      begin.disabled = false
+      el('status').textContent = 'Press New game'
+      ready = true
+      resume.hidden = !waiting
+    },
     (error) => (el('status').textContent = `Could not load the bot: ${error}`),
   )
 
-  /** Call before removing the view. */
-  return () => {
-    clearInterval(ticker)
-    document.removeEventListener('keydown', onKey)
-    game?.close()
+  void refresh()
+
+  return {
+    refresh,
+    /** Call before removing the view. */
+    close() {
+      clearInterval(ticker)
+      document.removeEventListener('keydown', onKey)
+      game?.close()
+    },
   }
 }

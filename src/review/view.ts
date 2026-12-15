@@ -122,7 +122,7 @@ export function mountReview(
   }
   function onKey(event: KeyboardEvent) {
     const target = KEYS[event.key]
-    if (!target || !results.length || event.metaKey || event.ctrlKey || event.altKey) return
+    if (!target || !results.length || event.target instanceof HTMLInputElement || event.metaKey || event.ctrlKey || event.altKey) return
     event.preventDefault() // don't scroll the page
     show(target())
   }

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Our own icon: a plain rook. -->
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="#1f1e1c"/>
+  <path fill="#fdbf2d" d="M312 270h90v70h70v-70h80v70h70v-70h90v190l-62 50 26 190h44v60H304v-60h44l26-190-62-50z"/>
+  <rect x="270" y="772" width="484" height="44" rx="22" fill="#fdbf2d"/>
+</svg>

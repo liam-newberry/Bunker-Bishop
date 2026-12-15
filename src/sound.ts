@@ -7,6 +7,15 @@ function audio() {
   return context
 }
 
+const stored = globalThis.localStorage?.getItem('volume')
+/** 0 is off, 1 is full. */
+export let volume = stored == null ? 0.8 : Number(stored)
+
+export function setVolume(to: number) {
+  volume = to
+  globalThis.localStorage?.setItem('volume', String(to))
+}
+
 /** Browsers only allow sound after a click or key press. */
 export function unlockSound() {
   for (const event of ['pointerdown', 'keydown']) addEventListener(event, () => audio(), { once: true })
@@ -67,7 +76,7 @@ export function playMove(san: string) {
     const buffer = ctx.createBuffer(1, samples.length, ctx.sampleRate)
     buffer.copyToChannel(samples, 0)
     const source = new AudioBufferSourceNode(ctx, { buffer })
-    source.connect(ctx.destination)
+    source.connect(new GainNode(ctx, { gain: volume })).connect(ctx.destination)
     source.start()
   } catch {
     // No sound is fine; the game must carry on.

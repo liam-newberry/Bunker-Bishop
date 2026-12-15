@@ -60,3 +60,13 @@ dialog { background: var(--card); color: inherit; border: 1px solid var(--line);
 .orientation-black coords.ranks coord:nth-child(even), .orientation-black coords.files coord:nth-child(even) { color: #f0d9b5; }
 .orientation-white coords.ranks coord:nth-child(even), .orientation-white coords.files coord:nth-child(even),
 .orientation-black coords.ranks coord:nth-child(odd), .orientation-black coords.files coord:nth-child(odd) { color: #946f51; }
+/* Pop-ups */
+dialog::backdrop { background: #0009; }
+.promote.cg-wrap { display: flex; gap: 8px; width: auto; height: auto; }
+.promote button { padding: 6px; }
+.promote.cg-wrap piece { position: static; display: block; width: 56px; height: 56px; background-size: cover; }
+.promote piece.black { filter: drop-shadow(0 0 1px #ddd); }
+.over { text-align: center; padding: 24px 32px; }
+.over h2 { margin: 0; font-size: 28px; }
+.over p { margin: 4px 0 16px; color: var(--muted); }
+.over form { display: flex; flex-direction: column; gap: 10px; min-width: 200px; }

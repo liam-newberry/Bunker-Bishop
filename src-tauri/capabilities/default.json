@@ -13,6 +13,7 @@
     "fs:allow-read-text-file",
     "fs:allow-stat",
     "fs:allow-rename",
+    { "identifier": "fs:allow-remove", "allow": [{ "path": "$APPDATA/games/*.pgn" }] },
     "fs:allow-write-text-file",
     "dialog:default"
   ]
