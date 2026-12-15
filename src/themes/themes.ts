@@ -41,7 +41,13 @@ export function themeCss() {
     `body[data-mode='Light'] { --bg: ${l.bg}; --card: ${l.card}; --raised: ${l.raised}; --line: ${l.line}; --muted: ${l.muted}; --text: ${l.text}; --inset: ${l.inset}; }`,
   )
   for (const b of BOARDS) rules.push(`body[data-board='${b.name}'] { --light-square: ${b.light}; --dark-square: ${b.dark}; }`)
-  for (const t of TEXTURES) rules.push(`body[data-board='${t.name}'] .cg-wrap cg-board { background-image: ${url(t.svg)}; }`)
+  for (const t of TEXTURES)
+    rules.push(
+      `body[data-board='${t.name}'] .cg-wrap cg-board { background-image: ${url(t.svg)}; }`,
+      // The preview in Settings: each square shows its half of the two-by-two tile.
+      `body[data-board='${t.name}'] .sample span { background-image: ${url(t.svg)}; background-size: 200% 200%; }`,
+      `body[data-board='${t.name}'] .sample span:nth-child(even) { background-position: 100% 0; }`,
+    )
   for (const set of PIECE_SETS.slice(1))
     for (const role of ['pawn', 'knight', 'bishop', 'rook', 'queen', 'king'])
       for (const color of ['white', 'black'] as const)
