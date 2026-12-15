@@ -17,7 +17,7 @@ const positionKey = (pos: Chess) => makeFen(pos.toSetup()).split(' ').slice(0, 4
 /** How to carry on a saved game, or nothing if it isn't an unfinished game against the bot. */
 export function resumeOptions(record: GameRecord): GameOptions | undefined {
   const playerColor = record.white === 'You' ? 'white' : record.black === 'You' ? 'black' : undefined
-  if (!playerColor || record.result !== '*' || !record.moves.length || !record.timeControl.baseMs) return
+  if (!playerColor || record.result !== '*' || !record.moves.length) return
   const bot = /^Bot \((\d+)\)$/.exec(playerColor === 'white' ? record.black : record.white)
   if (!bot || record.moves[0].fenBefore !== makeFen(Chess.default().toSetup())) return
   const botElo = Number(bot[1])
@@ -102,6 +102,11 @@ export class Game {
     this.finish(this.pos.hasInsufficientMaterial(winner) ? undefined : winner, 'resignation')
   }
 
+  /** Both sides agreed to stop here. */
+  agreeDraw() {
+    if (!this.over && !this.closed) this.finish(undefined, 'agreement')
+  }
+
   /** Stops timers; a bot answer that arrives later is ignored. */
   close() {
     this.closed = true
@@ -148,7 +153,8 @@ export class Game {
   }
 
   private checkFlag(): boolean {
-    if (this.over || this.closed || this.timeLeft(this.pos.turn) > 0) return this.over
+    const untimed = !this.options.timeControl.baseMs
+    if (untimed || this.over || this.closed || this.timeLeft(this.pos.turn) > 0) return this.over
     const loser = this.pos.turn
     this.clock[loser] = 0
     const winner = opposite(loser)
@@ -174,9 +180,12 @@ export class Game {
     try {
       const { uci, probabilities } = await this.bot.move(makeFen(this.pos.toSetup()), botElo, playerElo)
       if (stale()) return
-      const clockMs = this.timeLeft(color)
-      const wanted = this.thinkTime({ elo: botElo, timeControl, clockMs, ply, probabilities })
-      const wait = Math.min(wanted - (Date.now() - this.turnStart), clockMs - 100)
+      // Without a clock the bot paces itself as in a fresh 15+10 game.
+      const untimed = !timeControl.baseMs
+      const pace = untimed ? { baseMs: 900_000, incrementMs: 10_000 } : timeControl
+      const clockMs = untimed ? pace.baseMs : this.timeLeft(color)
+      const wanted = this.thinkTime({ elo: botElo, timeControl: pace, clockMs, ply, probabilities })
+      const wait = Math.min(wanted - (Date.now() - this.turnStart), untimed ? Infinity : clockMs - 100)
       this.botTimer = setTimeout(() => {
         if (stale() || this.checkFlag()) return
         if (!this.apply(uci)) this.fail(new Error(`Bot chose an illegal move: ${uci}`))

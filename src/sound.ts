@@ -1,4 +1,5 @@
 // Sound effects made in code, so there are no audio files to license.
+import { getPref, setPref } from './prefs'
 let context: AudioContext | undefined
 
 function audio() {
@@ -7,13 +8,13 @@ function audio() {
   return context
 }
 
-const stored = globalThis.localStorage?.getItem('volume')
+const stored = getPref('volume')
 /** 0 is off, 1 is full. */
-export let volume = stored == null ? 0.8 : Number(stored)
+export let volume = stored === undefined ? 0.8 : Number(stored)
 
 export function setVolume(to: number) {
   volume = to
-  globalThis.localStorage?.setItem('volume', String(to))
+  setPref('volume', String(to))
 }
 
 /** Browsers only allow sound after a click or key press. */
@@ -21,7 +22,7 @@ export function unlockSound() {
   for (const event of ['pointerdown', 'keydown']) addEventListener(event, () => audio(), { once: true })
 }
 
-export type Sound = 'move' | 'capture' | 'castle' | 'check' | 'mate'
+export type Sound = 'move' | 'capture' | 'castle' | 'check' | 'mate' | 'low'
 
 export function soundFor(san: string): Sound {
   if (san.endsWith('#')) return 'mate'
@@ -51,7 +52,10 @@ export function render(sound: Sound, rate: number) {
     ring(at, hz * 2.7, 0.008, volume * 0.25)
   }
 
-  if (sound === 'capture') {
+  if (sound === 'low') {
+    ring(0, 880, 0.05, 0.4)
+    ring(0.14, 880, 0.05, 0.4)
+  } else if (sound === 'capture') {
     knock(0, 320, 0.7)
     knock(0.018, 470, 0.6)
   } else if (sound === 'castle') {
@@ -69,10 +73,12 @@ export function render(sound: Sound, rate: number) {
 }
 
 /** Plays the sound for a move written like `e4`, `Nxf3`, `O-O` or `Qh4#`. */
-export function playMove(san: string) {
+export const playMove = (san: string) => playSound(soundFor(san))
+
+export function playSound(sound: Sound) {
   try {
     const ctx = audio()
-    const samples = render(soundFor(san), ctx.sampleRate)
+    const samples = render(sound, ctx.sampleRate)
     const buffer = ctx.createBuffer(1, samples.length, ctx.sampleRate)
     buffer.copyToChannel(samples, 0)
     const source = new AudioBufferSourceNode(ctx, { buffer })

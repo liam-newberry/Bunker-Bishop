@@ -70,3 +70,9 @@ dialog::backdrop { background: #0009; }
 .over h2 { margin: 0; font-size: 28px; }
 .over p { margin: 4px 0 16px; color: var(--muted); }
 .over form { display: flex; flex-direction: column; gap: 10px; min-width: 200px; }
+/* Flipped: the player rows trade places with the board's sides. */
+.side { display: flex; flex-direction: column; }
+.side.flipped > :first-child { order: 3; }
+.side.flipped > .board { order: 2; }
+.side.flipped > .player:nth-child(3) { order: 1; }
+.arrows.extra button { background: var(--raised); border-color: var(--line); color: inherit; font-size: 14px; font-weight: 600; padding: 8px; }

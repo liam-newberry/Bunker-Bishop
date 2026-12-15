@@ -3,6 +3,7 @@ import { createBot } from './bot/bot'
 import { mountGame } from './game/view'
 import { adopt, deleteGame, exportGame, fileOf, listGames, marked, openGame, saveGame, setMark, settled, type Mark } from './library'
 import { playMove, setVolume, volume } from './sound'
+import { createStockfish } from './review/engine'
 import { createReview } from './review/review'
 import { mountReview } from './review/view'
 import { thinkTime } from './timing/timing'
@@ -227,7 +228,18 @@ async function unfinished() {
   return newest.game
 }
 
+/** A quick Stockfish look, for draw offers. */
+async function judge(fen: string) {
+  const engine = createStockfish()
+  try {
+    return (await engine.evaluate(fen)).cp
+  } finally {
+    engine.close()
+  }
+}
+
 const play = mountGame(el('game'), {
+  judge,
   bot: createBot(),
   thinkTime,
   unfinished,
