@@ -12,42 +12,64 @@ export function unlockSound() {
   for (const event of ['pointerdown', 'keydown']) addEventListener(event, () => audio(), { once: true })
 }
 
-function tone(hz: number, at: number, length: number, type: OscillatorType, volume: number) {
-  const ctx = audio()
-  const start = ctx.currentTime + at
-  const osc = new OscillatorNode(ctx, { type, frequency: hz })
-  const gain = new GainNode(ctx)
-  gain.gain.setValueAtTime(volume, start)
-  gain.gain.exponentialRampToValueAtTime(0.001, start + length)
-  osc.connect(gain).connect(ctx.destination)
-  osc.start(start)
-  osc.stop(start + length)
+export type Sound = 'move' | 'capture' | 'castle' | 'check' | 'mate'
+
+export function soundFor(san: string): Sound {
+  if (san.endsWith('#')) return 'mate'
+  if (san.endsWith('+')) return 'check'
+  if (san.startsWith('O-O')) return 'castle'
+  return san.includes('x') ? 'capture' : 'move'
 }
 
-/** A wooden knock: a low thud plus a click. */
-function knock() {
-  tone(180, 0, 0.09, 'sine', 0.5)
-  tone(900, 0, 0.025, 'triangle', 0.2)
+/** The samples of one sound. */
+export function render(sound: Sound, rate: number) {
+  const out = new Float32Array(Math.ceil(rate * 0.5))
+  let seed = 1
+  const noise = () => ((seed = (seed * 48271) % 2147483647) / 2147483647) * 2 - 1
+  /** A sine that starts at `at` seconds and dies away over about `decay` seconds. */
+  const ring = (at: number, hz: number, decay: number, volume: number) => {
+    for (let i = Math.round(at * rate), t = 0; i < out.length; i++, t += 1 / rate)
+      out[i] += volume * Math.sin(2 * Math.PI * hz * t) * Math.exp(-t / decay) * Math.min(1, t / 0.001)
+  }
+  /** A wooden piece set down: a very short scrape of noise and a dull body. */
+  const knock = (at: number, hz: number, volume: number) => {
+    let low = 0
+    for (let i = Math.round(at * rate), t = 0; t < 0.03; i++, t += 1 / rate) {
+      low += 0.35 * (noise() - low) // soften the hiss
+      out[i] += volume * 0.8 * low * Math.exp(-t / 0.004)
+    }
+    ring(at, hz, 0.018, volume * 0.5)
+    ring(at, hz * 2.7, 0.008, volume * 0.25)
+  }
+
+  if (sound === 'capture') {
+    knock(0, 320, 0.7)
+    knock(0.018, 470, 0.6)
+  } else if (sound === 'castle') {
+    knock(0, 230, 0.7)
+    knock(0.11, 260, 0.7)
+  } else {
+    knock(0, 230, 0.8)
+    if (sound === 'check') ring(0.01, 1150, 0.035, 0.22)
+    if (sound === 'mate') {
+      ring(0.1, 440, 0.07, 0.25)
+      ring(0.22, 330, 0.09, 0.25)
+    }
+  }
+  return out
 }
 
-export type Sound = 'move' | 'check' | 'mate'
-export const soundFor = (san: string): Sound => (san.endsWith('#') ? 'mate' : san.endsWith('+') ? 'check' : 'move')
-
-/** Plays the sound for a move written like `e4`, `Qh5+` or `Qh4#`. */
+/** Plays the sound for a move written like `e4`, `Nxf3`, `O-O` or `Qh4#`. */
 export function playMove(san: string) {
   try {
-    play(soundFor(san))
+    const ctx = audio()
+    const samples = render(soundFor(san), ctx.sampleRate)
+    const buffer = ctx.createBuffer(1, samples.length, ctx.sampleRate)
+    buffer.copyToChannel(samples, 0)
+    const source = new AudioBufferSourceNode(ctx, { buffer })
+    source.connect(ctx.destination)
+    source.start()
   } catch {
     // No sound is fine; the game must carry on.
-  }
-}
-
-function play(sound: Sound) {
-  knock()
-  if (sound === 'check') {
-    tone(660, 0.08, 0.12, 'triangle', 0.25)
-    tone(880, 0.18, 0.18, 'triangle', 0.25)
-  } else if (sound === 'mate') {
-    ;[784, 622, 523, 392].forEach((hz, i) => tone(hz, 0.1 + i * 0.14, i === 3 ? 0.6 : 0.2, 'triangle', 0.3))
   }
 }

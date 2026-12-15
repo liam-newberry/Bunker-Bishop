@@ -46,9 +46,9 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
   root.innerHTML = `
     <div class="game">
       <div>
-        <div class="player" data-id="top-row"><span class="who"><span class="avatar">B</span><span data-id="top-name">Bot</span></span><span class="material" data-id="top-material"></span><span class="clock" data-id="top"></span></div>
+        <div class="player" data-id="top-row"><span class="avatar">B</span><span class="id"><span data-id="top-name">Bot</span><span class="material" data-id="top-material"></span></span><span class="clock" data-id="top"></span></div>
         <div class="board" data-id="board"></div>
-        <div class="player" data-id="bottom-row"><span class="who"><span class="avatar">Y</span>You</span><span class="material" data-id="bottom-material"></span><span class="clock" data-id="bottom"></span></div>
+        <div class="player" data-id="bottom-row"><span class="avatar">Y</span><span class="id"><span>You</span><span class="material" data-id="bottom-material"></span></span><span class="clock" data-id="bottom"></span></div>
       </div>
       <div class="panel">
         <p class="status" data-id="status" role="status">Loading bot…</p>
@@ -121,8 +121,8 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
       // The board's own piece art; chessground styles it inside `.cg-wrap`. Fixed names, so safe as HTML.
       const enemy = color === 'white' ? 'black' : 'white'
       el(`${row}-material`).innerHTML =
-        (captured.length ? `<span class="taken cg-wrap">${captured.map((r) => `<piece class="${r} ${enemy}"></piece>`).join('')}</span>` : '') +
-        (lead > 0 ? `<b>+${lead}</b>` : '')
+        `<span class="taken cg-wrap">${captured.map((r) => `<piece class="${r} ${enemy}"></piece>`).join('')}</span>` +
+        (lead > 0 ? `+${lead}` : '')
     }
     renderClocks()
     if (record.moves.length > movesSeen) {
