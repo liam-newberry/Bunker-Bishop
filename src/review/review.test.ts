@@ -56,7 +56,7 @@ describe('labels', () => {
     const sacrifice = { ...quiet, pos: losingQueen, move: parseUci('d1d5') as NormalMove, isBest: true, winSecond: 40 }
     expect(isSacrifice(sacrifice.pos, sacrifice.move)).toBe(true)
     expect(classify(sacrifice)).toBe('brilliant')
-    expect(classify({ ...sacrifice, winAfter: 10 })).toBe('blunder')
+    expect(classify({ ...sacrifice, isBest: false, winAfter: 10 })).toBe('blunder')
     expect(isSacrifice(Chess.default(), parseUci('g1f3') as NormalMove)).toBe(false)
   })
 

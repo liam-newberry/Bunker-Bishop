@@ -111,7 +111,7 @@ describe('famous sacrifices', () => {
       if (REGEN) {
         writeFileSync(FILE, JSON.stringify(saved))
         const rec = record(game.name, game.san)
-        console.log(game.name + '\n' + rec.moves.map((m, i) => `${Math.floor(i / 2) + 1}${i % 2 ? 'b' : 'w'} ${m.san} ${reviewed[i].cls}`).filter((l) => /brilliant|great/.test(l)).join('\n'))
+        console.log(game.name + '\n' + rec.moves.map((m, i) => `${Math.floor(i / 2) + 1}${i % 2 ? 'b' : 'w'} ${m.san} ${reviewed[i].cls}`).filter((l) => process.env.ALL || /brilliant|great/.test(l)).join('\n'))
       }
       for (const [at, want] of Object.entries(game.expect)) {
         const ply = (parseInt(at) - 1) * 2 + (at.endsWith('b') ? 1 : 0)
