@@ -57,20 +57,20 @@ export function createEngine(transport: Transport, depth = DEPTH) {
     pending = undefined
   }
 
-  const search = (fen: string) =>
+  const search = (fen: string, deep = depth) =>
     new Promise<Evaluation>((resolve, reject) => {
       if (failure) return reject(failure)
       pending = { resolve, reject }
       cp = 0
       second = mate = pv = undefined
       transport.send(`position fen ${fen}`)
-      transport.send(`go depth ${depth}`)
+      transport.send(`go depth ${deep}`)
     })
 
   return {
     /** Searches run one at a time, so an answer can't be taken for another position's. */
-    evaluate(fen: string) {
-      const result = queued++ ? turn.then(() => search(fen)) : search(fen)
+    evaluate(fen: string, deep?: number) {
+      const result = queued++ ? turn.then(() => search(fen, deep)) : search(fen, deep)
       const done = () => void queued--
       turn = result.then(done, done)
       return result

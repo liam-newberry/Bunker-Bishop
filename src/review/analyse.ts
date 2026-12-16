@@ -4,8 +4,13 @@ import { parseUci } from 'chessops/util'
 import type { NormalMove } from 'chessops/types'
 import type { GameRecord, ReviewedMove } from '../types'
 import { MATE, type Engine, type Evaluation } from './engine'
-import { classify } from './classify'
+import { classify, newlyOffered, offered, sacrificed } from './classify'
 import data from './book.json'
+
+/** How deep the search goes for moves that might be brilliant. */
+const DEEP = 18
+/** At most this many moves per game, to keep the review quick. */
+const MAX_DEEP = 12
 
 /** Known opening positions (see scripts/build-book.mjs). */
 const book = data as Record<string, string>
@@ -35,26 +40,58 @@ export async function analyse(
   const final = fens[fens.length - 1]
   const drawn = fens.filter((f) => key(f) === key(final)).length >= 3 || last.halfmoves >= 100
 
-  const evaluations: Evaluation[] = []
-  for (const [i, fen] of fens.entries()) {
-    const pos = position(fen)
+  const search = async (i: number, depth?: number): Promise<Evaluation> => {
+    const pos = position(fens[i])
     // A finished position needs no search: mated, or drawn.
-    if (pos.isEnd()) evaluations.push({ cp: pos.isCheckmate() ? -MATE : 0, best: '' })
-    else if (drawn && i === fens.length - 1) evaluations.push({ cp: 0, best: '' })
-    else evaluations.push(await engine.evaluate(fen))
+    if (pos.isEnd()) return { cp: pos.isCheckmate() ? -MATE : 0, best: '' }
+    if (drawn && i === fens.length - 1) return { cp: 0, best: '' }
+    return engine.evaluate(fens[i], depth)
+  }
+  const evaluations: Evaluation[] = []
+  for (const i of fens.keys()) {
+    evaluations.push(await search(i))
     onProgress(evaluations.length, fens.length)
   }
+
+  // Brilliant moves are rare and easy to get wrong, so moves that might be one get a deeper look.
+  // The deeper answers are used for that move alone: mixing depths between neighbours would
+  // invent drops that are not there.
+  const deep = new Map<number, [Evaluation, Evaluation]>()
+  const candidates: number[] = []
+  for (const [i, move] of game.moves.entries()) {
+    const [before, after] = [evaluations[i], evaluations[i + 1]]
+    // Shallow searches are noisy, so be generous about who gets the deeper look.
+    const near = winPercent(before.cp) - winPercent(-after.cp) <= 15
+    const pos = position(fens[i])
+    const played = parseUci(move.uci) as NormalMove
+    if (near && (sacrificed(pos, played, after.pv) >= 2 || offered(pos, played, after.pv) >= 3)) candidates.push(i)
+  }
+  // The biggest sacrifices first, then those that give least away.
+  const loss = (i: number) => winPercent(evaluations[i].cp) - winPercent(-evaluations[i + 1].cp)
+  const size = (i: number) => {
+    const pos = position(fens[i])
+    const played = parseUci(game.moves[i].uci) as NormalMove
+    return Math.max(sacrificed(pos, played, evaluations[i + 1].pv), offered(pos, played, evaluations[i + 1].pv))
+  }
+  candidates.sort((a, b) => size(b) - size(a) || loss(a) - loss(b))
+  // A position between two candidate moves is searched once.
+  const looked = new Map<number, Evaluation>()
+  const look = async (i: number) => looked.get(i) ?? (looked.set(i, await search(i, DEEP)), looked.get(i)!)
+  for (const i of candidates.slice(0, MAX_DEEP)) deep.set(i, [await look(i), await look(i + 1)])
 
   let inBook = true
   let previousDrop = 0
   let capturedOn: number | undefined // square of the previous move, if it captured
   return game.moves.map((move, i) => {
+    const [before, after] = deep.get(i) ?? [evaluations[i], evaluations[i + 1]]
     const graded = grade({
-      fen: fens[i], uci: move.uci, next: fens[i + 1], before: evaluations[i], after: evaluations[i + 1],
+      fen: fens[i], uci: move.uci, next: fens[i + 1], before, after,
       inBook, previousDrop, capturedOn,
+      unverified: candidates.includes(i) && !deep.has(i),
     })
     ;({ inBook, capturedOn } = graded)
-    previousDrop = graded.reviewed.winDrop
+    // Always from the quick search, so the next move is judged against like with like.
+    previousDrop = Math.max(0, winPercent(evaluations[i].cp) - winPercent(-evaluations[i + 1].cp))
     return graded.reviewed
   })
 }
@@ -68,6 +105,7 @@ export interface Graded {
   inBook: boolean // every earlier move was book
   previousDrop: number
   capturedOn?: number
+  unverified?: boolean // a brilliant move would need the deeper look it did not get
 }
 
 /** One move's label, shared by the review and the coach so they agree. */
@@ -77,7 +115,7 @@ export function grade(g: Graded) {
   const pos = position(g.fen)
   const played = parseUci(g.uci) as NormalMove
   const reached = key(g.next)
-  const inBook = g.inBook && reached in book && winDrop < 10
+  const inBook = g.inBook && reached in book && winDrop < 5
   const cls = classify({
     pos,
     move: played,
@@ -88,6 +126,12 @@ export function grade(g: Graded) {
     winSecond: g.before.second === undefined ? undefined : winPercent(g.before.second),
     previousDrop: g.previousDrop,
     recapture: played.to === g.capturedOn,
+    sacrificed: sacrificed(pos, played, g.after.pv),
+    offered: offered(pos, played, g.after.pv),
+    fresh: newlyOffered(pos, played),
+    mateBefore: g.before.mate !== undefined && g.before.mate > 0 ? g.before.mate : undefined,
+    mateAfter: g.after.mate !== undefined ? -g.after.mate : undefined,
+    unverified: g.unverified,
   })
   // Counting pieces also catches en passant, where the landing square was empty.
   const captured = position(g.next).board.occupied.size() < pos.board.occupied.size()
