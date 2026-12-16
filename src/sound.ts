@@ -30,6 +30,13 @@ export function setVolume(to: number) {
 export function unlockSound() {
   // Every click and key, so sound comes back if it was cut off.
   for (const event of ['pointerdown', 'keydown']) addEventListener(event, () => void audio(), { capture: true })
+  // After sleep the old output is dead even if it claims to be running: start a new one.
+  const fresh = () => {
+    void context?.close().catch(() => {})
+    context = undefined
+  }
+  addEventListener('focus', fresh)
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && fresh())
 }
 
 export type Sound = 'move' | 'capture' | 'castle' | 'check' | 'mate' | 'low' | 'brilliant'
@@ -101,9 +108,22 @@ export function render(sound: Sound, rate: number) {
 /** Plays the sound for a move written like `e4`, `Nxf3`, `O-O` or `Qh4#`. */
 export const playMove = (san: string) => playSound(soundFor(san))
 
-export function playSound(sound: Sound) {
-  try {
+/** Waits until the output is really running; a new one is tried once if it will not start. */
+async function ready() {
+  for (let attempt = 0; attempt < 2; attempt++) {
     const ctx = audio()
+    if (ctx.state === 'running') return ctx
+    await Promise.race([ctx.resume().catch(() => {}), new Promise((done) => setTimeout(done, 400))])
+    if ((ctx.state as string) === 'running') return ctx
+    void ctx.close().catch(() => {})
+    context = undefined
+  }
+  return audio()
+}
+
+export async function playSound(sound: Sound) {
+  try {
+    const ctx = await ready()
     const samples = render(sound, ctx.sampleRate)
     const buffer = ctx.createBuffer(1, samples.length, ctx.sampleRate)
     buffer.copyToChannel(samples, 0)
