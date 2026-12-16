@@ -86,3 +86,7 @@ body[data-mode='Light'] :is(.review, .graph) .blunder { color: #b3141b; }
 .report .coach .bubble { min-height: 5.8em; max-height: 5.8em; overflow-y: auto; }
 .report p[data-id='line'], .report p[data-id='opening'] { display: block; min-height: 2.8em; }
 .report p[data-id='opening'] { min-height: 1.4em; }
+.report .phases td.phase { text-align: center; color: var(--muted); }
+.report .phases td.phase .grade { width: 24px; height: 24px; vertical-align: middle; }
+.report .phases:first-of-type td, .report .phases:first-of-type th { padding-top: 10px; }
+.report .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
