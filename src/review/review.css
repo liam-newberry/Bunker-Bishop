@@ -60,3 +60,22 @@ body[data-mode='Light'] .review .inaccuracy { color: #8a6a00; }
 body[data-mode='Light'] :is(.review, .graph) .mistake { color: #a85a00; }
 body[data-mode='Light'] :is(.review, .graph) .miss { color: #c23b3b; }
 body[data-mode='Light'] :is(.review, .graph) .blunder { color: #b3141b; }
+
+/* The brilliant-move burst */
+.review .board { position: relative; }
+.flair { position: absolute; inset: 0; pointer-events: none; z-index: 5; overflow: visible; }
+.flair .ring { position: absolute; left: var(--x); top: var(--y); width: 12.5%; aspect-ratio: 1; margin: -6.25% 0 0 -6.25%; border-radius: 50%;
+  border: 3px solid #2fd6c3; box-shadow: 0 0 18px #2fd6c3, inset 0 0 14px #2fd6c3; opacity: 0; animation: ring 0.9s ease-out forwards; }
+.flair .ring.late { animation-delay: 0.18s; border-color: #fff; }
+.flair i { position: absolute; left: var(--x); top: var(--y); width: 8px; height: 8px; margin: -4px; border-radius: 2px; background: #9ff5ea; rotate: 45deg;
+  box-shadow: 0 0 8px #2fd6c3; opacity: 0; animation: spark 0.9s ease-out var(--d) forwards; }
+.flair .banner { position: absolute; left: 50%; top: 42%; translate: -50% -50%; display: flex; align-items: center; gap: 8px; padding: 8px 18px;
+  border-radius: 999px; background: #0b7d70ee; color: #fff; font-size: 22px; font-weight: 800; letter-spacing: 0.5px; white-space: nowrap;
+  box-shadow: 0 0 24px #2fd6c3aa; opacity: 0; animation: banner 1.6s ease-out 0.1s forwards; }
+.flair .banner .grade { width: 30px; height: 30px; vertical-align: 0; }
+.board.shine { animation: shine 1.2s ease-out; }
+@keyframes ring { 0% { opacity: 1; scale: 0.4; } 100% { opacity: 0; scale: 5; } }
+@keyframes spark { 0% { opacity: 1; transform: translate(0, 0) scale(1); } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.2); } }
+@keyframes banner { 0% { opacity: 0; scale: 0.5; } 15% { opacity: 1; scale: 1.12; } 25% { scale: 1; } 80% { opacity: 1; } 100% { opacity: 0; translate: -50% -80%; } }
+@keyframes shine { 0% { box-shadow: 0 0 0 0 #2fd6c300; } 25% { box-shadow: 0 0 40px 6px #2fd6c3cc; } 100% { box-shadow: 0 0 0 0 #2fd6c300; } }
+@media (prefers-reduced-motion: reduce) { .flair, .board.shine { animation: none; display: none; } }
