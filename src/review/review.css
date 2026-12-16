@@ -2,7 +2,7 @@
 .review p { margin: 0; }
 .evalbar { position: relative; width: 20px; height: var(--board); margin-top: 48px; flex: none; background: #3a3835; border-radius: 8px; overflow: hidden; }
 .evalbar div { position: absolute; bottom: 0; width: 100%; height: 50%; background: #f1f0ee; transition: height 0.2s; }
-.evalbar span { position: absolute; bottom: 2px; width: 100%; text-align: center; font-size: 8px; font-weight: 700; color: #222; }
+.evalbar span { position: absolute; bottom: 2px; width: 100%; text-align: center; font-size: 7px; letter-spacing: -0.3px; font-weight: 700; color: #222; }
 .review .board { width: var(--board); height: var(--board); }
 .review .player { width: var(--board); }
 .review .id { min-width: 0; font-weight: 600; }
@@ -46,7 +46,7 @@
 .review .flipped > .strip { order: 4; }
 .evalbar.flipped div { bottom: auto; top: 0; }
 .evalbar.flipped span { bottom: auto; top: 2px; }
-.report [data-id='why'] { font-weight: 600; }
+.report .coach { display: flex; flex-direction: column; gap: 6px; }
 .report [data-id='line'] { color: var(--muted); font-size: 13px; }
 .report p:empty { display: none; }
 .tools { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }

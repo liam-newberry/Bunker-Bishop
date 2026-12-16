@@ -24,7 +24,7 @@ export function lineSan(fen: string, ucis: string[], limit = 6): string[] {
 }
 
 /** The piece that `uci` wins outright, if it wins at least a pawn. */
-function wins(pos: Chess, uci: string): { piece: string; square: string } | undefined {
+export function wins(pos: Chess, uci: string): { piece: string; square: string } | undefined {
   const move = parseUci(uci) as NormalMove | undefined
   if (!move || !('from' in move)) return
   const piece = pos.board.getRole(move.to as Square)

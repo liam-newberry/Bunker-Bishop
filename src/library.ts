@@ -37,8 +37,8 @@ export function saveGame(game: GameRecord) {
   })
 }
 
-/** Lists of saved file names: favorites, and games with a brilliant move. */
-export type Mark = 'favorites' | 'brilliant'
+/** Lists of saved file names: favorites, and games with a brilliant move, and coached games. */
+export type Mark = 'favorites' | 'brilliant' | 'coached'
 
 export async function marked(mark: Mark): Promise<Set<string>> {
   const file = `${mark}.json`
@@ -74,6 +74,7 @@ export async function deleteGame(name: string) {
   }
   await setMark('favorites', name, false)
   await setMark('brilliant', name, false)
+  await setMark('coached', name, false)
 }
 
 /** Keeps a reopened game writing to the file it came from. */
