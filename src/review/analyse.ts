@@ -91,7 +91,7 @@ export async function analyse(
     })
     ;({ inBook, capturedOn } = graded)
     // Always from the quick search, so the next move is judged against like with like.
-    previousDrop = Math.max(0, winPercent(evaluations[i].cp) - winPercent(-evaluations[i + 1].cp))
+    previousDrop = move.uci === evaluations[i].best ? 0 : Math.max(0, winPercent(evaluations[i].cp) - winPercent(-evaluations[i + 1].cp))
     return graded.reviewed
   })
 }
@@ -111,7 +111,9 @@ export interface Graded {
 /** One move's label, shared by the review and the coach so they agree. */
 export function grade(g: Graded) {
   const after = -g.after.cp // from the mover's side
-  const winDrop = Math.max(0, winPercent(g.before.cp) - winPercent(after))
+  const isBest = g.uci === g.before.best
+  // The engine's own choice loses nothing by definition; a gap here is search noise.
+  const winDrop = isBest ? 0 : Math.max(0, winPercent(g.before.cp) - winPercent(after))
   const pos = position(g.fen)
   const played = parseUci(g.uci) as NormalMove
   const reached = key(g.next)
@@ -120,7 +122,7 @@ export function grade(g: Graded) {
     pos,
     move: played,
     inBook,
-    isBest: g.uci === g.before.best,
+    isBest,
     winBefore: winPercent(g.before.cp),
     winAfter: winPercent(after),
     winSecond: g.before.second === undefined ? undefined : winPercent(g.before.second),

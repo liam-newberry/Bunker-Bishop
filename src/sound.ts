@@ -32,7 +32,7 @@ export function unlockSound() {
   for (const event of ['pointerdown', 'keydown']) addEventListener(event, () => void audio(), { capture: true })
 }
 
-export type Sound = 'move' | 'capture' | 'castle' | 'check' | 'mate' | 'low'
+export type Sound = 'move' | 'capture' | 'castle' | 'check' | 'mate' | 'low' | 'brilliant'
 
 export function soundFor(san: string): Sound {
   if (san.endsWith('#')) return 'mate'
@@ -43,8 +43,9 @@ export function soundFor(san: string): Sound {
 
 /** The samples of one sound. */
 export function render(sound: Sound, rate: number) {
-  const out = new Float32Array(Math.ceil(rate * 0.5))
+  const out = new Float32Array(Math.ceil(rate * (sound === 'brilliant' ? 1.5 : 0.5)))
   let seed = 1
+  let phase = 0
   const noise = () => ((seed = (seed * 48271) % 2147483647) / 2147483647) * 2 - 1
   /** A sine that starts at `at` seconds and dies away over about `decay` seconds. */
   const ring = (at: number, hz: number, decay: number, volume: number) => {
@@ -62,7 +63,22 @@ export function render(sound: Sound, rate: number) {
     ring(at, hz * 2.7, 0.008, volume * 0.25)
   }
 
-  if (sound === 'low') {
+  if (sound === 'brilliant') {
+    // A deep boom, then a rising run of bells that ends in a bright chord.
+    for (let i = 0, t = 0; t < 0.6; i++, t += 1 / rate) {
+      const hz = 45 + 70 * Math.exp(-t / 0.08) // drops from about 115 Hz to 45 Hz
+      phase += (2 * Math.PI * hz) / rate
+      out[i] += 0.55 * Math.sin(phase) * Math.exp(-t / 0.22) * Math.min(1, t / 0.004, (0.6 - t) / 0.05)
+    }
+    knock(0, 140, 0.5)
+    const bell = (at: number, hz: number, volume: number, decay = 0.32) => {
+      ring(at, hz, decay, volume)
+      ring(at, hz * 2.01, decay * 0.6, volume * 0.35)
+      ring(at, hz * 3.97, decay * 0.3, volume * 0.15)
+    }
+    ;[523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((hz, n) => bell(0.12 + n * 0.075, hz, 0.22))
+    for (const hz of [1046.5, 1318.5, 1568]) bell(0.55, hz, 0.2, 0.5)
+  } else if (sound === 'low') {
     ring(0, 880, 0.05, 0.4)
     ring(0.14, 880, 0.05, 0.4)
   } else if (sound === 'capture') {

@@ -17,7 +17,7 @@ import { toPgn } from '../pgn/pgn'
 import { lineSan } from './explain'
 import { createLive } from './live'
 import { takenHtml } from '../game/material'
-import { playMove } from '../sound'
+import { playMove, playSound } from '../sound'
 import { icon, iconShapes } from './icons'
 import { gameRating } from './rating'
 import { createReview } from './review'
@@ -270,9 +270,49 @@ export function mountReview(
   flip(game.black === 'You')
   place(positions[0] ?? INITIAL_BOARD_FEN)
 
+  let cleanup: ReturnType<typeof setTimeout> | undefined // ends the burst
+  let chime: ReturnType<typeof setTimeout> | undefined // the sound that goes with it
+
+  /** A burst of light and sparks on the square of a brilliant move, with a banner. */
+  function flair(uci: string) {
+    const flipped = el('column').classList.contains('flipped')
+    const file = uci.charCodeAt(2) - 97
+    const rank = Number(uci[3]) - 1
+    const x = ((flipped ? 7 - file : file) + 0.5) * 12.5
+    const y = ((flipped ? rank : 7 - rank) + 0.5) * 12.5
+    const layer = document.createElement('div')
+    layer.className = 'flair'
+    layer.style.setProperty('--x', `${x}%`)
+    layer.style.setProperty('--y', `${y}%`)
+    // Sparks fly out in a ring, each a little off the even spacing.
+    const sparks = Array.from({ length: 14 }, (_, n) => {
+      const angle = (n / 14) * 2 * Math.PI + (n % 3) * 0.12
+      const far = 70 + (n % 4) * 18
+      return `<i style="--dx:${Math.round(Math.cos(angle) * far)}px;--dy:${Math.round(Math.sin(angle) * far)}px;--d:${(n % 5) * 30}ms"></i>`
+    }).join('')
+    // Our icon and fixed words only, so safe as HTML.
+    layer.innerHTML = `<b class="ring"></b><b class="ring late"></b>${sparks}<span class="banner">${icon('brilliant')} Brilliant!</span>`
+    el('board').append(layer)
+    el('board').classList.add('shine')
+    cleanup = setTimeout(() => {
+      layer.remove()
+      el('board').classList.remove('shine')
+    }, 1800)
+  }
+
   function show(i: number) {
     const to = Math.max(-1, Math.min(results.length - 1, i))
-    if (to !== current && to >= 0) playMove(game.moves[to].san)
+    clearTimeout(cleanup)
+    clearTimeout(chime)
+    el('board').querySelector('.flair')?.remove()
+    el('board').classList.remove('shine')
+    if (to !== current && to >= 0) {
+      playMove(game.moves[to].san)
+      if (results[to].cls === 'brilliant') {
+        chime = setTimeout(() => !closed && current === to && playSound('brilliant'), 90)
+        if (!matchMedia('(prefers-reduced-motion: reduce)').matches) flair(game.moves[to].uci)
+      }
+    }
     current = to
     trying = false
     setRetry(undefined)
@@ -452,6 +492,8 @@ export function mountReview(
 
   return () => {
     closed = true
+    clearTimeout(cleanup)
+    clearTimeout(chime)
     bubble.hush()
     document.removeEventListener('keydown', onKey)
     cancel()

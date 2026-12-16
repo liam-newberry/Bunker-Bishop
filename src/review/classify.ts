@@ -184,7 +184,8 @@ function deliversMate(pos: Chess, move: NormalMove) {
 
 export function classify(m: MoveFacts): MoveClass {
   if (m.inBook) return 'book'
-  const drop = Math.max(0, m.winBefore - m.winAfter)
+  // The engine's own choice loses nothing by definition; a gap here is search noise.
+  const drop = m.isBest ? 0 : Math.max(0, m.winBefore - m.winAfter)
   // A sound sacrifice, in a position that was not won anyway: without this move, the best
   // alternative must leave the game short of won. A forced mate that costs a piece is the exception.
   const lost = m.sacrificed ?? (isSacrifice(m.pos, m.move) ? 2 : 0)
