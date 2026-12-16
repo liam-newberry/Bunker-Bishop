@@ -68,7 +68,7 @@ export function render(sound: Sound, rate: number) {
     for (let i = 0, t = 0; t < 0.6; i++, t += 1 / rate) {
       const hz = 45 + 70 * Math.exp(-t / 0.08) // drops from about 115 Hz to 45 Hz
       phase += (2 * Math.PI * hz) / rate
-      out[i] += 0.55 * Math.sin(phase) * Math.exp(-t / 0.22) * Math.min(1, t / 0.004)
+      out[i] += 0.55 * Math.sin(phase) * Math.exp(-t / 0.22) * Math.min(1, t / 0.004, (0.6 - t) / 0.05)
     }
     knock(0, 140, 0.5)
     const bell = (at: number, hz: number, volume: number, decay = 0.32) => {

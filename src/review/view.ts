@@ -270,6 +270,9 @@ export function mountReview(
   flip(game.black === 'You')
   place(positions[0] ?? INITIAL_BOARD_FEN)
 
+  let cleanup: ReturnType<typeof setTimeout> | undefined // ends the burst
+  let chime: ReturnType<typeof setTimeout> | undefined // the sound that goes with it
+
   /** A burst of light and sparks on the square of a brilliant move, with a banner. */
   function flair(uci: string) {
     const flipped = el('column').classList.contains('flipped')
@@ -291,7 +294,7 @@ export function mountReview(
     layer.innerHTML = `<b class="ring"></b><b class="ring late"></b>${sparks}<span class="banner">${icon('brilliant')} Brilliant!</span>`
     el('board').append(layer)
     el('board').classList.add('shine')
-    setTimeout(() => {
+    cleanup = setTimeout(() => {
       layer.remove()
       el('board').classList.remove('shine')
     }, 1800)
@@ -299,12 +302,14 @@ export function mountReview(
 
   function show(i: number) {
     const to = Math.max(-1, Math.min(results.length - 1, i))
+    clearTimeout(cleanup)
+    clearTimeout(chime)
     el('board').querySelector('.flair')?.remove()
     el('board').classList.remove('shine')
     if (to !== current && to >= 0) {
       playMove(game.moves[to].san)
       if (results[to].cls === 'brilliant') {
-        setTimeout(() => !closed && current === to && playSound('brilliant'), 90)
+        chime = setTimeout(() => !closed && current === to && playSound('brilliant'), 90)
         if (!matchMedia('(prefers-reduced-motion: reduce)').matches) flair(game.moves[to].uci)
       }
     }
@@ -487,6 +492,8 @@ export function mountReview(
 
   return () => {
     closed = true
+    clearTimeout(cleanup)
+    clearTimeout(chime)
     bubble.hush()
     document.removeEventListener('keydown', onKey)
     cancel()
