@@ -407,8 +407,12 @@ export function mountReview(
       const w = phaseGrades(reviewed, game, 'white', whiteParity)
       const b = phaseGrades(reviewed, game, 'black', 1 - whiteParity)
       const cell = (g: (typeof w)[number]) =>
-        `<td class="phase" title="${g.note}">${g.cls ? `${icon(g.cls)}<span class="sr">${g.cls}</span>` : '–'}</td>`
-      return w.map((g, i) => `<tr class="phases">${cell(g)}<th>${g.label}</th>${cell(b[i])}</tr>`).join('')
+        `<span class="cell" title="${g.label}: ${g.note}">${g.cls ? `${icon(g.cls)}<span class="sr">${g.cls}</span>` : '–'}</span>`
+      return (
+        '<tr class="phases"><td colspan="3"><div class="phasegrid"><span></span>' +
+        w.map((g) => `<b>${g.label}</b>`).join('') +
+        `<em>White</em>${w.map(cell).join('')}<em>Black</em>${b.map(cell).join('')}</div></td></tr>`
+      )
     }
     const boxes = (label: string, w: unknown, b: unknown) =>
       `<tr class="boxes"><td><b>${w}</b></td><th>${label}</th><td><b>${b}</b></td></tr>`
