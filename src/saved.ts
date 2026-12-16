@@ -1,0 +1,41 @@
+// What the saved-games list shows about a game. No DOM.
+import type { GameRecord, ReviewedMove, TimeControl } from './types'
+
+export type Outcome = 'win' | 'loss' | 'draw'
+export interface Summary { accuracy?: number; opening?: string }
+
+/** Which side you played (the saved name is "You"), or nothing for an imported game. */
+export const mySide = ({ white, black }: GameRecord) => (white === 'You' ? 'white' : black === 'You' ? 'black' : undefined)
+
+/** How a finished game went for you. */
+export function outcome(game: GameRecord): Outcome | undefined {
+  const side = mySide(game)
+  if (!side || game.result === '*') return
+  if (game.result === '1/2-1/2') return 'draw'
+  return (game.result === '1-0') === (side === 'white') ? 'win' : 'loss'
+}
+
+/** For example "Blitz 5+3", or "No clock". */
+export function timeLabel({ baseMs, incrementMs }: TimeControl) {
+  if (!baseMs) return 'No clock'
+  const seconds = baseMs / 1000
+  const base = seconds >= 60 && seconds % 60 === 0 ? `${seconds / 60}` : `${Math.round(seconds)}s`
+  const kind = seconds + 40 * (incrementMs / 1000)
+  const name = kind < 180 ? 'Bullet' : kind < 480 ? 'Blitz' : kind < 1500 ? 'Rapid' : 'Classical'
+  return `${name} ${incrementMs ? `${base}+${incrementMs / 1000}` : base === `${seconds / 60}` ? `${base} min` : base}`
+}
+
+/** Your average accuracy and the opening reached, from a review. */
+export function summarise(game: GameRecord, reviewed: ReviewedMove[]): Summary {
+  const side = mySide(game)
+  const opening = reviewed.map((m) => m.opening).filter(Boolean).pop()
+  const firstIsWhite = game.moves[0]?.fenBefore.split(' ')[1] !== 'b'
+  const parity = side && (side === 'white') === firstIsWhite ? 0 : 1
+  const mine = side ? reviewed.filter((_, i) => i % 2 === parity) : []
+  const accuracy = mine.length ? Math.round((mine.reduce((s, m) => s + m.accuracy, 0) / mine.length) * 10) / 10 : undefined
+  return { accuracy, opening }
+}
+
+/** Wins, draws and losses of the newest games, newest first. */
+export const recent = (newestFirst: GameRecord[], count = 10) =>
+  newestFirst.flatMap((g) => outcome(g) ?? []).slice(0, count)

@@ -14,6 +14,21 @@ aside [data-id='message'] { color: var(--error); }
 [data-id='other'] > ul { list-style: none; padding: 0; display: grid; gap: 8px; max-width: 620px; }
 [data-id='other'] > ul li { display: flex; gap: 8px; align-items: stretch; }
 [data-id='other'] > ul li button.open { flex: 1; text-align: left; padding: 12px 16px; }
+[data-id='other'] > ul li { border-left: 5px solid var(--line); border-radius: 10px; }
+[data-id='other'] > ul li[data-result='win'] { border-left-color: #4caf50; }
+[data-id='other'] > ul li[data-result='loss'] { border-left-color: #e5534b; }
+[data-id='other'] > ul li[data-result='draw'] { border-left-color: #8b8b8b; }
+button.open { display: flex; flex-direction: column; gap: 4px; }
+button.open .head { display: flex; align-items: center; gap: 8px; }
+button.open .head b { flex: 1; font-size: 15px; }
+button.open .accuracy { background: var(--inset); color: var(--gold-ink); border-radius: 6px; padding: 3px 10px; font-weight: 700; font-variant-numeric: tabular-nums; }
+button.open .meta { color: var(--muted); font-size: 13px; }
+.last10 { display: flex; align-items: center; gap: 6px; max-width: 620px; margin: 0 0 12px; }
+.last10 span { flex: 1; font-weight: 600; }
+.last10 i { width: 12px; height: 26px; border-radius: 3px; background: var(--line); }
+.last10 i[data-result='win'] { background: #4caf50; }
+.last10 i[data-result='loss'] { background: #e5534b; }
+.last10 i[data-result='draw'] { background: #8b8b8b; }
 button.open .grade { width: 18px; height: 18px; vertical-align: -4px; margin-left: 4px; }
 [data-id='other'] > ul li button[aria-pressed='true'] { color: var(--gold-ink); }
 .volume { display: flex; flex-direction: column; gap: 6px; margin-top: auto; color: var(--muted); }
