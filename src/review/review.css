@@ -79,3 +79,9 @@ body[data-mode='Light'] :is(.review, .graph) .blunder { color: #b3141b; }
 @keyframes banner { 0% { opacity: 0; scale: 0.5; } 15% { opacity: 1; scale: 1.12; } 25% { scale: 1; } 80% { opacity: 1; } 100% { opacity: 0; translate: -50% -80%; } }
 @keyframes shine { 0% { box-shadow: 0 0 0 0 #2fd6c300; } 25% { box-shadow: 0 0 40px 6px #2fd6c3cc; } 100% { box-shadow: 0 0 0 0 #2fd6c300; } }
 @media (prefers-reduced-motion: reduce) { .flair { display: none; } .board.shine { animation: none; } }
+
+/* The panel keeps its shape: text of any length changes nothing below it. */
+.report .status { min-height: 2.8em; }
+.report .coach .bubble { min-height: 5.8em; max-height: 5.8em; overflow-y: auto; }
+.report p[data-id='line'], .report p[data-id='opening'] { display: block; min-height: 2.8em; }
+.report p[data-id='opening'] { min-height: 1.4em; }

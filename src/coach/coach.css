@@ -14,3 +14,6 @@ label.check { display: flex; gap: 6px; align-items: center; color: var(--muted);
 /* Room for the eval bar beside the board. */
 .game:has(.evalbar:not([hidden])) { --board: min(calc(100vh - 155px), calc(100vw - 632px)); gap: 12px; }
 .game .evalbar[hidden] { display: none; }
+
+/* In a game too: the card keeps its height, so the moves below stay put. */
+.coach-card .bubble { min-height: 6em; max-height: 6em; overflow-y: auto; }
