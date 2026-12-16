@@ -54,6 +54,7 @@ export async function marked(mark: Mark): Promise<Set<string>> {
 
 export function setMark(mark: Mark, name: string, on: boolean) {
   return queue(async () => {
+    if (on && deleted.has(name)) return
     const all = await marked(mark)
     if (on) all.add(name)
     else all.delete(name)
@@ -65,7 +66,12 @@ export function setMark(mark: Mark, name: string, on: boolean) {
 /** Deletes a saved game for good, and its marks. */
 export async function deleteGame(name: string) {
   deleted.add(name)
-  await queue(() => remove(`${DIR}/${name}`, inAppData))
+  try {
+    await queue(() => remove(`${DIR}/${name}`, inAppData))
+  } catch (error) {
+    deleted.delete(name) // still there, so keep saving it
+    throw error
+  }
   await setMark('favorites', name, false)
   await setMark('brilliant', name, false)
 }

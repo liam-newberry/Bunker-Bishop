@@ -149,7 +149,7 @@ export function mountReview(
     playMove(san)
     if (retry)
       return judgeRetry(before, uci, makeFen(pos.toSetup())).catch(() => {
-        if (closed || !retry) return
+        if (closed || !retry || fen !== makeFen(pos.toSetup())) return
         ask()
         el('status').textContent = 'Stockfish could not check that.'
       })
@@ -168,6 +168,7 @@ export function mountReview(
     tries++
     const i = retry.list[retry.at]
     current = i - 1
+    el('moves').querySelectorAll('button').forEach((b, n) => b.setAttribute('aria-current', String(n === current)))
     place(positions[i], game.moves[i - 1]?.uci)
     ground.setAutoShapes([])
     el('why').textContent = el('line').textContent = ''
@@ -279,10 +280,13 @@ export function mountReview(
     // One move is drawn as a flat line, so it can be seen.
     const points = (dots.length === 1 ? [dots[0], `100,${dots[0].split(',')[1]}`] : dots).join(' ')
     // A grade dot is a zero-length line: it stays round when the graph stretches.
+    // The box is stretched to the graph's size, so a round dot needs two radii.
+    const { width, height } = el('graph').getBoundingClientRect()
+    const [rx, ry] = [400 / (width || 290), 400 / (height || 76)]
     const marks = reviewed
       .map((m, i) =>
         ['brilliant', 'great', 'mistake', 'miss', 'blunder'].includes(m.cls)
-          ? `<path class="dot ${m.cls}" d="M${x(i)} ${100 - winPercent(m.cpWhite)}h0"/>`
+          ? `<ellipse class="dot ${m.cls}" cx="${x(i)}" cy="${100 - winPercent(m.cpWhite)}" rx="${rx}" ry="${ry}"/>`
           : '',
       )
       .join('')

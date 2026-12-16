@@ -5,7 +5,6 @@ body { margin: 0; overflow: hidden; font: 14px/1.4 -apple-system, system-ui, san
 /* The default look: dark, with gold. themes.ts holds the others. */
 body { --bg: #141413; --card: #232220; --raised: #32302c; --line: #3d3a35; --muted: #a09c95; --text: #e8e6e3; --inset: #141413; --gold: #fdbf2d; --gold-dark: #b78512; --on-gold: #1a1403; --gold-ink: color-mix(in srgb, var(--gold) 70%, white); --error: #ff8a80; }
 body[data-mode='Light'] { --gold-ink: color-mix(in srgb, var(--gold-dark) 75%, black); --error: #b3261e; }
-:root { --board: min(calc(100vh - 155px), calc(100vw - 600px)); }
 button, input { font: inherit; color: inherit; }
 button { background: var(--raised); border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; cursor: pointer; }
 button:hover { border-color: var(--muted); }
@@ -89,3 +88,5 @@ body { --light-square: #f0d9b5; --dark-square: #b58863; }
   background-size: 25% 25%;
 }
 body.no-coords coords { display: none; }
+/* Files are a to h, in small letters. */
+.cg-wrap coords.files { text-transform: none; }
