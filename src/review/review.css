@@ -23,6 +23,7 @@
 .graph .cursor { stroke: var(--gold); stroke-width: 2; }
 .graph .dot { fill: currentColor; }
 .review .grade { width: 18px; height: 18px; vertical-align: -4px; }
+.report .status { font-variant-numeric: tabular-nums; }
 .report table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
 .report th { text-align: left; font-weight: 500; text-transform: capitalize; padding: 2px 8px 2px 24px; }
 .report td { text-align: center; width: 64px; font-weight: 700; padding: 0; }
