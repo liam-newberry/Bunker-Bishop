@@ -82,6 +82,6 @@ body[data-mode='Light'] :is(.review, .graph) .blunder { color: #b3141b; }
 
 /* The panel keeps its shape: text of any length changes nothing below it. */
 .report .status { min-height: 2.8em; }
-.report .coach .bubble { min-height: 6.6em; max-height: 6.6em; overflow-y: auto; }
+.report .coach .bubble { min-height: 5.8em; max-height: 5.8em; overflow-y: auto; }
 .report p[data-id='line'], .report p[data-id='opening'] { display: block; min-height: 2.8em; }
 .report p[data-id='opening'] { min-height: 1.4em; }

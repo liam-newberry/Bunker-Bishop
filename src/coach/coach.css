@@ -16,4 +16,4 @@ label.check { display: flex; gap: 6px; align-items: center; color: var(--muted);
 .game .evalbar[hidden] { display: none; }
 
 /* In a game too: the card keeps its height, so the moves below stay put. */
-.coach-card .bubble { min-height: 7.2em; max-height: 7.2em; overflow-y: auto; }
+.coach-card .bubble { min-height: 6em; max-height: 6em; overflow-y: auto; }
