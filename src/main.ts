@@ -209,14 +209,12 @@ async function saved() {
           const meta = [timeLabel(timeControl), info?.opening, `${turns} ${turns === 1 ? 'move' : 'moves'}`, date]
           const head = part('span', '', 'head')
           head.append(part('b', `${white} vs ${black}${result === '*' ? ' (unfinished)' : ''}`))
-          const won = outcome(entry.game)
-          if (won) head.append(part('span', { win: 'Win', loss: 'Loss', draw: 'Draw' }[won], `result ${won}`))
+          button.append(head, part('span', meta.filter(Boolean).join('  ·  '), 'meta'))
           if (info?.accuracy !== undefined) {
             const pill = part('span', `${info.accuracy.toFixed(1)}%`, 'accuracy')
             pill.title = 'Your accuracy'
-            head.append(pill)
+            button.append(pill)
           }
-          button.append(head, part('span', meta.filter(Boolean).join('  ·  '), 'meta'))
           item.dataset.result = outcome(entry.game) ?? 'none'
           button.setAttribute('aria-label', `${white} vs ${black}, ${result === '*' ? 'unfinished' : result}, ${meta.filter(Boolean).join(', ')}`)
           if (brilliant.has(entry.name)) {

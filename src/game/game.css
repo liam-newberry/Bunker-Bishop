@@ -124,3 +124,17 @@ body.no-coords coords { display: none; }
 .game .id, .review .id { justify-content: center; }
 .moves:empty { display: grid; place-items: center; }
 .moves:empty::before { content: 'Moves will appear here'; color: var(--muted); font-size: 13px; }
+
+/* Third pass */
+.material:empty { display: none; }
+.game .id, .review .id { justify-content: center; gap: 1px; }
+.player { min-height: 48px; }
+.status { min-height: 48px; display: flex; align-items: center; padding: 0 2px; }
+.moves { grid-template-columns: 2.4em 1fr 1fr; }
+.moves li { text-align: right; padding-right: 6px; font-variant-numeric: tabular-nums; }
+.guide { padding: 30px 32px 24px; }
+.guide h2 { margin: 0 0 14px; font-size: 22px; letter-spacing: -0.4px; }
+.guide ul { margin: 0 0 24px; padding-left: 20px; }
+.guide li { margin-bottom: 9px; line-height: 1.45; }
+.guide form { display: flex; justify-content: flex-end; }
+.guide .primary { padding: 10px 26px; }

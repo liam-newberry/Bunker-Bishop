@@ -27,11 +27,11 @@ aside [data-id='message'] { color: var(--error); }
 [data-id='other'] > ul li[data-result='win'] { border-left-color: #4caf50; }
 [data-id='other'] > ul li[data-result='loss'] { border-left-color: #e5534b; }
 [data-id='other'] > ul li[data-result='draw'] { border-left-color: #8b8b8b; }
-button.open { display: flex; flex-direction: column; gap: 5px; }
-button.open .head { display: flex; align-items: center; gap: 8px; width: 100%; }
+button.open { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; row-gap: 5px; align-items: center; }
+button.open .head { grid-column: 1; grid-row: 1; display: flex; align-items: center; min-width: 0; }
 button.open .head b { flex: 1; font-size: 15px; font-weight: 650; letter-spacing: -.2px; overflow-wrap: anywhere; }
-button.open .accuracy { background: var(--tint); color: var(--gold-ink); border-radius: 7px; padding: 3px 9px; font-weight: 700; font-variant-numeric: tabular-nums; }
-button.open .meta { color: var(--muted); font-size: 12px; line-height: 1.5; font-weight: 400; overflow-wrap: anywhere; }
+button.open .accuracy { grid-column: 2; grid-row: 1 / 3; align-self: center; display: grid; place-items: center; box-sizing: border-box; min-width: 80px; padding: 9px 12px; background: var(--tint); color: var(--gold-ink); border-radius: 9px; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; white-space: nowrap; }
+button.open .meta { grid-column: 1; grid-row: 2; color: var(--muted); font-size: 12px; line-height: 1.5; font-weight: 400; overflow-wrap: anywhere; }
 .last10 { display: flex; align-items: center; gap: 5px; max-width: 720px; margin: 2px 0 16px; }
 .last10 span { flex: 1; font-size: 17px; font-weight: 650; letter-spacing: -.3px; font-variant-numeric: tabular-nums; }
 .last10 i { width: 10px; height: 20px; border-radius: 4px; background: var(--line); }
@@ -97,9 +97,6 @@ button.open .grade { width: 18px; height: 18px; vertical-align: -4px; margin-lef
 .chips span.sw[style*='--sw2']::before { border-radius: 4px; }
 .chips span.sw:not([style*='--sw2'])::before { border-radius: 50%; }
 /* Second pass */
-button.open .result { font-size: 11px; font-weight: 700; letter-spacing: 0.3px; text-transform: uppercase; }
-button.open .result.win { color: #4caf50; } button.open .result.loss { color: #e5534b; } button.open .result.draw { color: var(--muted); }
-body[data-mode='Light'] button.open .result.win { color: #2e7d32; } body[data-mode='Light'] button.open .result.loss { color: #c62828; }
 nav button { font-weight: 600; } aside nav svg { stroke-width: 2; }
 /* Sliders and tick boxes in the app's own style */
 input[type='range'] { -webkit-appearance: none; appearance: none; height: 18px; background: transparent; }
@@ -108,3 +105,35 @@ input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 16p
 input[type='checkbox'] { -webkit-appearance: none; appearance: none; width: 17px; height: 17px; margin: 0 6px 0 0; vertical-align: -3px; border-radius: 5px; border: 1.5px solid var(--control-line, var(--muted)); background: var(--inset); display: inline-grid; place-content: center; cursor: pointer; }
 input[type='checkbox']:checked { background: var(--gold); border-color: var(--gold); }
 input[type='checkbox']:checked::after { content: ''; width: 9px; height: 5px; margin-top: -2px; border-left: 2.5px solid var(--on-gold); border-bottom: 2.5px solid var(--on-gold); rotate: -45deg; }
+
+/* Third pass: one type scale and one spacing rhythm.
+   Page title 24/700, section label 12/600 caps, body 14, caption 12-13, big numbers tabular. */
+/* Pages other than the review sit in a centered column of one reading width. */
+[data-id='other']:not(:has(.review)) { max-width: 780px; margin-inline: auto; }
+[data-id='other']:not(:has(.review)) :is(.page, ul, .last10, .about) { max-width: none; }
+.search { width: 100%; }
+legend, .card legend { font-size: 12px; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-bottom: 9px; }
+/* Choices sit on an even grid, so no row is ragged. */
+.chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.card .chips { grid-template-columns: repeat(3, 1fr); gap: 7px; }
+.chips label { flex: none; min-width: 0; }
+.chips span { padding: 9px 10px; font-size: 13.5px; }
+.page .chips span { min-width: 0; }
+.chips span.sw { justify-content: flex-start; padding-inline: 12px; }
+label:has(> input[type='checkbox']) { display: inline-flex; align-items: center; gap: 9px; line-height: 1.3; }
+input[type='checkbox'] { margin: 0; vertical-align: baseline; flex: none; }
+/* Brand mark lines up with the nav icons below it. */
+.brand { padding-left: 12px; }
+.volume { padding-inline: 12px; }
+.about code { font-size: 0.88em; }
+.about p { max-width: 68ch; }
+/* Delete is quiet until you reach for it. */
+[data-id='other'] > ul li button:last-child:not(.open) { font-size: 13px; color: var(--muted); padding-inline: 12px; }
+
+/* Fourth pass: checkboxes are toggle switches. */
+label > input[type='checkbox'] { width: 36px; height: 21px; border-radius: 999px; border: 1px solid var(--control-line, var(--muted)); background: var(--inset); position: relative; display: block; margin: 0; transition: background .15s, border-color .15s; }
+label > input[type='checkbox']::after { content: ''; position: absolute; top: 2px; left: 2px; width: 15px; height: 15px; margin: 0; rotate: 0deg; border: 0; border-radius: 50%; background: var(--muted); box-shadow: 0 1px 2px rgba(0,0,0,.35); transition: transform .15s, background .15s; }
+label > input[type='checkbox']:checked { background: var(--gold); border-color: var(--gold); }
+label > input[type='checkbox']:checked::after { width: 15px; height: 15px; margin: 0; rotate: 0deg; border: 0; background: #fff; transform: translateX(15px); }
+label > input[type='checkbox']:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { label > input[type='checkbox'], label > input[type='checkbox']::after { transition: none; } }
