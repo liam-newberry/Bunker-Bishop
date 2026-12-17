@@ -77,10 +77,19 @@ export function applySettings() {
   }
 }
 
+/** A small color sample for a choice: the accent, or the two squares of a board. */
+function swatch(key: string, name: string) {
+  const accent = key === 'accent' && ACCENTS.find((a) => a.name === name)
+  const board = key === 'board' && BOARDS.find((b) => b.name === name)
+  if (accent) return ` class="sw" style="--sw1:${accent.color}"`
+  if (board) return ` class="sw" style="--sw1:${board.light};--sw2:${board.dark}"`
+  return ''
+}
+
 export function renderSettings(root: HTMLElement) {
   const group = ({ key, title, options }: (typeof CHOICES)[number]) =>
     `<fieldset class="chips"><legend>${title}</legend>${options
-      .map((v) => `<label><input type="radio" name="${key}" value="${v}"${v === document.body.dataset[key] ? ' checked' : ''} /><span>${v}</span></label>`)
+      .map((v) => `<label><input type="radio" name="${key}" value="${v}"${v === document.body.dataset[key] ? ' checked' : ''} /><span${swatch(key, v)}>${v}</span></label>`)
       .join('')}</fieldset>`
   const sample = ['king white', 'queen black', 'rook white', 'bishop black', 'knight white', 'pawn black']
     .map((p) => `<span><piece class="${p}"></piece></span>`)

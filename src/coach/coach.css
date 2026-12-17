@@ -1,18 +1,19 @@
 .coach-row { display: flex; gap: 8px; align-items: flex-start; }
-.coach-face { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--gold); color: var(--on-gold); }
-.coach-face svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.bubble { flex: 1; min-width: 0; background: var(--raised); border: 1px solid var(--line); border-radius: 4px 12px 12px 12px; padding: 8px 10px; min-height: 22px; }
+.coach-face { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--tint); color: var(--gold-ink); box-shadow: inset 0 0 0 1px var(--accent-line); }
+.coach-face svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.bubble { flex: 1; min-width: 0; background: var(--raised); border: 1px solid var(--line); border-radius: 6px 12px 12px 12px; padding: 9px 11px; min-height: 22px; line-height: 1.45; overflow-wrap: anywhere; }
 .bubble p { margin: 0; }
 .bubble p + p { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
-label.check { display: flex; gap: 6px; align-items: center; color: var(--muted); font-size: 13px; }
-.coach-card { gap: 10px; padding: 12px; }
+label.check { display: flex; gap: 5px; align-items: center; color: var(--muted); font-size: 13px; cursor: pointer; }
+label.check:hover, label.check:has(input:checked) { color: var(--text); }
+.coach-card { gap: 10px; padding: 13px; }
 .coach-card .coach-buttons { display: flex; gap: 8px; }
-.coach-card .coach-buttons button { flex: 1; }
+.coach-card .coach-buttons button { flex: 1; font-size: 13px; padding: 7px 6px; }
 .game:has(.coach-card:not([hidden])) .moves { max-height: 18vh; min-height: 40px; }
 .coach-buttons button svg { width: 18px; height: 18px; vertical-align: -4px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .moves .grade { width: 16px; height: 16px; vertical-align: -3px; }
 /* Room for the eval bar beside the board. */
-.game:has(.evalbar:not([hidden])) { --board: min(calc(100vh - 155px), calc(100vw - 632px)); gap: 12px; }
+.game:has(.evalbar:not([hidden])) { --board: min(calc(100vh - 132px), calc(100vw - 584px)); gap: 12px; }
 .game .evalbar[hidden] { display: none; }
 
 /* In a game too: the card keeps its height, so the moves below stay put. */
