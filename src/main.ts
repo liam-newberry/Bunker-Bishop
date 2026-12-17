@@ -7,6 +7,7 @@ import { getPref } from './prefs'
 import { applySettings, renderSettings, renderStats, showExport, showGuide } from './screens'
 import { playMove, setVolume, volume } from './sound'
 import { createStockfish } from './review/engine'
+import { icon } from './review/icons'
 import { createReview } from './review/review'
 import { mountReview } from './review/view'
 import { thinkTime } from './timing/timing'
@@ -189,7 +190,12 @@ async function saved() {
           const turns = Math.ceil(moves.length / 2)
           const button = document.createElement('button')
           // textContent, never HTML: these names come from files.
-          button.textContent = `${date}: ${white} vs ${black}, ${result === '*' ? 'unfinished' : result}, ${turns} ${turns === 1 ? 'move' : 'moves'}${brilliant.has(entry.name) ? ' !!' : ''}`
+          button.textContent = `${date}: ${white} vs ${black}, ${result === '*' ? 'unfinished' : result}, ${turns} ${turns === 1 ? 'move' : 'moves'}`
+          if (brilliant.has(entry.name)) {
+            button.title = 'has a brilliant move'
+            button.setAttribute('aria-label', `${button.textContent}, ${button.title}`)
+            button.insertAdjacentHTML('beforeend', icon('brilliant'))
+          }
           button.className = 'open'
           button.addEventListener('click', () => review(entry.game, entry.name))
           item.append(button)
