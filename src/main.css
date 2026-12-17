@@ -130,10 +130,9 @@ input[type='checkbox'] { margin: 0; vertical-align: baseline; flex: none; }
 /* Delete is quiet until you reach for it. */
 [data-id='other'] > ul li button:last-child:not(.open) { font-size: 13px; color: var(--muted); padding-inline: 12px; }
 
-/* Fourth pass: checkboxes are toggle switches. */
-label > input[type='checkbox'] { width: 36px; height: 21px; border-radius: 999px; border: 1px solid var(--control-line, var(--muted)); background: var(--inset); position: relative; display: block; margin: 0; transition: background .15s, border-color .15s; }
-label > input[type='checkbox']::after { content: ''; position: absolute; top: 2px; left: 2px; width: 15px; height: 15px; margin: 0; rotate: 0deg; border: 0; border-radius: 50%; background: var(--muted); box-shadow: 0 1px 2px rgba(0,0,0,.35); transition: transform .15s, background .15s; }
-label > input[type='checkbox']:checked { background: var(--gold); border-color: var(--gold); }
-label > input[type='checkbox']:checked::after { width: 15px; height: 15px; margin: 0; rotate: 0deg; border: 0; background: #fff; transform: translateX(15px); }
+/* Fourth pass: checkboxes are toggle switches. The knob is a background circle, not a pseudo-element (WKWebView misplaces those on inputs). */
+label > input[type='checkbox'] { -webkit-appearance: none; appearance: none; box-sizing: border-box; display: block; flex: none; width: 36px; height: 21px; margin: 0; padding: 0; border-radius: 999px; border: 1px solid var(--control-line, var(--muted)); background-color: var(--inset); background-image: radial-gradient(circle closest-side, var(--muted) 96%, transparent 100%); background-size: 15px 15px; background-repeat: no-repeat; background-position: 2px center; transition: background-color .15s, border-color .15s, background-position .15s; }
+label > input[type='checkbox']::after, label > input[type='checkbox']:checked::after { content: none; display: none; }
+label > input[type='checkbox']:checked { background-color: var(--gold); border-color: var(--gold); background-image: radial-gradient(circle closest-side, #fff 96%, transparent 100%); background-size: 15px 15px; background-repeat: no-repeat; background-position: 17px center; }
 label > input[type='checkbox']:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-@media (prefers-reduced-motion: reduce) { label > input[type='checkbox'], label > input[type='checkbox']::after { transition: none; } }
+@media (prefers-reduced-motion: reduce) { label > input[type='checkbox'] { transition: none; } }
