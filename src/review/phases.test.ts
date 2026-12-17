@@ -1,0 +1,39 @@
+import { describe, expect, it } from 'vitest'
+import { phaseGrades } from './phases'
+import type { GameRecord, MoveClass, ReviewedMove } from '../types'
+
+const move = (cls: MoveClass, accuracy = 95, cpWhite = 0): ReviewedMove => ({ cls, accuracy, cpWhite, bestUci: '', winDrop: 0 })
+const game = (n: number, baseMs = 300_000, clock = 200_000): GameRecord => ({
+  moves: Array.from({ length: n }, () => ({ uci: '', san: '', fenBefore: '', clockMs: clock, elapsedMs: 0 })),
+  timeControl: { baseMs, incrementMs: 0 }, white: 'You', black: 'Bot (1500)', result: '1-0', date: '',
+})
+const grade = (list: ReturnType<typeof phaseGrades>, label: string) => list.find((g) => g.label === label)!
+
+describe('phase grades', () => {
+  it('rates a clean game as top, with nothing to judge for tactics', () => {
+    const reviewed = Array.from({ length: 30 }, () => move('best'))
+    const grades = phaseGrades(reviewed, game(30), 'white', 0)
+    expect(grade(grades, 'Openings').cls).toBe('great')
+    expect(grade(grades, 'Blunders').cls).toBe('great')
+    expect(grade(grades, 'Tactics').cls).toBeUndefined()
+    expect(grade(grades, 'Conversion').cls).toBeUndefined()
+    expect(grade(grades, 'Clock').cls).toBe('great')
+  })
+  it('counts only your moves, and punishes blunders', () => {
+    const reviewed = Array.from({ length: 30 }, (_, i) => (i % 2 ? move('blunder', 5) : move('best')))
+    expect(grade(phaseGrades(reviewed, game(30), 'white', 0), 'Blunders').cls).toBe('great')
+    expect(grade(phaseGrades(reviewed, game(30), 'black', 1), 'Blunders').cls).toBe('blunder')
+  })
+  it('judges tactics by chances found', () => {
+    const reviewed = [move('great'), move('best'), move('miss'), move('best'), move('great'), move('best')]
+    const t = grade(phaseGrades(reviewed, game(6), 'white', 0), 'Tactics')
+    expect(t.note).toBe('Found 2 of 3 tactical chances')
+  })
+  it('judges conversion only after being ahead', () => {
+    const reviewed = Array.from({ length: 12 }, (_, i) => move(i % 2 ? 'best' : 'mistake', i % 2 ? 95 : 30, 400))
+    expect(grade(phaseGrades(reviewed, game(12), 'white', 0), 'Conversion').cls).toBe('blunder')
+  })
+  it('has no clock grade without a clock', () => {
+    expect(grade(phaseGrades([move('best')], game(1, 0), 'white', 0), 'Clock').cls).toBeUndefined()
+  })
+})

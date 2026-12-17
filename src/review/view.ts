@@ -20,6 +20,7 @@ import { takenHtml } from '../game/material'
 import { playMove, playSound } from '../sound'
 import { icon, iconShapes } from './icons'
 import { gameRating } from './rating'
+import { phaseGrades } from './phases'
 import { createReview } from './review'
 import './review.css'
 
@@ -401,6 +402,14 @@ export function mountReview(
     el('opening').textContent = opening ?? ''
     const count = (cls: MoveClass, parity: number) =>
       reviewed.filter((m, i) => m.cls === cls && i % 2 === parity).length
+    // Our icons and fixed words only, plus notes made from numbers.
+    const phaseRows = (whiteParity: number) => {
+      const w = phaseGrades(reviewed, game, 'white', whiteParity)
+      const b = phaseGrades(reviewed, game, 'black', 1 - whiteParity)
+      const cell = (g: (typeof w)[number]) =>
+        `<td class="phase" title="${g.note}">${g.cls ? `${icon(g.cls)}<span class="sr">${g.cls}</span>` : '–'}</td>`
+      return w.map((g, i) => `<tr class="phases">${cell(g)}<th>${g.label}</th>${cell(b[i])}</tr>`).join('')
+    }
     const boxes = (label: string, w: unknown, b: unknown) =>
       `<tr class="boxes"><td><b>${w}</b></td><th>${label}</th><td><b>${b}</b></td></tr>`
     // Our icons, class names and numbers only, so this is safe as HTML.
@@ -414,7 +423,8 @@ export function mountReview(
         }
         return `<tr>${cell(white)}<th>${icon(cls)} ${cls}</th>${cell(1 - white)}</tr>`
       }).join('') +
-      boxes('Game rating (estimate)', rating('white'), rating('black'))
+      boxes('Game rating (estimate)', rating('white'), rating('black')) +
+      phaseRows(white)
     ;(el('start') as HTMLButtonElement).disabled = !reviewed.length
     ;(el('retry') as HTMLButtonElement).disabled = !mistakes().length
     ;(el('follow') as HTMLButtonElement).disabled = !reviewed.length
