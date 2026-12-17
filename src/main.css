@@ -108,3 +108,27 @@ input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 16p
 input[type='checkbox'] { -webkit-appearance: none; appearance: none; width: 17px; height: 17px; margin: 0 6px 0 0; vertical-align: -3px; border-radius: 5px; border: 1.5px solid var(--control-line, var(--muted)); background: var(--inset); display: inline-grid; place-content: center; cursor: pointer; }
 input[type='checkbox']:checked { background: var(--gold); border-color: var(--gold); }
 input[type='checkbox']:checked::after { content: ''; width: 9px; height: 5px; margin-top: -2px; border-left: 2.5px solid var(--on-gold); border-bottom: 2.5px solid var(--on-gold); rotate: -45deg; }
+
+/* Third pass: one type scale and one spacing rhythm.
+   Page title 24/700, section label 12/600 caps, body 14, caption 12-13, big numbers tabular. */
+/* Pages other than the review sit in a centered column of one reading width. */
+[data-id='other']:not(:has(.review)) { max-width: 780px; margin-inline: auto; }
+[data-id='other']:not(:has(.review)) :is(.page, ul, .last10, .about) { max-width: none; }
+.search { width: 100%; }
+legend, .card legend { font-size: 12px; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-bottom: 9px; }
+/* Choices sit on an even grid, so no row is ragged. */
+.chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.card .chips { grid-template-columns: repeat(3, 1fr); gap: 7px; }
+.chips label { flex: none; min-width: 0; }
+.chips span { padding: 9px 10px; font-size: 13.5px; }
+.page .chips span { min-width: 0; }
+.chips span.sw { justify-content: flex-start; padding-inline: 12px; }
+label:has(> input[type='checkbox']) { display: inline-flex; align-items: center; gap: 9px; line-height: 1.3; }
+input[type='checkbox'] { margin: 0; vertical-align: baseline; flex: none; }
+/* Brand mark lines up with the nav icons below it. */
+.brand { padding-left: 12px; }
+.volume { padding-inline: 12px; }
+.about code { font-size: 0.88em; }
+.about p { max-width: 68ch; }
+/* Delete is quiet until you reach for it. */
+[data-id='other'] > ul li button:last-child:not(.open) { font-size: 13px; color: var(--muted); padding-inline: 12px; }

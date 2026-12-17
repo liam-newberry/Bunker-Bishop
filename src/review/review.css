@@ -108,3 +108,6 @@ body[data-mode='Light'] :is(.review, .graph) .blunder { color: #b3141b; }
 .report { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent); padding-bottom: 22px; }
 .report .phasegrid + .phasegrid { margin-top: 10px; }
 .report .phasegrid b { font-size: 10px; letter-spacing: -0.3px; }
+
+/* Third pass: the move strip fades at its edges instead of cutting a move in half. */
+.strip ol { -webkit-mask-image: linear-gradient(to right, transparent, #000 14px, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(to right, transparent, #000 14px, #000 calc(100% - 22px), transparent); }
