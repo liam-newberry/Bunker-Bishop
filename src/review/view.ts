@@ -408,11 +408,12 @@ export function mountReview(
       const b = phaseGrades(reviewed, game, 'black', 1 - whiteParity)
       const cell = (g: (typeof w)[number]) =>
         `<span class="cell" title="${g.label}: ${g.note}">${g.cls ? `${icon(g.cls)}<span class="sr">${g.cls}</span>` : '–'}</span>`
-      return (
-        '<tr class="phases"><td colspan="3"><div class="phasegrid"><span></span>' +
-        w.map((g) => `<b>${g.label}</b>`).join('') +
-        `<em>White</em>${w.map(cell).join('')}<em>Black</em>${b.map(cell).join('')}</div></td></tr>`
-      )
+      // Two blocks of grades, so the names stay readable in a narrow panel.
+      const block = (from: number, to: number) =>
+        `<div class="phasegrid" style="--n:${to - from}"><span></span>` +
+        w.slice(from, to).map((g) => `<b>${g.label}</b>`).join('') +
+        `<em>White</em>${w.slice(from, to).map(cell).join('')}<em>Black</em>${b.slice(from, to).map(cell).join('')}</div>`
+      return `<tr class="phases"><td colspan="3">${block(0, 4)}${block(4, 7)}</td></tr>`
     }
     const boxes = (label: string, w: unknown, b: unknown) =>
       `<tr class="boxes"><td><b>${w}</b></td><th>${label}</th><td><b>${b}</b></td></tr>`

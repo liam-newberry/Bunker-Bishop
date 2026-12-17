@@ -4,6 +4,15 @@ import type { GameRecord, MoveClass, ReviewedMove } from '../types'
 export interface PhaseGrade { label: string; cls?: MoveClass; note: string } // no cls: nothing to judge
 
 const OPENING_PLIES = 20
+const POINTS: Record<string, number> = { n: 3, b: 3, r: 5, q: 9 }
+const ENDGAME_POINTS = 26 // pieces left, both sides together (62 at the start)
+
+/** True once little is left but kings, pawns and a few pieces. */
+function endgame(fen: string) {
+  let total = 0
+  for (const ch of fen.split(' ')[0].toLowerCase()) total += POINTS[ch] ?? 0
+  return total <= ENDGAME_POINTS
+}
 const cap = (cp: number) => Math.max(-1000, Math.min(1000, cp))
 const average = (list: number[]) => list.reduce((a, b) => a + b, 0) / list.length
 
@@ -35,6 +44,17 @@ export function phaseGrades(reviewed: ReviewedMove[], game: GameRecord, side: 'w
     : { label: 'Tactics', note: 'No tactical chances' }
 
   const ahead = mine.filter(({ i }) => i > 0 && sign * cap(reviewed[i - 1].cpWhite) >= 150)
+  // The middle game and the end game: what is left of the moves after the opening, split by material.
+  const later = mine.filter(({ i }) => i >= OPENING_PLIES)
+  const stage = (label: string, picked: typeof mine): PhaseGrade => {
+    if (picked.length < 3) return { label, note: `Too few ${label.toLowerCase()} moves` }
+    const accuracy = average(picked.map(({ move }) => move.accuracy))
+    return { label, cls: tier(fromAccuracy(accuracy)), note: `${accuracy.toFixed(0)}% accuracy over ${picked.length} moves` }
+  }
+  const late = later.filter(({ i }) => game.moves[i] && endgame(game.moves[i].fenBefore))
+  const middlegame = stage('Middlegame', later.filter((x) => !late.includes(x)))
+  const endgames = stage('Endgame', late)
+
   const conversion: PhaseGrade =
     ahead.length < 3
       ? { label: 'Conversion', note: 'Never clearly ahead' }
@@ -61,5 +81,5 @@ export function phaseGrades(reviewed: ReviewedMove[], game: GameRecord, side: 'w
           return { label: 'Clock', cls: tier(1 - low * 2), note: `${Math.round(low * 100)}% of moves in time trouble` }
         })()
 
-  return [openings, tactics, conversion, errors, clock]
+  return [openings, middlegame, endgames, tactics, errors, conversion, clock]
 }

@@ -36,4 +36,15 @@ describe('phase grades', () => {
   it('has no clock grade without a clock', () => {
     expect(grade(phaseGrades([move('best')], game(1, 0), 'white', 0), 'Clock').cls).toBeUndefined()
   })
+  it('splits later moves into middle game and end game by material', () => {
+    const full = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
+    const bare = '8/5k2/8/8/8/8/4K3/R7 w - - 0 1'
+    const g = game(40)
+    g.moves.forEach((m, i) => (m.fenBefore = i < 30 ? full : bare))
+    const reviewed = Array.from({ length: 40 }, () => move('best'))
+    const grades = phaseGrades(reviewed, g, 'white', 0)
+    expect(grade(grades, 'Middlegame').note).toBe('95% accuracy over 5 moves')
+    expect(grade(grades, 'Endgame').note).toBe('95% accuracy over 5 moves')
+    expect(grades.map((x) => x.label)).toEqual(['Openings', 'Middlegame', 'Endgame', 'Tactics', 'Blunders', 'Conversion', 'Clock'])
+  })
 })
