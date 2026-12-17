@@ -2,6 +2,7 @@
 import { open, save } from '@tauri-apps/plugin-dialog'
 import { BaseDirectory, exists, mkdir, readDir, readTextFile, remove, rename, stat, writeTextFile } from '@tauri-apps/plugin-fs'
 import { fromPgn, toPgn } from './pgn/pgn'
+import type { Summary } from './saved'
 import type { GameRecord } from './types'
 
 const DIR = 'games'
@@ -63,6 +64,28 @@ export function setMark(mark: Mark, name: string, on: boolean) {
   })
 }
 
+/** Accuracy and opening per game file, kept after a review so the list can show them. */
+export async function summaries(): Promise<Record<string, Summary>> {
+  if (!(await exists('summaries.json', inAppData))) return {}
+  try {
+    const all = JSON.parse(await readTextFile('summaries.json', inAppData))
+    return all && typeof all === 'object' && !Array.isArray(all) ? all : {}
+  } catch {
+    return {} // a damaged file starts over
+  }
+}
+
+export function setSummary(name: string, summary: Summary | undefined) {
+  return queue(async () => {
+    if (summary && deleted.has(name)) return
+    const all = await summaries()
+    if (summary) all[name] = summary
+    else delete all[name]
+    await mkdir('', { ...inAppData, recursive: true })
+    await replace('summaries.json', JSON.stringify(all))
+  })
+}
+
 /** Deletes a saved game for good, and its marks. */
 export async function deleteGame(name: string) {
   deleted.add(name)
@@ -75,6 +98,7 @@ export async function deleteGame(name: string) {
   await setMark('favorites', name, false)
   await setMark('brilliant', name, false)
   await setMark('coached', name, false)
+  await setSummary(name, undefined)
 }
 
 /** Keeps a reopened game writing to the file it came from. */

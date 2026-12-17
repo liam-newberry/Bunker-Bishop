@@ -2,8 +2,9 @@ import { ask } from '@tauri-apps/plugin-dialog'
 import { createBot } from './bot/bot'
 import { toPgn } from './pgn/pgn'
 import { mountGame } from './game/view'
-import { adopt, deleteGame, exportGame, fileOf, listGames, marked, openGame, saveGame, setMark, settled, type Mark } from './library'
+import { adopt, deleteGame, exportGame, fileOf, listGames, marked, openGame, saveGame, setMark, setSummary, settled, summaries, type Mark } from './library'
 import { getPref } from './prefs'
+import { mySide, outcome, recent, summarise, timeLabel } from './saved'
 import { applySettings, renderSettings, renderStats, showExport, showGuide } from './screens'
 import { playMove, setVolume, volume } from './sound'
 import { createStockfish } from './review/engine'
@@ -48,16 +49,18 @@ let favoritesOnly = false
 let brilliantOnly = false
 
 /** Remembers, for the saved-games filter, whether a review found a brilliant move. */
-const note = (name: string | undefined, reviewed: ReviewedMove[]) =>
-  name && setMark('brilliant', name, reviewed.some((m) => m.cls === 'brilliant'))
+const note = async (name: string | undefined, game: GameRecord, reviewed: ReviewedMove[]) => {
+  if (!name) return
+  await setMark('brilliant', name, reviewed.some((m) => m.cls === 'brilliant'))
+  await setSummary(name, summarise(game, reviewed))
+}
 
 // Finished games are reviewed quietly, one at a time, so the filter knows about them.
 const background = createReview()
 let checking: Promise<unknown> = Promise.resolve()
-function check(game: GameRecord) {
-  const name = fileOf(game)
+function check(game: GameRecord, name = fileOf(game)) {
   checking = checking
-    .then(async () => note(name, await background.review(game, () => {})))
+    .then(async () => note(name, game, await background.review(game, () => {})))
     .catch((error) => say(`Could not check the game: ${error}`))
 }
 
@@ -97,7 +100,7 @@ function review(game: GameRecord, name = fileOf(game)) {
   const body = document.createElement('div')
   other.append(body)
   leave = mountReview(body, game, (reviewed) =>
-    attempt('Could not tag the game', async () => note(name, reviewed)),
+    attempt('Could not tag the game', async () => note(name, game, reviewed)),
   )
   body.querySelector('.report')!.append(exporter)
 }
@@ -111,6 +114,8 @@ const importPgn = () =>
 
 /** For display: an unreadable list shows as empty instead of hiding the games. */
 const marks = (mark: Mark) => marked(mark).catch(() => new Set<string>())
+
+const asked = new Set<string>() // games already queued for a quiet review
 
 async function saved() {
   show('other')
@@ -142,18 +147,22 @@ async function saved() {
   search.className = 'search'
   search.disabled = true
   const list = document.createElement('ul')
-  other.append(search, filters, list)
+  const strip = document.createElement('p')
+  strip.className = 'last10'
+  other.append(strip, search, filters, list)
   await settled()
   const games = await listGames()
   const starred = await marks('favorites')
   let brilliant = await marks('brilliant')
+  const details = await summaries().catch(() => ({}) as Awaited<ReturnType<typeof summaries>>)
+  const coachedNames = await marks('coached')
   if (here !== screen) return // the user moved on while the files loaded
 
   function found({ name, game }: (typeof games)[number]) {
     const words = search.value.trim().toLowerCase()
     if (!words) return true
     const text = game
-      ? `${game.date} ${game.white} ${game.black} ${game.result} ${game.moves.map((m) => m.san).join(' ')}`
+      ? `${game.date} ${game.white} ${game.black} ${game.result} ${details[name]?.opening ?? ''} ${game.moves.map((m) => m.san).join(' ')}`
       : name
     return text.toLowerCase().includes(words)
   }
@@ -186,15 +195,31 @@ async function saved() {
         paint()
         item.append(star)
         if (entry.game) {
-          const { white, black, result, date, moves } = entry.game
+          const { white, black, result, date, moves, timeControl } = entry.game
           const turns = Math.ceil(moves.length / 2)
+          const info = details[entry.name]
           const button = document.createElement('button')
           // textContent, never HTML: these names come from files.
-          button.textContent = `${date}: ${white} vs ${black}, ${result === '*' ? 'unfinished' : result}, ${turns} ${turns === 1 ? 'move' : 'moves'}`
+          const part = (tag: string, text: string, className = '') => {
+            const node = document.createElement(tag)
+            node.textContent = text
+            node.className = className
+            return node
+          }
+          const meta = [timeLabel(timeControl), info?.opening, `${turns} ${turns === 1 ? 'move' : 'moves'}`, date]
+          const head = part('span', '', 'head')
+          head.append(part('b', `${white} vs ${black}${result === '*' ? ' (unfinished)' : ''}`))
+          if (info?.accuracy !== undefined) {
+            const pill = part('span', info.accuracy.toFixed(1), 'accuracy')
+            pill.title = 'Your accuracy'
+            head.append(pill)
+          }
+          button.append(head, part('span', meta.filter(Boolean).join('  ·  '), 'meta'))
+          item.dataset.result = outcome(entry.game) ?? 'none'
+          button.setAttribute('aria-label', `${white} vs ${black}, ${result === '*' ? 'unfinished' : result}, ${meta.filter(Boolean).join(', ')}`)
           if (brilliant.has(entry.name)) {
             button.title = 'has a brilliant move'
-            button.setAttribute('aria-label', `${button.textContent}, ${button.title}`)
-            button.insertAdjacentHTML('beforeend', icon('brilliant'))
+            head.querySelector('b')!.insertAdjacentHTML('beforeend', icon('brilliant'))
           }
           button.className = 'open'
           button.addEventListener('click', () => review(entry.game, entry.name))
@@ -219,6 +244,26 @@ async function saved() {
       list.textContent = search.value.trim() ? 'No games match.' : brilliantOnly
         ? 'No brilliant moves found yet. Finished and reviewed games are checked.'
         : favoritesOnly ? 'No favorites yet.' : 'No saved games yet.'
+  }
+  // The newest ten finished games against the bot (coached games don't count, as in Stats).
+  const lately = recent(games.flatMap((g) => (g.game && !coachedNames.has(g.name) ? [g.game] : [])))
+  if (lately.length) {
+    const tally = (kind: string) => lately.filter((o) => o === kind).length
+    const label = document.createElement('span')
+    label.textContent = `Last ${lately.length}: ${tally('win')} W, ${tally('draw')} D, ${tally('loss')} L`
+    strip.append(label, ...lately.map((o) => {
+      const dot = document.createElement('i')
+      dot.dataset.result = o
+      dot.title = o
+      return dot
+    }))
+  }
+  // Older games get their accuracy and opening filled in quietly, newest first.
+  for (const g of games) {
+    if (g.game && mySide(g.game) && g.game.result !== '*' && !details[g.name] && !asked.has(g.name)) {
+      asked.add(g.name)
+      check(g.game, g.name)
+    }
   }
   filters.querySelectorAll('input').forEach((box) => (box.disabled = false))
   search.disabled = false
