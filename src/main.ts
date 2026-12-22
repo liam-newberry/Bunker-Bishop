@@ -47,7 +47,6 @@ app.innerHTML = `
       <button data-id="saved">${glyph('M6 4h12v16l-6-4-6 4z')} Saved games</button>
       <button data-id="online">${glyph('M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18')} Online games</button>
       <button data-id="improve">${glyph('M12 3v3M12 18v3M3 12h3M18 12h3M12 8a4 4 0 100 8 4 4 0 000-8z')} Improve</button>
-      <button data-id="import">${glyph('M12 4v11M7 10l5 5 5-5M5 20h14')} Import PGN…</button>
       <button data-id="explore">${glyph('M11 4a7 7 0 100 14 7 7 0 000-14zM16 16l5 5M11 8v6M8 11h6')} Analysis</button>
       <button data-id="last" hidden>${glyph('M4 20V11M12 20V4M20 20v-6')} Last game</button>
       <button data-id="stats">${glyph('M4 19h16M6 15l4-5 3 3 5-7')} Stats</button>
@@ -176,6 +175,7 @@ const importPgn = () =>
     const games = splitGames(text)
     if (games.length > 1) choose(games)
     else review(fromPgn(text))
+    mark('explore') // it is opened from there
   })
 
 /** Lists the games of one file, to review them one after another. */
@@ -407,7 +407,7 @@ function explore() {
   mark('explore')
   const body = document.createElement('div')
   other.append(body)
-  leave = mountExplore(body)
+  leave = mountExplore(body, importPgn)
 }
 el('explore').addEventListener('click', () => (say(''), explore()))
 
@@ -535,7 +535,6 @@ other.addEventListener('playfrom', (event) => {
 })
 mark('play')
 el('play').addEventListener('click', () => (say(''), show('game')))
-el('import').addEventListener('click', importPgn)
 const match = mountMatch(app.querySelector('[data-id="setup"]')!, estimate)
 const slider = el('volume') as HTMLInputElement
 slider.value = String(volume)
@@ -551,7 +550,7 @@ const shown = (id: string) =>
   )
 
 installMenu({
-  open: (to) => el(to).click(),
+  open: (to) => (to === 'import' ? void importPgn() : el(to).click()),
   press(id) {
     if (id === 'newgame') {
       el('play').click()
