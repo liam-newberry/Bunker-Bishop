@@ -174,16 +174,22 @@ const importPgn = () =>
     if (text === undefined || here !== screen) return
     const games = splitGames(text)
     if (games.length > 1) choose(games)
-    else review(fromPgn(text))
-    mark('explore') // it is opened from there
+    else reviewImport(text)
   })
+
+/** Imports open from Analysis, so that stays marked. */
+function reviewImport(text: string) {
+  review(fromPgn(text))
+  mark('explore')
+}
 
 /** Lists the games of one file, to review them one after another. */
 function choose(games: string[]) {
   show('other')
+  mark('explore')
   mountPicker(other, games, (text) =>
     attempt('Could not open', async () => {
-      review(fromPgn(text))
+      reviewImport(text)
       const back = document.createElement('button')
       back.textContent = '‹ Games in this file'
       back.addEventListener('click', () => choose(games))
