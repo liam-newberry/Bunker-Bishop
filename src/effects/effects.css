@@ -1,0 +1,34 @@
+.game .board { position: relative; }
+.burst { position: absolute; inset: 0; pointer-events: none; z-index: 5; --tone: #fff; }
+.burst.promote { --tone: var(--gold); }
+.burst.mate { --tone: #ff6a5c; }
+.burst b, .burst i { position: absolute; left: var(--x); top: var(--y); opacity: 0; }
+.burst b { width: 12.5%; aspect-ratio: 1; margin: -6.25% 0 0 -6.25%; box-sizing: border-box; border-radius: 50%; border: 3px solid var(--tone); animation: burst-ring 420ms ease-out; }
+.burst i { width: 7px; height: 7px; margin: -3.5px; border-radius: 2px; background: var(--tone); box-shadow: 0 0 2px #0006; animation: burst-bit 480ms cubic-bezier(.15, .7, .4, 1); }
+.burst.promote b { animation-duration: 700ms; box-shadow: 0 0 18px var(--tone); }
+.burst.promote i { animation-duration: 800ms; }
+.burst.mate b { animation: burst-shock 900ms ease-out; border-width: 4px; box-shadow: 0 0 24px var(--tone); }
+.burst.mate i { animation-duration: 1000ms; width: 9px; height: 9px; margin: -4.5px; }
+@keyframes burst-ring { 0% { opacity: .85; scale: .5; } 100% { opacity: 0; scale: 1.35; } }
+@keyframes burst-shock { 0% { opacity: 1; scale: .4; } 100% { opacity: 0; scale: 4.5; } }
+@keyframes burst-bit { 0% { opacity: 1; transform: none; } 60% { opacity: .9; } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(140deg) scale(.4); } }
+
+.confetti { position: fixed; inset: 0; width: 100vw; height: 100vh; margin: 0; padding: 0; border: 0; box-sizing: border-box; background: none; overflow: hidden; pointer-events: none; z-index: 50; }
+.confetti i { position: absolute; top: -24px; width: 9px; height: 15px; border-radius: 2px; animation: confetti linear both; }
+@keyframes confetti { 0% { transform: none; opacity: 1; } 85% { opacity: 1; } 100% { transform: translate(var(--drift), 108vh) rotate(var(--turn)); opacity: 0; } }
+
+.clock.low { color: var(--error); box-shadow: inset 0 0 0 1px var(--error); }
+.player.active .clock.low { background: #c4362c; color: #fff; }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Opacity only: moving the board while it is being set up would throw off where clicks land. */
+  body:not([data-effects='Off']) .screen > section:not([hidden]) { animation: screen-in 160ms ease-out; }
+  body:not([data-effects='Off']) dialog[open] { animation: dialog-in 200ms cubic-bezier(.2, .9, .3, 1.2); }
+  body:not([data-effects='Off']) dialog[open]::backdrop { animation: screen-in 200ms ease-out; }
+  body:not([data-effects='Off']) .player.active .clock.low { animation: clock-low 1s ease-in-out infinite; }
+  body:not([data-effects='Off']) cg-board square.check { animation: check-pulse 700ms ease-out 2; }
+}
+@keyframes screen-in { from { opacity: 0; } }
+@keyframes dialog-in { from { opacity: 0; transform: translateY(14px) scale(.96); } }
+@keyframes clock-low { 50% { box-shadow: 0 0 0 5px #c4362c40; } }
+@keyframes check-pulse { 0% { opacity: .35; } 40% { opacity: 1; } }

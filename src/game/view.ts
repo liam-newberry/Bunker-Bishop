@@ -6,11 +6,12 @@ import 'chessground/assets/chessground.cburnett.css'
 import { chessgroundDests } from 'chessops/compat'
 import { Chess } from 'chessops/chess'
 import { makeFen, parseFen } from 'chessops/fen'
-import { parseSquare } from 'chessops/util'
+import { makeSquare, parseSquare } from 'chessops/util'
 import type { Color } from 'chessops/types'
 import type { Bot, GameRecord, ThinkTime, TimeControl } from '../types'
 import { mountCoach } from '../coach/panel'
 import { getPref, setPref } from '../prefs'
+import { burst, confetti, effectFor, effectsOn, endConfetti } from '../effects/effects'
 import { playMove, playSound, unlockSound } from '../sound'
 import { winPercent } from '../review/analyse'
 import { icon } from '../review/icons'
@@ -190,6 +191,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     if (moved) {
       movesSeen = record.moves.length
       playMove(record.moves[movesSeen - 1].san)
+      flourish()
       if (!game.over) keepMove()
     }
     coach.update(game.options.coach ? game : undefined, shown)
@@ -203,11 +205,28 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
       el('over-title').textContent = record.result === '1/2-1/2' ? 'Draw' : record.result === mine ? 'You won' : 'You lost'
       el('over-why').textContent = `by ${game.reason}`
       // Never open it on a hidden screen: it would block the page unseen.
-      if (!root.hidden) {
+      const ended = game
+      const won = record.result === mine
+      const open = () => {
+        if (root.hidden || game !== ended || over.open || document.querySelector('dialog[open]')) return
         over.returnValue = ''
         over.showModal()
+        if (won) confetti()
       }
+      // A moment to see the final position first.
+      if (effectsOn() && moved) setTimeout(open, 900)
+      else open()
     }
+  }
+
+  /** The burst that goes with the newest move. */
+  function flourish() {
+    const last = game?.record.moves[movesSeen - 1]
+    const effect = last && effectFor(last.san)
+    if (!game || !last || !effect) return
+    // Mate happens at the king, not where the piece landed.
+    const king = effect === 'mate' ? game.pos.board.kingOf(game.pos.turn) : undefined
+    burst(el('board'), king === undefined ? last.uci.slice(2, 4) : makeSquare(king), effect, ground.state.orientation === 'black')
   }
 
   /** The move list, and in coach games the move grades and the eval bar. */
@@ -254,6 +273,8 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     el('bottom-row').classList.toggle('active', !game.over && game.pos.turn === bottom)
     // One warning when the player's own time runs short: a tenth of it, at most 30 s.
     const short = Math.min(30_000, game.options.timeControl.baseMs / 10)
+    for (const [row, color] of [['top', top], ['bottom', bottom]] as const)
+      el(row).classList.toggle('low', !game.over && !untimed() && game.timeLeft(color) < short)
     if (!warned && !game.over && game.playersTurn && !untimed() && game.timeLeft(bottom) < short) {
       warned = true
       playSound('low')
@@ -426,6 +447,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     }
   })
   over.addEventListener('close', () => {
+    endConfetti()
     if (!game) return
     const { options, record } = game
     if (over.returnValue === 'review') deps.onReview?.(record)
