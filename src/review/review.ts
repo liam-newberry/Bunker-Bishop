@@ -2,7 +2,8 @@ import type { Review } from '../types'
 import { analyse } from './analyse'
 import { createStockfish, type Engine } from './engine'
 
-export function createReview() {
+/** `depth` is how far to look at each move. */
+export function createReview(depth?: () => number) {
   let engine: Engine | undefined
   const cancel = () => {
     engine?.close()
@@ -12,7 +13,8 @@ export function createReview() {
     cancel()
     const current = (engine = createStockfish())
     try {
-      return await analyse(game, current, onProgress)
+      const evaluate: Engine['evaluate'] = (fen, deeper) => current.evaluate(fen, deeper ?? depth?.())
+      return await analyse(game, { evaluate }, onProgress)
     } finally {
       current.close()
     }

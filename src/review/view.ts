@@ -22,6 +22,7 @@ import { icon, iconShapes } from './icons'
 import { gameRating } from './rating'
 import { phaseGrades } from './phases'
 import { createReview } from './review'
+import { chosenDepth } from './store'
 import './review.css'
 
 const ORDER: MoveClass[] = [
@@ -32,8 +33,12 @@ const ORDER: MoveClass[] = [
 export function mountReview(
   root: HTMLElement,
   game: GameRecord,
-  onDone?: (reviewed: ReviewedMove[]) => void,
+  /** Called with a fresh review, not with one that was kept. */
+  onDone?: (reviewed: ReviewedMove[], depth: number) => void,
+  /** Finds the review kept from last time, if it looked this deep. */
+  kept?: (depth: number) => Promise<ReviewedMove[] | undefined>,
 ) {
+  const depth = chosenDepth()
   root.innerHTML = `
     <div class="review">
       <div class="evalbar" data-id="evalbar" aria-hidden="true"><div data-id="fill"></div><span data-id="score"></span></div>
@@ -75,7 +80,7 @@ export function mountReview(
   // textContent: these names come from files.
   el('white-bottom').textContent = game.white
   el('black-top').textContent = game.black
-  const { review, cancel } = createReview()
+  const { review, cancel } = createReview(() => depth)
   const live = createLive()
   const bubble = mountBubble(el('coach'))
   let followed = 0 // moves of the best line played out on the board
@@ -494,13 +499,19 @@ export function mountReview(
   el('copy-moves').addEventListener('click', () => copy('Moves', () => toPgn(game)))
   el('copy-position').addEventListener('click', () => copy('Position', () => fen))
 
-  review(game, (done, total) => {
-    if (!closed) el('status').textContent = `Reviewing ${done} of ${total}…`
-  }).then(
-    (reviewed) => {
+  async function findReview() {
+    const found = await kept?.(depth)
+    if (found || closed) return { reviewed: found ?? [], fresh: false }
+    const reviewed = await review(game, (done, total) => {
+      if (!closed) el('status').textContent = `Reviewing ${done} of ${total}…`
+    })
+    return { reviewed, fresh: true }
+  }
+  findReview().then(
+    ({ reviewed, fresh }) => {
       if (closed) return
       draw(reviewed)
-      onDone?.(reviewed)
+      if (fresh) onDone?.(reviewed, depth)
     },
     (error) => void (closed || (el('status').textContent = String(error))),
   )

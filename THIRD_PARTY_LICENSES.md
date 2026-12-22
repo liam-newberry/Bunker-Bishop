@@ -11,6 +11,7 @@
 | Thinking-time table (`src/timing/table.json`), built from Lichess games, 2025-01 | CC0 | https://database.lichess.org |
 | Opening names (`src/review/book.json`), lichess-org/chess-openings, commit 48a8c0e7 | CC0 | https://github.com/lichess-org/chess-openings |
 | Chess piece pictures ("cburnett", shipped inside chessground), by Colin M.L. Burnett | GPL-2.0-or-later (also offered under BSD and GFDL) | https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces |
+| Review file names (`reviewName` in `src/review/store.ts`), adapted from cyrb53 by bryc | Public domain | https://github.com/bryc/code |
 | Tauri | MIT or Apache-2.0 | https://github.com/tauri-apps/tauri |
 
 The sounds, move-grade icons and app icon are our own (made in code).
