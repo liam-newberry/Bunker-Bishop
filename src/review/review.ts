@@ -13,7 +13,7 @@ export function createReview(depth?: () => number) {
     cancel()
     const current = (engine = createStockfish())
     try {
-      const evaluate: Engine['evaluate'] = (fen, deeper) => current.evaluate(fen, deeper ?? depth?.())
+      const evaluate: Engine['evaluate'] = (fen, deeper) => current.evaluate(fen, deeper && Math.max(deeper, depth?.() ?? 0) || depth?.())
       return await analyse(game, { evaluate }, onProgress)
     } finally {
       current.close()

@@ -1,0 +1,55 @@
+// Goes through your games in the background: reviews each one, then works out what went wrong.
+import { keepReview, listGames, marked, savedReview } from '../library'
+import { listAccounts, readGames } from '../online/store'
+import { toRecord } from '../online/sites'
+import { createLive } from '../review/live'
+import { createReview } from '../review/review'
+import { DEPTHS } from '../review/store'
+import { mySide } from '../saved'
+import type { GameRecord } from '../types'
+import { study } from './lessons'
+import { readBook, writeBook } from './store'
+
+export interface Source { key: string; at: string; game: () => GameRecord }
+
+/** Your finished games, newest first: those against the bot, and those downloaded. */
+export async function sources(): Promise<Source[]> {
+  const coached = await marked('coached').catch(() => new Set<string>()) // hints would hide your mistakes
+  const here = (await listGames()).flatMap(({ name, game }) =>
+    game && game.result !== '*' && mySide(game) && !coached.has(name) ? [{ key: `bot:${name}`, at: game.date, game: () => game }] : [],
+  )
+  const online: Source[] = []
+  for (const account of await listAccounts())
+    for (const g of await readGames(account))
+      online.push({ key: `${account.site}:${g.id}`, at: new Date(g.at).toISOString().slice(0, 10).replaceAll('-', '.'), game: () => toRecord(g, account.user) })
+  return [...here, ...online].sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0))
+}
+
+export interface Job { done: number; total: number; stop: () => void }
+
+/** Studies these games one by one. Each is kept as soon as it is done. */
+export async function run(todo: Source[], stopped: AbortSignal, onStep: (done: number, share: number) => void): Promise<string[]> {
+  const { review, cancel } = createReview()
+  const live = createLive()
+  const problems: string[] = []
+  stopped.addEventListener('abort', () => (cancel(), live.close()))
+  for (const [i, source] of todo.entries()) {
+    if (stopped.aborted) break
+    onStep(i, 0)
+    try {
+      const game = source.game()
+      let reviewed = await savedReview(game)
+      if (!reviewed) {
+        reviewed = await review(game, (done, total) => stopped.aborted || onStep(i, done / total))
+        await keepReview(game, reviewed, DEPTHS.Normal)
+      }
+      const found = await study(game, reviewed, live.evaluate)
+      if (stopped.aborted) break
+      await writeBook({ ...(await readBook()), [source.key]: found })
+    } catch (error) {
+      if (!stopped.aborted) problems.push(error instanceof Error ? error.message : String(error))
+    }
+  }
+  live.close()
+  return problems
+}

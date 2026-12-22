@@ -1,0 +1,13 @@
+.improve .bar { display: flex; align-items: center; gap: 12px; }
+.improve .bar span { flex: 1; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.improve .worst { padding: 16px 18px; background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--gold); border-radius: 12px; }
+.improve .worst small { color: var(--muted); font-size: 12px; font-weight: 600; }
+.improve .worst h3 { margin: 2px 0 6px; font-size: 20px; }
+.improve .worst p { margin: 0; }
+.improve .worst .tip { margin-top: 8px; color: var(--muted); }
+.improve .bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.improve .bars li { display: grid; grid-template-columns: 1fr auto; gap: 5px 12px; align-items: baseline; padding: 0; background: none; border: 0; }
+.improve .bars span { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.improve .bars i { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: linear-gradient(var(--gold) 0 0) no-repeat var(--line); background-size: var(--share) 100%; }
+.improve [data-id='report'] { display: grid; gap: 16px; }
+.improve [data-id='report'] > h3 { margin-top: 8px; }

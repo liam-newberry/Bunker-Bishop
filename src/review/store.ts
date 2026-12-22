@@ -3,7 +3,7 @@ import { getPref } from '../prefs'
 import type { GameRecord, MoveClass, ReviewedMove } from '../types'
 
 /** Raise this when grading changes, so old results are worked out again. */
-const VERSION = 1
+const VERSION = 2
 
 /** How far Stockfish looks at each move, by the name shown in Settings. */
 export const DEPTHS: Record<string, number> = { Normal: 14, Deep: 16, Deepest: 18 }
