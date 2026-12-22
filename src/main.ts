@@ -1,4 +1,6 @@
 import { ask } from '@tauri-apps/plugin-dialog'
+import { awards } from './awards/awards'
+import { announce, fresh, renderAwards } from './awards/view'
 import { createBot } from './bot/bot'
 import { toPgn } from './pgn/pgn'
 import { mountGame } from './game/view'
@@ -33,6 +35,7 @@ app.innerHTML = `
       <button data-id="explore">${glyph('M11 4a7 7 0 100 14 7 7 0 000-14zM16 16l5 5M11 8v6M8 11h6')} Analysis</button>
       <button data-id="last" hidden>${glyph('M4 20V11M12 20V4M20 20v-6')} Last game</button>
       <button data-id="stats">${glyph('M4 19h16M6 15l4-5 3 3 5-7')} Stats</button>
+      <button data-id="awards">${glyph('M8 4h8v5a4 4 0 01-8 0zM8 5H4c0 4 2 5 4 5M16 5h4c0 4-2 5-4 5M12 13v4M8 20h8M10 17h4')} Awards</button>
       <button data-id="settings">${glyph('M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4')} Settings</button>
       <button data-id="about">${glyph('M12 3a9 9 0 100 18 9 9 0 000-18zM12 11v6M12 7.5v.5')} About</button>
     </nav>
@@ -298,6 +301,32 @@ async function stats() {
   renderStats(other, games.flatMap((g) => (g.game && !coached.has(g.name) ? [{ game: g.game, summary: details[g.name] }] : [])))
 }
 
+/** The awards as the saved games stand now. */
+async function currentAwards() {
+  await settled()
+  const games = await listGames()
+  const [coached, brilliant] = [await marks('coached'), await marks('brilliant')]
+  const details = await summaries().catch(() => ({}) as Awaited<ReturnType<typeof summaries>>)
+  return awards(
+    games.reverse().flatMap(({ name, game }) =>
+      game && !coached.has(name) ? [{ game, summary: details[name], brilliant: brilliant.has(name) }] : [],
+    ),
+  )
+}
+
+async function showAwards() {
+  show('other')
+  mark('awards')
+  const here = screen
+  const all = await currentAwards()
+  if (here !== screen) return
+  fresh(all) // seen now
+  renderAwards(other, all)
+}
+el('awards').addEventListener('click', () => attempt('Could not list awards', showAwards))
+// So awards earned before this feature arrived are not announced as new.
+void currentAwards().then(fresh, () => {})
+
 function settings() {
   show('other')
   mark('settings')
@@ -375,6 +404,8 @@ const play = mountGame(el('game'), {
     el('last').hidden = false
     keep(game)
     check(game)
+    // Some awards depend on the review, so look once it is done.
+    checking = checking.then(async () => announce(fresh(await currentAwards()))).catch(() => {})
   },
 })
 // The review asks for this with the position on its board.
