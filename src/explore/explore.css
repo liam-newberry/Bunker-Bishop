@@ -1,4 +1,4 @@
-.explore { --board: min(calc(100vh - 128px), calc(100vw - 584px)); }
+.explore { --board: min(calc(100vh - 144px), calc(100vw - 584px)); }
 .explore .report { gap: 12px; }
 .explore .report .status { font-size: 19px; }
 .explore .opening { color: var(--gold-ink); font-weight: 600; }
