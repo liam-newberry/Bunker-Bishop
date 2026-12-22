@@ -6,8 +6,10 @@
 .improve .worst p { margin: 0; }
 .improve .worst .tip { margin-top: 8px; color: var(--muted); }
 .improve .bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
-.improve .bars li { display: grid; grid-template-columns: 1fr auto; gap: 5px 12px; align-items: baseline; padding: 0; background: none; border: 0; }
+.improve .bars li { display: grid; grid-template-columns: 1fr auto auto; gap: 5px 12px; align-items: baseline; padding: 0; background: none; border: 0; }
 .improve .bars span { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.improve .bars span:nth-last-child(2) { grid-column: 2 / -1; } /* no button beside it */
+.improve .bars button { padding: 3px 10px; font-size: 12px; }
 .improve .bars i { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: linear-gradient(var(--gold) 0 0) no-repeat var(--line); background-size: var(--share) 100%; }
 .improve [data-id='report'] { display: grid; gap: 16px; }
 .improve [data-id='report'] > h3 { margin-top: 8px; }
