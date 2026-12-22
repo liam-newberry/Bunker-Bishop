@@ -1,16 +1,19 @@
+import { inStyle, type Style } from '../bot/style'
 import { Chess, castlingSide, normalizeMove } from 'chessops/chess'
-import { makeFen } from 'chessops/fen'
+import { makeFen, parseFen } from 'chessops/fen'
 import { makeSanAndPlay } from 'chessops/san'
 import { kingCastlesTo, makeSquare, makeUci, opposite, parseUci } from 'chessops/util'
 import type { Color, NormalMove } from 'chessops/types'
-import { pressureElo, reflex } from './human'
+import { handSpeed, pressureElo, reflex } from './human'
 import type { Bot, GameRecord, ThinkTime, TimeControl } from '../types'
 
 export interface GameOptions {
+  startFen?: string // where to begin, if not at the usual start
   playerColor: Color
   playerElo: number
   botElo: number
   timeControl: TimeControl
+  style?: Style // the bot's personality; plain human play if missing
   coach?: boolean // comments, hints and take-backs; never timed
 }
 
@@ -31,22 +34,25 @@ export function resumeOptions(record: GameRecord): GameOptions | undefined {
   const playerColor = record.white === 'You' ? 'white' : record.black === 'You' ? 'black' : undefined
   if (!playerColor || record.result !== '*' || !record.moves.length) return
   const bot = /^Bot \((\d+)\)$/.exec(playerColor === 'white' ? record.black : record.white)
-  if (!bot || record.moves[0].fenBefore !== makeFen(Chess.default().toSetup())) return
+  if (!bot) return
+  const startFen = record.moves[0].fenBefore
+  const custom = startFen !== makeFen(Chess.default().toSetup())
   const botElo = Number(bot[1])
-  return { playerColor, botElo, playerElo: botElo, timeControl: record.timeControl }
+  return { playerColor, botElo, playerElo: botElo, timeControl: record.timeControl, ...(custom && { startFen }) }
 }
 
 /** One game against the bot: rules, clocks and the bot's turns. No DOM. */
 export class Game {
-  pos = Chess.default()
+  pos: Chess
   readonly record: GameRecord
   lastMove: string | undefined
   reason = ''
   private clock: Record<Color, number>
   private turnStart = Date.now()
-  private seen = new Map([[positionKey(this.pos), 1]])
+  private seen: Map<string, number>
   private closed = false
   private era = 0 // goes up with each take-back
+  private pausedAt: number | undefined
   private botTimer: ReturnType<typeof setTimeout> | undefined
   private flagTimer: ReturnType<typeof setInterval>
 
@@ -60,6 +66,8 @@ export class Game {
     resume?: GameRecord,
   ) {
     const { timeControl, playerColor, botElo } = options
+    this.pos = this.beginning()
+    this.seen = new Map([[positionKey(this.pos), 1]])
     const botName = `Bot (${botElo})`
     this.clock = { white: timeControl.baseMs, black: timeControl.baseMs }
     this.record = resume ?? {
@@ -73,6 +81,11 @@ export class Game {
     if (resume) this.replay()
     this.flagTimer = setInterval(() => this.checkFlag(), 100)
     void this.botTurn()
+  }
+
+  private beginning() {
+    const { startFen } = this.options
+    return startFen ? Chess.fromSetup(parseFen(startFen).unwrap()).unwrap() : Chess.default()
   }
 
   /** Plays the saved moves again and restores both clocks. Time away doesn't count. */
@@ -98,12 +111,27 @@ export class Game {
 
   timeLeft(color: Color) {
     const running = !this.over && !this.closed && this.pos.turn === color
-    return Math.max(0, this.clock[color] - (running ? Date.now() - this.turnStart : 0))
+    return Math.max(0, this.clock[color] - (running ? (this.pausedAt ?? Date.now()) - this.turnStart : 0))
+  }
+
+  get paused() {
+    return this.pausedAt !== undefined
+  }
+
+  /** Stops the clock, or starts it again. Only on the player's turn, so the bot is never cut off. */
+  pause(on: boolean) {
+    if (this.closed || !this.playersTurn || on === this.paused || this.checkFlag()) return
+    if (this.pausedAt === undefined) this.pausedAt = Date.now()
+    else {
+      this.turnStart += Date.now() - this.pausedAt // as if the break never happened
+      this.pausedAt = undefined
+    }
+    this.onChange()
   }
 
   /** Returns false if it isn't the player's turn or the move is illegal. */
   playerMove(uci: string): boolean {
-    if (this.closed || !this.playersTurn || this.checkFlag()) return false
+    if (this.closed || this.paused || !this.playersTurn || this.checkFlag()) return false
     if (!this.apply(uci)) return false
     void this.botTurn()
     return true
@@ -123,7 +151,7 @@ export class Game {
     clearTimeout(this.botTimer)
     this.era++ // the bot's answer to the undone move no longer counts
     this.record.moves.length = mine
-    this.pos = Chess.default()
+    this.pos = this.beginning()
     this.seen = new Map([[positionKey(this.pos), 1]])
     this.lastMove = undefined
     this.replay()
@@ -194,6 +222,7 @@ export class Game {
 
   private finish(winner: Color | undefined, reason: string) {
     this.clock[this.pos.turn] = this.timeLeft(this.pos.turn) // keep the time already used
+    this.pausedAt = undefined
     this.record.result = winner === 'white' ? '1-0' : winner === 'black' ? '0-1' : '1/2-1/2'
     this.reason = reason
     clearTimeout(this.botTimer)
@@ -211,7 +240,8 @@ export class Game {
     try {
       // Short of time, it plays like someone weaker.
       const elo = pressureElo(botElo, this.timeLeft(color), timeControl)
-      const { uci, probabilities } = await this.bot.move(makeFen(this.pos.toSetup()), elo, playerElo)
+      const fen = makeFen(this.pos.toSetup())
+      const { uci, probabilities } = inStyle(fen, await this.bot.move(fen, elo, playerElo), this.options.style)
       if (stale()) return
       // Without a clock there is nothing to pace: answer after a short beat.
       let wait = NO_CLOCK_MS - (Date.now() - this.turnStart)
@@ -219,7 +249,7 @@ export class Game {
         const clockMs = this.timeLeft(color)
         const share = reflex(uci, Object.keys(probabilities).length, this.record.moves[ply - 1])
         // Even a move with nothing to decide takes a moment to make.
-        const wanted = Math.max(NO_CLOCK_MS, share * this.thinkTime({ elo: botElo, timeControl, clockMs, ply, probabilities }))
+        const wanted = Math.max(handSpeed(clockMs), share * this.thinkTime({ elo: botElo, timeControl, clockMs, ply, probabilities }))
         wait = Math.min(wanted - (Date.now() - this.turnStart), clockMs - 100)
       }
       this.botTimer = setTimeout(() => {

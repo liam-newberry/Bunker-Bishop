@@ -1,13 +1,22 @@
 import { ask } from '@tauri-apps/plugin-dialog'
+import { awards } from './awards/awards'
+import { announce, fresh, renderAwards } from './awards/view'
 import { createBot } from './bot/bot'
-import { toPgn } from './pgn/pgn'
+import { splitGames } from './import/split'
+import { mountPicker } from './import/view'
+import { fromPgn, toPgn } from './pgn/pgn'
 import { mountGame } from './game/view'
 import { adopt, deleteGame, exportGame, fileOf, keepReview, listGames, marked, openGame, savedReview, saveGame, setMark, setSummary, settled, summaries, type Mark } from './library'
 import { getPref } from './prefs'
+import { ANY, pick } from './filters/filters'
+import { filter, filterMenus } from './filters/view'
 import { mySide, outcome, recent, summarise, timeLabel } from './saved'
 import { applySettings, renderSettings, renderStats, showExport, showGuide } from './screens'
 import { playMove, setVolume, volume } from './sound'
+import { mountMatch } from './game/match'
+import { history } from './stats/stats'
 import { createStockfish } from './review/engine'
+import { annotatedPgn } from './review/annotate'
 import { icon } from './review/icons'
 import { mountOnline } from './online/view'
 import { mountImprove } from './improve/view'
@@ -18,6 +27,7 @@ import { thinkTime } from './timing/timing'
 import type { GameRecord, ReviewedMove } from './types'
 import './main.css'
 import { installMenu } from './menu'
+import { mountExplore } from './explore/view'
 
 const app = document.getElementById('app')!
 // Our own line icons for the sidebar.
@@ -33,8 +43,10 @@ app.innerHTML = `
       <button data-id="online">${glyph('M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18')} Online games</button>
       <button data-id="improve">${glyph('M12 3v3M12 18v3M3 12h3M18 12h3M12 8a4 4 0 100 8 4 4 0 000-8z')} Improve</button>
       <button data-id="import">${glyph('M12 4v11M7 10l5 5 5-5M5 20h14')} Import PGN…</button>
+      <button data-id="explore">${glyph('M11 4a7 7 0 100 14 7 7 0 000-14zM16 16l5 5M11 8v6M8 11h6')} Analysis</button>
       <button data-id="last" hidden>${glyph('M4 20V11M12 20V4M20 20v-6')} Last game</button>
       <button data-id="stats">${glyph('M4 19h16M6 15l4-5 3 3 5-7')} Stats</button>
+      <button data-id="awards">${glyph('M8 4h8v5a4 4 0 01-8 0zM8 5H4c0 4 2 5 4 5M16 5h4c0 4-2 5-4 5M12 13v4M8 20h8M10 17h4')} Awards</button>
       <button data-id="settings">${glyph('M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4')} Settings</button>
       <button data-id="about">${glyph('M12 3a9 9 0 100 18 9 9 0 000-18zM12 11v6M12 7.5v.5')} About</button>
     </nav>
@@ -101,12 +113,17 @@ function mark(id: string) {
   }
 }
 
+/** The finished review on screen, for the export. */
+let graded: ReviewedMove[] | undefined
+other.addEventListener('reviewed', (event) => (graded = (event as CustomEvent<ReviewedMove[]>).detail))
+
 function review(game: GameRecord, name = fileOf(game)) {
   show('other')
   const exporter = document.createElement('button')
   exporter.textContent = 'Export PGN'
   exporter.dataset.id = 'export'
-  exporter.addEventListener('click', () => showExport(toPgn(game), () => exportGame(game)))
+  graded = undefined
+  exporter.addEventListener('click', () => showExport(toPgn(game), (text) => exportGame(game, text), graded && annotatedPgn(game, graded)))
   const body = document.createElement('div')
   other.append(body)
   leave = mountReview(
@@ -125,9 +142,26 @@ function review(game: GameRecord, name = fileOf(game)) {
 const importPgn = () =>
   attempt('Could not open', async () => {
     const here = screen
-    const game = await openGame()
-    if (game && here === screen) review(game)
+    const text = await openGame()
+    if (text === undefined || here !== screen) return
+    const games = splitGames(text)
+    if (games.length > 1) choose(games)
+    else review(fromPgn(text))
   })
+
+/** Lists the games of one file, to review them one after another. */
+function choose(games: string[]) {
+  show('other')
+  mountPicker(other, games, (text) =>
+    attempt('Could not open', async () => {
+      review(fromPgn(text))
+      const back = document.createElement('button')
+      back.textContent = '‹ Games in this file'
+      back.addEventListener('click', () => choose(games))
+      other.querySelector('.report')!.prepend(back)
+    }),
+  )
+}
 
 /** For display: an unreadable list shows as empty instead of hiding the games. */
 const marks = (mark: Mark) => marked(mark).catch(() => new Set<string>())
@@ -185,9 +219,10 @@ async function saved() {
   }
 
   function draw() {
-    const shown = games.filter(
+    const shown = pick(games, filter, details).filter(
       (g) => (!favoritesOnly || starred.has(g.name)) && (!brilliantOnly || brilliant.has(g.name)) && found(g),
     )
+    menus.count(shown.length)
     list.replaceChildren(
       ...shown.map((entry) => {
         const item = document.createElement('li')
@@ -258,10 +293,12 @@ async function saved() {
       }),
     )
     if (!shown.length)
-      list.textContent = search.value.trim() ? 'No games match.' : brilliantOnly
+      list.textContent = search.value.trim() || filter.result !== ANY.result || filter.bot !== ANY.bot ? 'No games match.' : brilliantOnly
         ? 'No brilliant moves found yet. Finished and reviewed games are checked.'
         : favoritesOnly ? 'No favorites yet.' : 'No saved games yet.'
   }
+  const menus = filterMenus(games, draw)
+  if (games.length) filters.after(menus.row)
   // The newest ten finished games against the bot (coached games don't count, as in Stats).
   const lately = recent(games.flatMap((g) => (g.game && !coachedNames.has(g.name) ? [g.game] : [])))
   if (lately.length) {
@@ -295,14 +332,51 @@ async function stats() {
   await settled()
   const games = await listGames()
   const coached = await marks('coached') // hints and take-backs would flatter the rating
-  if (here === screen) renderStats(other, games.flatMap((g) => (g.game && !coached.has(g.name) ? [g.game] : [])))
+  const details = await summaries().catch(() => ({}) as Awaited<ReturnType<typeof summaries>>)
+  if (here !== screen) return
+  renderStats(other, games.flatMap((g) => (g.game && !coached.has(g.name) ? [{ game: g.game, summary: details[g.name] }] : [])))
 }
+
+/** The awards as the saved games stand now. */
+async function currentAwards() {
+  await settled()
+  const games = await listGames()
+  const [coached, brilliant] = [await marks('coached'), await marks('brilliant')]
+  const details = await summaries().catch(() => ({}) as Awaited<ReturnType<typeof summaries>>)
+  return awards(
+    games.reverse().flatMap(({ name, game }) =>
+      game && !coached.has(name) ? [{ game, summary: details[name], brilliant: brilliant.has(name) }] : [],
+    ),
+  )
+}
+
+async function showAwards() {
+  show('other')
+  mark('awards')
+  const here = screen
+  const all = await currentAwards()
+  if (here !== screen) return
+  fresh(all) // seen now
+  renderAwards(other, all)
+}
+el('awards').addEventListener('click', () => attempt('Could not list awards', showAwards))
+// So awards earned before this feature arrived are not announced as new.
+void currentAwards().then(fresh, () => {})
 
 function settings() {
   show('other')
   mark('settings')
   renderSettings(other)
 }
+
+function explore() {
+  show('other')
+  mark('explore')
+  const body = document.createElement('div')
+  other.append(body)
+  leave = mountExplore(body)
+}
+el('explore').addEventListener('click', () => (say(''), explore()))
 
 function about() {
   show('other')
@@ -386,13 +460,29 @@ const play = mountGame(el('game'), {
   onGameEnd(game) {
     lastGame = game
     el('last').hidden = false
+    setTimeout(match.refresh) // once this game is on its way to disk
     keep(game)
     check(game)
+    // Some awards depend on the review, so look once it is done.
+    checking = checking.then(async () => announce(fresh(await currentAwards()))).catch(() => {})
   },
+})
+// The review asks for this with the position on its board.
+other.addEventListener('playfrom', (event) => {
+  const problem = play.playFrom((event as CustomEvent<string>).detail)
+  if (problem) return say(problem)
+  say('')
+  show('game')
 })
 mark('play')
 el('play').addEventListener('click', () => (say(''), show('game')))
 el('import').addEventListener('click', importPgn)
+const match = mountMatch(app.querySelector('[data-id="setup"]')!, async () => {
+  await settled()
+  const [games, coached] = [await listGames(), await marks('coached')]
+  // The same games, and so the same number, as on the Stats screen.
+  return history(games.flatMap((g) => (g.game && !coached.has(g.name) ? [g.game] : []))).pop()?.rating
+})
 const slider = el('volume') as HTMLInputElement
 slider.value = String(volume)
 slider.addEventListener('input', () => setVolume(Number(slider.value)))

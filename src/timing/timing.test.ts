@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ThinkInput, TimeControl } from '../types'
-import { createThinkTime, thinkTime } from './timing'
+import { createThinkTime, nearest, thinkTime } from './timing'
 
 const control = (base: number, inc: number): TimeControl => ({ baseMs: base * 1000, incrementMs: inc * 1000 })
 const input: ThinkInput = { elo: 1500, timeControl: control(300, 0), clockMs: 250_000, ply: 30, probabilities: { a: 1 } }
@@ -34,5 +34,19 @@ describe('thinkTime', () => {
     const bullet = { timeControl: control(60, 0), clockMs: 50_000 }
     expect(average({ ...rapid, probabilities: unclear })).toBeGreaterThan(average({ ...bullet, probabilities: unclear }))
     expect(average({ ply: 2 })).toBeLessThan(average({ ply: 30 }))
+  })
+
+  it('fits clocks there is no data for to the nearest one there is', () => {
+    expect(nearest(control(300, 0))).toEqual({ key: '300+0', scale: 1 })
+    expect(nearest(control(180, 0)).key).not.toBe('60+0')
+    const at = (base: number, inc: number) => average({ timeControl: control(base, inc), clockMs: base * 900, probabilities: unclear })
+    // More time on the clock means more thinking, in order.
+    const spread = [at(15, 0), at(60, 0), at(180, 0), at(420, 0), at(1800, 0)]
+    expect(spread).toEqual([...spread].sort((a, b) => a - b))
+  })
+
+  it('can hurry when seconds are left', () => {
+    const last = { timeControl: control(60, 0), clockMs: 1500, ply: 90 }
+    expect(average(last)).toBeLessThanOrEqual(500)
   })
 })

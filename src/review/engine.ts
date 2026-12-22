@@ -85,15 +85,20 @@ export function createEngine(transport: Transport, depth = DEPTH) {
 
 export type Engine = ReturnType<typeof createEngine>
 
-export function createStockfish(): Engine {
+/** Stockfish in a worker of its own. */
+export function stockfishTransport(onError: (error: Error) => void): Transport {
   const worker = new Worker('/stockfish/stockfish-19-lite-single.js')
   const transport: Transport = {
     send: (line) => worker.postMessage(line),
     onLine: () => {},
     close: () => worker.terminate(),
   }
-  const engine = createEngine(transport)
   worker.onmessage = (event) => transport.onLine(String(event.data))
-  worker.onerror = (event) => engine.fail(new Error(`Stockfish stopped: ${event.message}`))
+  worker.onerror = (event) => onError(new Error(`Stockfish stopped: ${event.message}`))
+  return transport
+}
+
+export function createStockfish(): Engine {
+  const engine: Engine = createEngine(stockfishTransport((error) => engine.fail(error)))
   return engine
 }
