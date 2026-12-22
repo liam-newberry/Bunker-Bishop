@@ -31,6 +31,13 @@ describe('awards', () => {
     expect(has([custom], 'First win')).toBe(false)
   })
 
+  it('want a recorded clock time for a win under pressure', () => {
+    const win = (time: string) => play(`1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6 4. Qxf7# ${time}`, { headers: '[TimeControl "60+0"]' })
+    expect(has([win('{ [%clk 0:00:09] }')], 'Under pressure')).toBe(true)
+    expect(has([win('{ [%clk 0:00:10] }')], 'Under pressure')).toBe(false)
+    expect(has([win('')], 'Under pressure')).toBe(false)
+  })
+
   it('want wins in a row, and remember which game did it', () => {
     const win = (date: string) => play(SCHOLAR, { date })
     const loss = play(FOOL, { result: '0-1' })

@@ -89,7 +89,8 @@ export function awards(all: Finished[]): Award[] {
     beat(2000, 'Expert slayer'),
     beat(2400, 'Giant killer'),
     count('Quick finish', 'Checkmate in 20 moves or fewer.', KIND.bolt, 1, (f) => mated(f) && f.game.moves.length <= 40),
-    count('Under pressure', 'Win with less than 10 seconds left.', KIND.bolt, 1, (f) => won(f) && !!f.game.timeControl.baseMs && (myMoves(f).pop()?.clockMs ?? Infinity) < 10_000),
+    // A clock of 0 means the file has no time for that move.
+    count('Under pressure', 'Win with less than 10 seconds left.', KIND.bolt, 1, (f) => won(f) && !!f.game.timeControl.baseMs && (myMoves(f).pop()?.clockMs || Infinity) < 10_000),
     count('Marathon', 'Win a game of 80 moves or more.', KIND.shield, 1, (f) => won(f) && f.game.moves.length >= 159),
     count('Comeback', 'Win after being 5 points or more behind.', KIND.shield, 1, (f) => won(f) && worstDeficit(f.game) >= 5),
     count('Humble mate', 'Give checkmate with a pawn.', KIND.pawn, 1, matedWithPawn),
