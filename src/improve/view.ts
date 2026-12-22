@@ -1,5 +1,5 @@
 // The Improve screen: what costs you games, and the button that finds out.
-import { byPhase, clockTrouble, THEMES, TIPS, weaknesses, type Studied } from './lessons'
+import { byPhase, clockTrouble, THEMES, TIPS, weaknesses, type Studied, type Theme } from './lessons'
 import { readBook, type Book } from './store'
 import { run, sources, type Source } from './study'
 import { due, learned, puzzles, today, type Progress } from '../practice/puzzles'
@@ -33,8 +33,10 @@ const plural = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`
 /** Chances lost, in whole wins: 100 points is a sure win turned into a sure loss. */
 const cost = (lost: number) => (lost < 95 ? `${Math.max(1, Math.round(lost))}% of a win` : `${(lost / 100).toFixed(1)} wins`)
 
-/** Our own words and numbers only, so this is safe as HTML. */
-function report(games: Studied[]): string {
+/** Our own words and numbers only, so this is safe as HTML. `ready` counts the puzzles to do now. */
+function report(games: Studied[], ready: (theme: Theme) => number): string {
+  const practice = (theme: Theme) =>
+    ready(theme) ? `<button data-theme="${theme}" aria-label="Practice: ${THEMES[theme]}">Practice ${ready(theme)}</button>` : ''
   const weak = weaknesses(games)
   if (!weak.length) return '<p>No mistakes found in these games. Check a few more.</p>'
   // A named weakness is easier to work on than "quieter mistakes", even when those cost more.
@@ -55,7 +57,7 @@ function report(games: Studied[]): string {
     ${games.length < FEW ? '<p class="quiet">This is a first guess. Check more games for a clearer picture.</p>' : ''}
     <h3>What costs you games</h3>
     <ul class="bars">${weak
-      .map((w) => `<li><b>${THEMES[w.theme]}</b><span>${plural(w.count, 'time')}, about ${cost(w.lost)}</span><i style="--share:${(w.lost / top) * 100}%"></i></li>`)
+      .map((w) => `<li><b>${THEMES[w.theme]}</b><span>${plural(w.count, 'time')}, about ${cost(w.lost)}</span>${practice(w.theme)}<i style="--share:${(w.lost / top) * 100}%"></i></li>`)
       .join('')}</ul>
     <h3>Where in the game</h3>
     <ul class="bars">${phases
@@ -118,29 +120,36 @@ export function mountImprove(root: HTMLElement): () => void {
       : done.length
         ? `From ${done.length} of your ${plural(all.length, 'game')}, newest first.`
         : 'Finds what your mistakes have in common. Each game takes up to half a minute, and you can keep using the app.'
-    el('report').innerHTML = done.length ? report(done) : ''
+    el('report').innerHTML = done.length ? report(done, (theme) => ready(theme).length) : ''
     drawPractice()
     redraw()
   }
   /** Puzzles from the games still here. */
   const mine = () => puzzles(Object.fromEntries(all.flatMap((s) => (book[s.key] ? [[s.key, book[s.key]]] : []))))
+  /** Those to do now, of every kind or of one. */
+  const ready = (theme?: Theme) => due(mine().filter((p) => !theme || p.theme === theme), progress, today())
   function drawPractice() {
     const list = mine()
-    const ready = due(list, progress, today()).length
+    const waiting = ready().length
     const known = learned(list, progress)
     el('practise').hidden = !list.length
     el('practise').querySelector('p')!.textContent =
-      (ready ? `${plural(ready, 'position')} from your own games, ready to try again.` : 'All done for today. Solved positions come back later.') + (known ? ` ${known} learned.` : '')
-    el('practise').querySelector('button')!.hidden = !ready
+      (waiting ? `${plural(waiting, 'position')} from your own games, ready to try again.` : 'All done for today. Solved positions come back later.') + (known ? ` ${known} learned.` : '')
+    el('practise').querySelector('button')!.hidden = !waiting
   }
-  el('practise').querySelector('button')!.addEventListener('click', () => {
-    const list = due(mine(), progress, today())
+  function practise(theme?: Theme) {
+    const list = ready(theme)
     if (!list.length) return
     closePractice = mountPractice(root, list, progress, () => {
       closePractice?.()
       left = true
       inner = mountImprove(root)
     })
+  }
+  el('practise').querySelector('button')!.addEventListener('click', () => practise())
+  el('report').addEventListener('click', (event) => {
+    const theme = (event.target as HTMLElement).dataset.theme
+    if (theme) practise(theme as Theme)
   })
   let inner: (() => void) | undefined
   el('check').addEventListener('click', () => loaded && void start(todo()))
