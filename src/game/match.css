@@ -1,0 +1,3 @@
+/* On the rating's own line, so the form gets no taller. */
+.match { align-self: flex-end; height: 24px; margin: 0 56px -42px 0; padding: 0 10px; border-radius: 999px; font-size: 12px; font-weight: 600; z-index: 1; box-shadow: none; }
+.match[aria-pressed='true'], .match[aria-pressed='true']:hover:enabled { background: var(--tint); border-color: var(--accent-line); color: var(--gold-ink); }

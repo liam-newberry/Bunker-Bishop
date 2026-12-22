@@ -1,12 +1,14 @@
 import { ask } from '@tauri-apps/plugin-dialog'
 import { createBot } from './bot/bot'
 import { toPgn } from './pgn/pgn'
+import { mountMatch } from './game/match'
 import { mountGame } from './game/view'
 import { adopt, deleteGame, exportGame, fileOf, listGames, marked, openGame, saveGame, setMark, setSummary, settled, summaries, type Mark } from './library'
 import { getPref } from './prefs'
 import { mySide, outcome, recent, summarise, timeLabel } from './saved'
 import { applySettings, renderSettings, renderStats, showExport, showGuide } from './screens'
 import { playMove, setVolume, volume } from './sound'
+import { history } from './stats/stats'
 import { createStockfish } from './review/engine'
 import { icon } from './review/icons'
 import { createReview } from './review/review'
@@ -347,9 +349,16 @@ const play = mountGame(el('game'), {
   onGameEnd(game) {
     lastGame = game
     el('last').hidden = false
+    setTimeout(match.refresh) // once this game is on its way to disk
     keep(game)
     check(game)
   },
+})
+const match = mountMatch(app.querySelector('[data-id="setup"]')!, async () => {
+  await settled()
+  const [games, coached] = [await listGames(), await marks('coached')]
+  // The same games, and so the same number, as on the Stats screen.
+  return history(games.flatMap((g) => (g.game && !coached.has(g.name) ? [g.game] : []))).pop()?.rating
 })
 mark('play')
 el('play').addEventListener('click', () => (say(''), show('game')))
