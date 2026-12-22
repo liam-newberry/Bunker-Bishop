@@ -1,6 +1,6 @@
 html, body { height: 100%; }
 body { margin: 0; overflow: hidden; font: 14px/1.4 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; background: var(--bg); color: var(--text); font-kerning: normal; }
-:root { color-scheme: dark; --board: min(calc(100vh - 132px), calc(100vw - 564px)); }
+:root { color-scheme: dark; --board: min(calc(100vh - 144px), calc(100vw - 564px)); }
 :root:has(body[data-mode='Light']) { color-scheme: light; }
 /* The default look: dark, with gold. themes.ts holds the others. */
 body {

@@ -36,7 +36,7 @@ export function mountCoach(root: HTMLElement, ground: Api, takeBack: () => void,
   const live = createLive()
 
   let game: Game | undefined
-  let now = '' // the moves on the board, to drop answers that come late
+  let now: string | undefined // the moves on the board ('' at the start), to drop answers that come late
   let judged = '' // the moves the verdict is about
   let verdict = ''
   let news = '' // about the bot's move
@@ -127,7 +127,8 @@ export function mountCoach(root: HTMLElement, ground: Api, takeBack: () => void,
     shown = onBoard
     root.hidden = !game
     if (!game) {
-      now = judged = verdict = news = hint = ''
+      now = undefined
+      judged = verdict = news = hint = ''
       hintShape = undefined
       step = 0
       drawShapes()
