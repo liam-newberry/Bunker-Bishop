@@ -9,6 +9,8 @@ import { getPref } from './prefs'
 import { mySide, outcome, recent, summarise, timeLabel } from './saved'
 import { applySettings, renderSettings, renderStats, showExport, showGuide } from './screens'
 import { playMove, setVolume, volume } from './sound'
+import { mountMatch } from './game/match'
+import { history } from './stats/stats'
 import { createStockfish } from './review/engine'
 import { icon } from './review/icons'
 import { createReview } from './review/review'
@@ -402,6 +404,7 @@ const play = mountGame(el('game'), {
   onGameEnd(game) {
     lastGame = game
     el('last').hidden = false
+    setTimeout(match.refresh) // once this game is on its way to disk
     keep(game)
     check(game)
     // Some awards depend on the review, so look once it is done.
@@ -418,6 +421,12 @@ other.addEventListener('playfrom', (event) => {
 mark('play')
 el('play').addEventListener('click', () => (say(''), show('game')))
 el('import').addEventListener('click', importPgn)
+const match = mountMatch(app.querySelector('[data-id="setup"]')!, async () => {
+  await settled()
+  const [games, coached] = [await listGames(), await marks('coached')]
+  // The same games, and so the same number, as on the Stats screen.
+  return history(games.flatMap((g) => (g.game && !coached.has(g.name) ? [g.game] : []))).pop()?.rating
+})
 const slider = el('volume') as HTMLInputElement
 slider.value = String(volume)
 slider.addEventListener('input', () => setVolume(Number(slider.value)))
