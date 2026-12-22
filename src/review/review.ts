@@ -11,9 +11,10 @@ export function createReview(depth?: () => number) {
   }
   const review: Review = async (game, onProgress) => {
     cancel()
-    const current = (engine = createStockfish(depth?.()))
+    const current = (engine = createStockfish())
     try {
-      return await analyse(game, current, onProgress)
+      const evaluate: Engine['evaluate'] = (fen, deeper) => current.evaluate(fen, deeper ?? depth?.())
+      return await analyse(game, { evaluate }, onProgress)
     } finally {
       current.close()
     }

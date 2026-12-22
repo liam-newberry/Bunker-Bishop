@@ -1,7 +1,7 @@
 // The stats, settings and first-time screens. Numbers and fixed text only, so safe as HTML.
+import { DEPTHS } from './review/store'
 import { copyText } from './clipboard'
 import { getPref, setPref } from './prefs'
-import { DEPTHS } from './review/store'
 import { history, totals, type Played } from './stats/stats'
 import { ACCENTS, BOARDS, PIECE_SETS, themeCss } from './themes/themes'
 import type { GameRecord } from './types'
