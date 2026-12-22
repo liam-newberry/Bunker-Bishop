@@ -1,8 +1,10 @@
 import { ask } from '@tauri-apps/plugin-dialog'
 import { createBot } from './bot/bot'
-import { toPgn } from './pgn/pgn'
+import { splitGames } from './import/split'
+import { mountPicker } from './import/view'
+import { fromPgn, toPgn } from './pgn/pgn'
 import { mountGame } from './game/view'
-import { adopt, deleteGame, exportGame, fileOf, listGames, marked, openGame, saveGame, setMark, setSummary, settled, summaries, type Mark } from './library'
+import { adopt, deleteGame, exportGame, fileOf, listGames, marked, openPgn, saveGame, setMark, setSummary, settled, summaries, type Mark } from './library'
 import { getPref } from './prefs'
 import { mySide, outcome, recent, summarise, timeLabel } from './saved'
 import { applySettings, renderSettings, renderStats, showExport, showGuide } from './screens'
@@ -108,9 +110,26 @@ function review(game: GameRecord, name = fileOf(game)) {
 const importPgn = () =>
   attempt('Could not open', async () => {
     const here = screen
-    const game = await openGame()
-    if (game && here === screen) review(game)
+    const text = await openPgn()
+    if (text === undefined || here !== screen) return
+    const games = splitGames(text)
+    if (games.length > 1) choose(games)
+    else review(fromPgn(text))
   })
+
+/** Lists the games of one file, to review them one after another. */
+function choose(games: string[]) {
+  show('other')
+  mountPicker(other, games, (text) =>
+    attempt('Could not open', async () => {
+      review(fromPgn(text))
+      const back = document.createElement('button')
+      back.textContent = '‹ Games in this file'
+      back.addEventListener('click', () => choose(games))
+      other.querySelector('.report')!.prepend(back)
+    }),
+  )
+}
 
 /** For display: an unreadable list shows as empty instead of hiding the games. */
 const marks = (mark: Mark) => marked(mark).catch(() => new Set<string>())
