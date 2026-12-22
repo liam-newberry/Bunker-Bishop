@@ -17,7 +17,9 @@ import { icon } from '../review/icons'
 import { botTakesDraw } from './draw'
 import { Game, resumeOptions, type GameOptions } from './game'
 import { takenHtml } from './material'
+import { isStyle, STYLES } from '../bot/style'
 import './game.css'
+import './style.css'
 
 const TIME_CONTROLS: Record<string, TimeControl> = {
   '1+0': { baseMs: 60_000, incrementMs: 0 },
@@ -72,6 +74,10 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
           <fieldset class="chips"><legend>You play</legend>${chips('color', ['White', 'Random', 'Black'], 'Random')}</fieldset>
           <label class="rating">Bot rating <output data-id="elo">1500</output>
             <input type="range" name="elo" min="600" max="2600" step="100" value="1500" />
+          </label>
+          <label class="style">Personality
+            <select name="style">${Object.keys(STYLES).map((s) => `<option>${s}</option>`).join('')}</select>
+            <small data-id="style-about"></small>
           </label>
           <label class="check"><input type="checkbox" name="coach" /> Coach me (no clock)</label>
           <fieldset class="chips" data-id="times"><legend>Time</legend>${chips('time', Object.keys(TIME_CONTROLS), '5+0')}</fieldset>
@@ -138,6 +144,16 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
   const coach = mountCoach(el('coach'), ground, () => game?.takeBack(), () => renderGrades())
   const coachBox = setup.elements.namedItem('coach') as HTMLInputElement
   coachBox.checked = getPref('coach') === 'on'
+  const styleBox = setup.elements.namedItem('style') as HTMLSelectElement
+  const savedStyle = getPref('style')
+  if (isStyle(savedStyle)) styleBox.value = savedStyle
+  const style = () => (isStyle(styleBox.value) ? styleBox.value : 'Human')
+  const aboutStyle = () => (el('style-about').textContent = STYLES[style()])
+  aboutStyle()
+  styleBox.addEventListener('change', () => {
+    setPref('style', style())
+    aboutStyle()
+  })
   const untimed = () => !!game && !game.options.timeControl.baseMs
 
   function render() {
@@ -358,7 +374,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     // The player's rating is unknown; assume an even match.
     const coached = data.has('coach')
     const timeControl = TIME_CONTROLS[coached ? 'No clock' : (data.get('time') as string)]
-    start({ playerColor, playerElo: botElo, botElo, timeControl, coach: coached })
+    start({ playerColor, playerElo: botElo, botElo, timeControl, coach: coached, style: style() })
   }
 
   function start(options: GameOptions, saved?: GameRecord) {
@@ -372,6 +388,8 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     draw.disabled = false
     asked++
     game = undefined
+    // Only the newest game can be carried on, so one remembered style is enough.
+    setPref('playing-style', options.style ?? 'Human')
     waiting = undefined
     warned = false
     offeredAt = -10
@@ -384,7 +402,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     ground.cancelPremove()
     ground.selectSquare(null)
     ground.set({ orientation: options.playerColor })
-    el('top-name').textContent = `${options.coach ? 'Coach' : 'Bot'} (${options.botElo})`
+    el('top-name').textContent = `${options.coach ? 'Coach' : 'Bot'} (${options.botElo})${options.style && options.style !== 'Human' ? ` · ${options.style}` : ''}`
     game = new Game(
       options,
       deps.bot,
@@ -420,7 +438,8 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     const options = waiting && resumeOptions(waiting)
     if (!options) return
     try {
-      start({ ...options, coach: waitingCoached }, waiting)
+      const playing = getPref('playing-style')
+      start({ ...options, coach: waitingCoached, style: isStyle(playing) ? playing : 'Human' }, waiting)
     } catch (error) {
       el('status').textContent = String(error)
     }
