@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fromPgn, toPgn } from '../pgn/pgn'
-import { chosenControl, controlLabel, CUSTOM, CUSTOM_INCREMENTS, CUSTOM_SECONDS, TIME_CONTROLS } from './controls'
+import { chosenControl, CUSTOM, CUSTOM_INCREMENTS, CUSTOM_SECONDS, TIME_CONTROLS, timeLabel } from './controls'
 
 describe('time controls', () => {
   it('uses a preset by name, and falls back when a remembered name is gone', () => {
@@ -15,9 +15,9 @@ describe('time controls', () => {
   })
 
   it('names them plainly', () => {
-    expect(controlLabel({ baseMs: 45_000, incrementMs: 1000 })).toBe('45 sec + 1')
-    expect(controlLabel({ baseMs: 90_000, incrementMs: 0 })).toBe('1.5 min')
-    expect(controlLabel(TIME_CONTROLS['No clock'])).toBe('No clock')
+    expect(timeLabel(45_000)).toBe('45 sec')
+    expect(timeLabel(90_000)).toBe('1.5 min')
+    expect(timeLabel(0)).toBe('0 sec')
   })
 
   it('survives being saved, whatever was picked', () => {

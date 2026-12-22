@@ -14,7 +14,7 @@ import { getPref, setPref } from '../prefs'
 import { playMove, playSound, unlockSound } from '../sound'
 import { winPercent } from '../review/analyse'
 import { icon } from '../review/icons'
-import { chosenControl, controlLabel, CUSTOM, CUSTOM_INCREMENTS, CUSTOM_SECONDS, TIME_CONTROLS } from './controls'
+import { chosenControl, CUSTOM, CUSTOM_INCREMENTS, CUSTOM_SECONDS, TIME_CONTROLS, timeLabel } from './controls'
 import { botTakesDraw } from './draw'
 import { Game, resumeOptions, type GameOptions } from './game'
 import { takenHtml } from './material'
@@ -72,10 +72,10 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
           <label class="check"><input type="checkbox" name="coach" /> Coach me (no clock)</label>
           <fieldset class="chips" data-id="times"><legend>Time</legend>${chips('time', [...Object.keys(TIME_CONTROLS), CUSTOM], '5+0')}</fieldset>
           <div class="custom" data-id="custom" hidden>
-            <label class="rating">Clock <output data-id="custom-label"></output>
+            <label class="rating">Clock <output data-id="custom-clock"></output>
               <input type="range" name="seconds" min="0" max="${CUSTOM_SECONDS.length - 1}" value="8" aria-label="Starting time" />
             </label>
-            <label class="rating">Extra per move
+            <label class="rating">Per move <output data-id="custom-extra"></output>
               <input type="range" name="increment" min="0" max="${CUSTOM_INCREMENTS.length - 1}" value="0" aria-label="Extra time per move" />
             </label>
           </div>
@@ -459,7 +459,8 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     el('elo').textContent = String(data.get('elo'))
     el('times').hidden = coachBox.checked
     el('custom').hidden = coachBox.checked || data.get('time') !== CUSTOM
-    el('custom-label').textContent = controlLabel(timeControl)
+    el('custom-clock').textContent = timeLabel(timeControl.baseMs)
+    el('custom-extra').textContent = `+${timeLabel(timeControl.incrementMs)}`
     if (game) return
     el('top').hidden = el('bottom').hidden = !timeControl.baseMs
     el('top').textContent = el('bottom').textContent = formatClock(timeControl.baseMs)

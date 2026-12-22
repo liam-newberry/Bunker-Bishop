@@ -30,10 +30,8 @@ export function chosenControl(choice: string, seconds: number, increment: number
   return control(pick(CUSTOM_SECONDS, seconds), pick(CUSTOM_INCREMENTS, increment))
 }
 
-/** For example "45 sec + 1" or "7 min + 5". */
-export function controlLabel({ baseMs, incrementMs }: TimeControl) {
-  if (!baseMs) return 'No clock'
-  const seconds = baseMs / 1000
-  const base = seconds < 60 ? `${seconds} sec` : `${seconds / 60} min`
-  return incrementMs ? `${base} + ${incrementMs / 1000}` : base
+/** For example "45 sec" or "7 min". */
+export function timeLabel(ms: number) {
+  const seconds = ms / 1000
+  return seconds < 60 ? `${seconds} sec` : `${seconds / 60} min`
 }
