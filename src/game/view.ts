@@ -1,3 +1,5 @@
+import { isStyle, STYLES } from '../bot/style'
+import './style.css'
 import { Chessground } from 'chessground'
 import type { Key } from 'chessground/types'
 import 'chessground/assets/chessground.base.css'
@@ -17,9 +19,7 @@ import { icon } from '../review/icons'
 import { botTakesDraw } from './draw'
 import { Game, resumeOptions, type GameOptions } from './game'
 import { takenHtml } from './material'
-import { isStyle, STYLES } from '../bot/style'
 import './game.css'
-import './style.css'
 
 const TIME_CONTROLS: Record<string, TimeControl> = {
   '1+0': { baseMs: 60_000, incrementMs: 0 },
@@ -125,6 +125,16 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     // Moves clicked while the bot thinks are kept and played on your turn.
     premovable: { enabled: true },
   })
+  const styleBox = setup.elements.namedItem('style') as HTMLSelectElement
+  const savedStyle = getPref('style')
+  if (isStyle(savedStyle)) styleBox.value = savedStyle
+  const style = () => (isStyle(styleBox.value) ? styleBox.value : 'Human')
+  const aboutStyle = () => (el('style-about').textContent = STYLES[style()])
+  aboutStyle()
+  styleBox.addEventListener('change', () => {
+    setPref('style', style())
+    aboutStyle()
+  })
   let game: Game | undefined
   let reported = false
   let movesSeen = 0
@@ -144,16 +154,6 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
   const coach = mountCoach(el('coach'), ground, () => game?.takeBack(), () => renderGrades())
   const coachBox = setup.elements.namedItem('coach') as HTMLInputElement
   coachBox.checked = getPref('coach') === 'on'
-  const styleBox = setup.elements.namedItem('style') as HTMLSelectElement
-  const savedStyle = getPref('style')
-  if (isStyle(savedStyle)) styleBox.value = savedStyle
-  const style = () => (isStyle(styleBox.value) ? styleBox.value : 'Human')
-  const aboutStyle = () => (el('style-about').textContent = STYLES[style()])
-  aboutStyle()
-  styleBox.addEventListener('change', () => {
-    setPref('style', style())
-    aboutStyle()
-  })
   const untimed = () => !!game && !game.options.timeControl.baseMs
 
   function render() {
@@ -374,11 +374,13 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     // The player's rating is unknown; assume an even match.
     const coached = data.has('coach')
     const timeControl = TIME_CONTROLS[coached ? 'No clock' : (data.get('time') as string)]
-    start({ playerColor, playerElo: botElo, botElo, timeControl, coach: coached, style: style() })
+    start({ playerColor, playerElo: botElo, botElo, timeControl, coach: coached })
   }
 
   function start(options: GameOptions, saved?: GameRecord) {
     game?.close()
+    // A rematch or a saved game brings its own; a new game takes the form's.
+    options = { ...options, style: options.style ?? style() }
     if (promotion.open) promotion.close()
     if (over.open) over.close()
     reported = false

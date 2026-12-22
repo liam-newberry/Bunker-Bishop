@@ -1,10 +1,10 @@
+import { inStyle, type Style } from '../bot/style'
 import { Chess, castlingSide, normalizeMove } from 'chessops/chess'
 import { makeFen } from 'chessops/fen'
 import { makeSanAndPlay } from 'chessops/san'
 import { kingCastlesTo, makeSquare, makeUci, opposite, parseUci } from 'chessops/util'
 import type { Color, NormalMove } from 'chessops/types'
 import { pressureElo, reflex } from './human'
-import { inStyle, type Style } from '../bot/style'
 import type { Bot, GameRecord, ThinkTime, TimeControl } from '../types'
 
 export interface GameOptions {
