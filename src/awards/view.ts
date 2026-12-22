@@ -53,6 +53,9 @@ export function announce(list: Award[]) {
   note.className = 'award-note'
   note.setAttribute('role', 'status')
   note.innerHTML = `<span class="medal">${badge(list[0])}</span><div><small>${list.length > 1 ? `${list.length} new awards` : 'New award'}</small><b>${names}</b></div>`
+  // As a popover it shows above the game-over pop-up. Older systems draw it behind.
+  if ('popover' in note) note.popover = 'manual'
   document.body.append(note)
+  note.showPopover?.()
   setTimeout(() => note.remove(), 7000)
 }
