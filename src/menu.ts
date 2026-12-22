@@ -5,7 +5,7 @@ import { applySettings, CHOICES, showGuide } from './screens'
 import { setVolume, volume } from './sound'
 
 export interface MenuActions {
-  open: (screen: 'play' | 'saved' | 'import' | 'stats' | 'settings' | 'about') => void
+  open: (screen: 'play' | 'saved' | 'online' | 'improve' | 'explore' | 'import' | 'stats' | 'awards' | 'settings' | 'about') => void
   /** Presses a button on the screen that is showing, if it is there and usable. */
   press: (id: 'flip' | 'draw' | 'resign' | 'export' | 'newgame') => void
   /** A setting changed from the menu; redraw anything that shows it. */
@@ -72,7 +72,11 @@ export async function installMenu({ open, press, changed }: MenuActions) {
       submenu('View', [
         item('Play', () => open('play'), 'CmdOrCtrl+1'),
         item('Saved Games', () => open('saved'), 'CmdOrCtrl+2'),
-        item('Stats', () => open('stats'), 'CmdOrCtrl+3'), line(),
+        item('Online Games', () => open('online'), 'CmdOrCtrl+3'),
+        item('Improve', () => open('improve'), 'CmdOrCtrl+4'),
+        item('Analysis', () => open('explore'), 'CmdOrCtrl+5'),
+        item('Stats', () => open('stats'), 'CmdOrCtrl+6'),
+        item('Awards', () => open('awards'), 'CmdOrCtrl+7'), line(),
         ...choices.map((c) => Promise.resolve(c)),
         check('Letters and Numbers', () => getPref('coords') !== 'off', () => setPref('coords', getPref('coords') === 'off' ? 'on' : 'off')),
         line(), system('Fullscreen'),
