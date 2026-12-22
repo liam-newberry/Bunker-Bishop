@@ -1,0 +1,13 @@
+.practice .panel { align-content: start; }
+.practice [data-id='leave'] { justify-self: start; align-self: flex-start; }
+.practice small { color: var(--muted); font-size: 12px; font-weight: 600; }
+.practice h3 { margin: 0; font-size: 20px; }
+.practice p { margin: 0; }
+.practice .verdict { min-height: 3em; font-weight: 600; }
+.practice .verdict[data-tone='good'] { color: #4caf50; }
+[data-mode='Light'] .practice .verdict[data-tone='good'] { color: #2e7d32; }
+.practice .verdict[data-tone='bad'] { color: var(--error); }
+.practice .tools[hidden] { display: none; }
+.improve .practise { display: flex; align-items: center; gap: 14px; padding: 14px 18px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+.improve .practise p { flex: 1; }
+.improve .practise[hidden] { display: none; }
