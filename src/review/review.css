@@ -1,6 +1,6 @@
 .review { --board: min(calc(100vh - 172px), calc(100vw - 584px)); display: flex; gap: 12px; align-items: stretch; justify-content: center; }
 .review p { margin: 0; }
-.evalbar { position: relative; width: 20px; height: var(--board); margin-top: 48px; flex: none; background: #3a3835; border-radius: 8px; overflow: hidden; }
+.evalbar { position: relative; width: 20px; height: var(--board); margin-top: 56px; /* the player row above the board */ flex: none; background: #3a3835; border-radius: 8px; overflow: hidden; }
 .evalbar div { position: absolute; bottom: 0; width: 100%; height: 50%; background: #f1f0ee; }
 @media (prefers-reduced-motion: no-preference) {
   .evalbar div { transition: height 150ms ease-out; }

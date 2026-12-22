@@ -26,6 +26,7 @@ export function material(board: Board, color: Color) {
 /** The taken-pieces line under `color`'s name. Fixed names and numbers only, so safe as HTML. */
 export function takenHtml(board: Board, color: Color) {
   const { captured, lead } = material(board, color)
+  if (!captured.length && lead <= 0) return '' // the line folds away, which centers the name
   const enemy = opposite(color)
   // The board's own piece art; chessground styles it inside `.cg-wrap`.
   const pieces = captured.map((r) => `<piece class="${r} ${enemy}"></piece>`).join('')

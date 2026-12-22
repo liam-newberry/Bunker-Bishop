@@ -122,7 +122,7 @@ body.no-coords coords { display: none; }
 .cg-wrap coords.files { text-transform: none; }
 /* Second pass */
 .game .id, .review .id { justify-content: center; }
-.moves:empty { display: grid; place-items: center; }
+.moves:empty { display: flex; align-items: center; justify-content: center; }
 .moves:empty::before { content: 'Moves will appear here'; color: var(--muted); font-size: 13px; }
 
 /* Third pass */
