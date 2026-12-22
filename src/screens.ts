@@ -58,6 +58,7 @@ export function renderStats(root: HTMLElement, games: GameRecord[]) {
 /** Each choice in Settings: saved under `key`, shown as a data attribute of <body>. */
 export const CHOICES = [
   { key: 'mode', title: 'Appearance', options: ['Dark', 'Light'] },
+  { key: 'effects', title: 'Board effects', options: ['On', 'Off'] },
   { key: 'accent', title: 'Button color', options: ACCENTS.map((a) => a.name) },
   { key: 'board', title: 'Board', options: BOARDS.map((b) => b.name) },
   { key: 'pieces', title: 'Pieces', options: PIECE_SETS },
