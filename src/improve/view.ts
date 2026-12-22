@@ -2,6 +2,9 @@
 import { byPhase, clockTrouble, THEMES, TIPS, weaknesses, type Studied } from './lessons'
 import { readBook, type Book } from './store'
 import { run, sources, type Source } from './study'
+import { due, learned, puzzles, today, type Progress } from '../practice/puzzles'
+import { readProgress } from '../practice/store'
+import { mountPractice } from '../practice/view'
 import './improve.css'
 
 const BATCH = 10
@@ -70,11 +73,13 @@ function report(games: Studied[]): string {
 const percent = (share: number) => `${Math.round(share * 100)}%`
 const label = (phase: string) => phase[0].toUpperCase() + phase.slice(1)
 
-export function mountImprove(root: HTMLElement) {
+export function mountImprove(root: HTMLElement): () => void {
   let left = false
   let all: Source[] = []
   let book: Book = {}
   let loaded = false
+  let progress: Progress = {}
+  let closePractice: (() => void) | undefined
   root.innerHTML = `
     <div class="page improve">
       <h2>Improve</h2>
@@ -84,13 +89,14 @@ export function mountImprove(root: HTMLElement) {
         <span role="status"></span>
         <button data-id="halt" hidden>Stop</button>
       </div>
+      <div class="practise" data-id="practise" hidden><p></p><button class="primary">Practice your mistakes</button></div>
       <div data-id="report"></div>
     </div>`
   const el = <T extends HTMLElement>(id: string) => root.querySelector<T>(`[data-id="${id}"]`)!
   const todo = () => all.filter((s) => !book[s.key]).slice(0, BATCH)
 
   redraw = () => {
-    if (left) return
+    if (left || closePractice) return
     root.querySelector('[role=status]')!.textContent = status
     const next = todo().length
     const check = el<HTMLButtonElement>('check')
@@ -100,8 +106,9 @@ export function mountImprove(root: HTMLElement) {
     el('halt').hidden = !job
   }
   reload = async () => {
-    const [found, kept] = await Promise.all([sources(), readBook()])
-    if (left) return
+    const [found, kept, went] = await Promise.all([sources(), readBook(), readProgress()])
+    if (left || closePractice) return
+    progress = went
     all = found
     book = kept
     loaded = true
@@ -112,13 +119,37 @@ export function mountImprove(root: HTMLElement) {
         ? `From ${done.length} of your ${plural(all.length, 'game')}, newest first.`
         : 'Finds what your mistakes have in common. Each game takes up to half a minute, and you can keep using the app.'
     el('report').innerHTML = done.length ? report(done) : ''
+    drawPractice()
     redraw()
   }
+  /** Puzzles from the games still here. */
+  const mine = () => puzzles(Object.fromEntries(all.flatMap((s) => (book[s.key] ? [[s.key, book[s.key]]] : []))))
+  function drawPractice() {
+    const list = mine()
+    const ready = due(list, progress, today()).length
+    const known = learned(list, progress)
+    el('practise').hidden = !list.length
+    el('practise').querySelector('p')!.textContent =
+      (ready ? `${plural(ready, 'position')} from your own games, ready to try again.` : 'All done for today. Solved positions come back later.') + (known ? ` ${known} learned.` : '')
+    el('practise').querySelector('button')!.hidden = !ready
+  }
+  el('practise').querySelector('button')!.addEventListener('click', () => {
+    const list = due(mine(), progress, today())
+    if (!list.length) return
+    closePractice = mountPractice(root, list, progress, () => {
+      closePractice?.()
+      left = true
+      inner = mountImprove(root)
+    })
+  })
+  let inner: (() => void) | undefined
   el('check').addEventListener('click', () => loaded && void start(todo()))
   el('halt').addEventListener('click', () => job?.abort())
   redraw()
   reload().catch((error) => say(`Could not read your games: ${error instanceof Error ? error.message : error}`))
   return () => {
+    if (inner) return inner()
+    closePractice?.()
     left = true
     if (!job) status = ''
   }
