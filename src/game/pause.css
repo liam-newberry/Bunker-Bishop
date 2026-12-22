@@ -2,3 +2,5 @@
 .board.paused { background: var(--card); }
 .board.paused > * { visibility: hidden; }
 .board.paused::after { content: 'Paused'; position: absolute; inset: 0; display: grid; place-items: center; font-size: 30px; font-weight: 650; letter-spacing: -.5px; color: var(--muted); }
+/* Three to a row: Flip board, Offer draw and Pause. Resign stays apart, as it can't be undone. */
+.game .arrows.extra button { padding-inline: 4px; white-space: nowrap; }

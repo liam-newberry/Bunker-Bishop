@@ -89,11 +89,9 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
           <div class="arrows extra">
             <button data-id="flip">Flip board</button>
             <button data-id="draw">Offer draw</button>
-          </div>
-          <div class="arrows extra">
             <button data-id="pause">Pause</button>
-            <button data-id="resign">Resign</button>
           </div>
+          <button data-id="resign">Resign</button>
         </div>
       </div>
     </div>
