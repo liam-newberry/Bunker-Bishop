@@ -134,12 +134,14 @@ export function showGuide() {
 }
 
 /** The game as PGN text, to copy or to save as a file. */
-export function showExport(pgn: string, download: () => Promise<unknown>) {
+/** `noted` is the same game with its review written in, if there is one. */
+export function showExport(pgn: string, download: (text: string) => Promise<unknown>, noted?: string) {
   const box = document.createElement('dialog')
   box.className = 'export'
   box.innerHTML = `
     <h2>Export PGN</h2>
     <textarea readonly rows="10" aria-label="PGN text"></textarea>
+    <label class="check"${noted ? '' : ' hidden'}><input type="checkbox" /> With review notes</label>
     <div>
       <button class="primary" data-id="copy">Copy</button>
       <button data-id="download">Download</button>
@@ -149,14 +151,16 @@ export function showExport(pgn: string, download: () => Promise<unknown>) {
   const text = box.querySelector('textarea')!
   text.value = pgn // as a value, never HTML: names can come from a file
   const say = (message: string) => (box.querySelector('p')!.textContent = message)
+  const notes = box.querySelector('input')!
+  notes.addEventListener('change', () => (say(''), (text.value = (notes.checked && noted) || pgn)))
   box.querySelector('[data-id="copy"]')!.addEventListener('click', () =>
-    copyText(pgn).then(
+    copyText(text.value).then(
       () => say('Copied.'),
       () => (text.select(), say('Could not copy. The text is selected: press Command-C.')),
     ),
   )
   box.querySelector('[data-id="download"]')!.addEventListener('click', () =>
-    download().then(
+    download(text.value).then(
       (saved) => say(saved ? 'Saved.' : ''),
       (error) => say(`Could not save: ${error}`),
     ),

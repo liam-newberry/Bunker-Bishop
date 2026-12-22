@@ -131,8 +131,8 @@ export async function openGame() {
   return fromPgn(await readTextFile(path))
 }
 
-export async function exportGame(game: GameRecord) {
+export async function exportGame(game: GameRecord, text = toPgn(game)) {
   const path = await save({ filters: PGN, defaultPath: `bunker-bishop-${game.date}.pgn` })
-  if (path) await writeTextFile(path, toPgn(game))
+  if (path) await writeTextFile(path, text)
   return !!path // false if the user cancelled
 }

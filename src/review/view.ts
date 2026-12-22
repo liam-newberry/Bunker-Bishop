@@ -448,6 +448,7 @@ export function mountReview(
         return item
       }),
     )
+    root.dispatchEvent(new CustomEvent('reviewed', { detail: reviewed, bubbles: true }))
     if (reviewed.length) show(-1)
     else el('status').textContent = 'No moves to review'
   }

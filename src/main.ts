@@ -8,6 +8,7 @@ import { mySide, outcome, recent, summarise, timeLabel } from './saved'
 import { applySettings, renderSettings, renderStats, showExport, showGuide } from './screens'
 import { playMove, setVolume, volume } from './sound'
 import { createStockfish } from './review/engine'
+import { annotatedPgn } from './review/annotate'
 import { icon } from './review/icons'
 import { createReview } from './review/review'
 import { mountReview } from './review/view'
@@ -91,12 +92,17 @@ function mark(id: string) {
   }
 }
 
+/** The finished review on screen, for the export. */
+let graded: ReviewedMove[] | undefined
+other.addEventListener('reviewed', (event) => (graded = (event as CustomEvent<ReviewedMove[]>).detail))
+
 function review(game: GameRecord, name = fileOf(game)) {
   show('other')
   const exporter = document.createElement('button')
   exporter.textContent = 'Export PGN'
   exporter.dataset.id = 'export'
-  exporter.addEventListener('click', () => showExport(toPgn(game), () => exportGame(game)))
+  graded = undefined
+  exporter.addEventListener('click', () => showExport(toPgn(game), (text) => exportGame(game, text), graded && annotatedPgn(game, graded)))
   const body = document.createElement('div')
   other.append(body)
   leave = mountReview(body, game, (reviewed) =>
