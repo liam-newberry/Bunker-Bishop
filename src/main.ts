@@ -19,6 +19,7 @@ import { createStockfish } from './review/engine'
 import { annotatedPgn } from './review/annotate'
 import { icon } from './review/icons'
 import { mountOnline } from './online/view'
+import { mountImprove } from './improve/view'
 import { createReview } from './review/review'
 import { DEPTHS } from './review/store'
 import { mountReview } from './review/view'
@@ -40,6 +41,7 @@ app.innerHTML = `
       <button data-id="play">${glyph('M7 5l12 7-12 7z')} Play</button>
       <button data-id="saved">${glyph('M6 4h12v16l-6-4-6 4z')} Saved games</button>
       <button data-id="online">${glyph('M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18')} Online games</button>
+      <button data-id="improve">${glyph('M12 3v3M12 18v3M3 12h3M18 12h3M12 8a4 4 0 100 8 4 4 0 000-8z')} Improve</button>
       <button data-id="import">${glyph('M12 4v11M7 10l5 5 5-5M5 20h14')} Import PGN…</button>
       <button data-id="explore">${glyph('M11 4a7 7 0 100 14 7 7 0 000-14zM16 16l5 5M11 8v6M8 11h6')} Analysis</button>
       <button data-id="last" hidden>${glyph('M4 20V11M12 20V4M20 20v-6')} Last game</button>
@@ -411,6 +413,13 @@ function online() {
     other.querySelector('.report')!.prepend(back)
   })
 }
+
+el('improve').addEventListener('click', () => {
+  say('')
+  show('other')
+  mark('improve')
+  leave = mountImprove(other)
+})
 
 const keep = (game: GameRecord) => attempt('Could not save the game', () => saveGame(game))
 

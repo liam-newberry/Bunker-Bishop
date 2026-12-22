@@ -13,6 +13,12 @@ function endgame(fen: string) {
   for (const ch of fen.split(' ')[0].toLowerCase()) total += POINTS[ch] ?? 0
   return total <= ENDGAME_POINTS
 }
+export const PHASES = ['opening', 'middlegame', 'endgame'] as const
+export type Phase = (typeof PHASES)[number]
+
+/** Which part of the game move number `i` belongs to, from the position before it. */
+export const phaseOf = (fenBefore: string, i: number): Phase => (i < OPENING_PLIES ? 'opening' : endgame(fenBefore) ? 'endgame' : 'middlegame')
+
 const cap = (cp: number) => Math.max(-1000, Math.min(1000, cp))
 const average = (list: number[]) => list.reduce((a, b) => a + b, 0) / list.length
 
