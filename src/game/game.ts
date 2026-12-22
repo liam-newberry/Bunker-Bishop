@@ -14,6 +14,7 @@ export interface GameOptions {
   botElo: number
   timeControl: TimeControl
   style?: Style // the bot's personality; plain human play if missing
+  rated?: { name: string; rating: number } // your opponent's name, and your Elo as it starts
   coach?: boolean // comments, hints and take-backs; never timed
 }
 

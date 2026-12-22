@@ -2,13 +2,15 @@
 import { DEPTHS } from './review/store'
 import { copyText } from './clipboard'
 import { getPref, setPref } from './prefs'
+import type { Ledger } from './rated/rating'
+import { renderRated } from './rated/view'
 import type { Entry } from './stats/breakdown'
 import { renderBreakdown } from './stats/breakdownView'
 import { history, totals, type Played } from './stats/stats'
 import { ACCENTS, BOARDS, PIECE_SETS, themeCss } from './themes/themes'
 
-/** One line: your estimated rating after each game. */
-function chart(played: Played[]) {
+/** One line: your rating after each game. */
+export function chart(played: Played[], label = 'Your estimated rating after each game') {
   const ratings = played.map((p) => p.rating)
   const low = Math.floor((Math.min(...ratings) - 20) / 100) * 100
   const high = Math.ceil((Math.max(...ratings) + 20) / 100) * 100
@@ -23,22 +25,24 @@ function chart(played: Played[]) {
       return `<g><circle class="hit" cx="${x(i)}" cy="${y(p.rating)}" r="10"/><circle class="dot" cx="${x(i)}" cy="${y(p.rating)}" r="${played.length > 60 ? 0 : 4}"/><title>${tip}</title></g>`
     })
     .join('')
-  return `<svg class="chart" viewBox="0 0 620 190" role="img" aria-label="Your estimated rating after each game">
+  return `<svg class="chart" viewBox="0 0 620 190" role="img" aria-label="${label}">
     ${grid}<polyline points="${ratings.map((r, i) => `${x(i)},${y(r)}`).join(' ')}"/>${dots}</svg>`
 }
 
-export function renderStats(root: HTMLElement, entries: Entry[]) {
+export function renderStats(root: HTMLElement, entries: Entry[], ledger?: Ledger) {
   const played = history(entries.map((e) => e.game))
   if (!played.length) {
     root.innerHTML = '<div class="page"><h2>Your stats</h2><p>Finish a game against the bot to see stats.</p></div>'
+    renderRated(root.querySelector('.page')!, ledger)
     return
   }
   const all = totals(played)
   const tile = (label: string, value: number) => `<div class="tile"><b>${value}</b>${label}</div>`
-  const bots = [...new Set(played.map((p) => p.botElo))].sort((a, b) => a - b)
+  const near = (p: Played) => Math.round(p.botElo / 100) * 100 // rated games are played at any number
+  const bots = [...new Set(played.map(near))].sort((a, b) => a - b)
   const rows = bots
     .map((elo) => {
-      const t = totals(played.filter((p) => p.botElo === elo))
+      const t = totals(played.filter((p) => near(p) === elo))
       return `<tr><th>Bot ${elo}</th><td>${t.games}</td><td>${t.wins}</td><td>${t.draws}</td><td>${t.losses}</td></tr>`
     })
     .join('')
@@ -52,9 +56,10 @@ export function renderStats(root: HTMLElement, entries: Entry[]) {
       <h3>Estimated rating, game by game</h3>
       ${chart(played)}
       <p class="quiet">An estimate from your results against the bot, not an official rating.</p>
-      <table><tr><th></th><th>Games</th><th>Won</th><th>Drew</th><th>Lost</th></tr>${rows}</table>
+      <table><tr><th>To the nearest 100</th><th>Games</th><th>Won</th><th>Drew</th><th>Lost</th></tr>${rows}</table>
     </div>`
   const mine = entries.filter((e) => history([e.game]).length)
+  renderRated(root.querySelector('.page')!, ledger)
   renderBreakdown(root.querySelector('.page')!, mine)
 }
 
