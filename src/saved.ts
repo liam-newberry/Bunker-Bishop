@@ -1,8 +1,12 @@
 // What the saved-games list shows about a game. No DOM.
+import { INITIAL_BOARD_FEN } from 'chessops/fen'
 import type { GameRecord, ReviewedMove, TimeControl } from './types'
 
 export type Outcome = 'win' | 'loss' | 'draw'
 export interface Summary { accuracy?: number; opening?: string }
+
+/** Whether a game began at the usual start. Games from a position don't count in your results. */
+export const fromStart = ({ moves }: GameRecord) => !moves[0]?.fenBefore || moves[0].fenBefore.startsWith(INITIAL_BOARD_FEN)
 
 /** Which side you played (the saved name is "You"), or nothing for an imported game. */
 export const mySide = ({ white, black }: GameRecord) => (white === 'You' ? 'white' : black === 'You' ? 'black' : undefined)
@@ -38,4 +42,4 @@ export function summarise(game: GameRecord, reviewed: ReviewedMove[]): Summary {
 
 /** Wins, draws and losses of the newest games, newest first. */
 export const recent = (newestFirst: GameRecord[], count = 10) =>
-  newestFirst.flatMap((g) => outcome(g) ?? []).slice(0, count)
+  newestFirst.flatMap((g) => (fromStart(g) && outcome(g)) || []).slice(0, count)

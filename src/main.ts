@@ -351,6 +351,13 @@ const play = mountGame(el('game'), {
     check(game)
   },
 })
+// The review asks for this with the position on its board.
+other.addEventListener('playfrom', (event) => {
+  const problem = play.playFrom((event as CustomEvent<string>).detail)
+  if (problem) return say(problem)
+  say('')
+  show('game')
+})
 mark('play')
 el('play').addEventListener('click', () => (say(''), show('game')))
 el('import').addEventListener('click', importPgn)

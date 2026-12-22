@@ -1,4 +1,5 @@
 // What the saved games say about you. No DOM.
+import { fromStart } from '../saved'
 import type { GameRecord } from '../types'
 
 export interface Played {
@@ -11,10 +12,11 @@ export interface Played {
 /** Finished games against the bot, oldest first, with a running Elo estimate. */
 export function history(newestFirst: GameRecord[]): Played[] {
   let rating: number | undefined
-  return [...newestFirst].reverse().flatMap(({ white, black, result, date, moves }) => {
+  return [...newestFirst].reverse().flatMap((game) => {
+    const { white, black, result, date, moves } = game
     const color = white === 'You' ? 'white' : black === 'You' ? 'black' : undefined
     const bot = color && /^Bot \((\d+)\)$/.exec(color === 'white' ? black : white)
-    if (!bot || result === '*' || !moves.length) return []
+    if (!bot || result === '*' || !moves.length || !fromStart(game)) return []
     const botElo = Number(bot[1])
     const score = result === '1/2-1/2' ? 0.5 : (result === '1-0') === (color === 'white') ? 1 : 0
     // Start level with the first bot faced, then move as Elo does (K = 40).

@@ -63,6 +63,7 @@ export function mountReview(
           <button data-id="key" disabled>Next key moment</button>
           <button data-id="follow" disabled>Show follow-up</button>
           <button data-id="flip">Flip board</button>
+          <button data-id="play-from" disabled title="Play this position against the bot">Play from here</button>
           <button data-id="copy-moves">Copy moves</button>
           <button data-id="copy-position">Copy position</button>
         </div>
@@ -113,6 +114,7 @@ export function mountReview(
       movable: { color: pos.turn, dests: chessgroundDests(pos) as Map<Key, Key[]> },
     })
     taken(next)
+    ;(el('play-from') as HTMLButtonElement).disabled = !results.length || pos.isEnd()
   }
 
   /** `cp` is from White's side. */
@@ -492,6 +494,7 @@ export function mountReview(
       (error) => (el('status').textContent = String(error)),
     )
   el('copy-moves').addEventListener('click', () => copy('Moves', () => toPgn(game)))
+  el('play-from').addEventListener('click', () => root.dispatchEvent(new CustomEvent('playfrom', { detail: fen, bubbles: true })))
   el('copy-position').addEventListener('click', () => copy('Position', () => fen))
 
   review(game, (done, total) => {
