@@ -70,6 +70,7 @@ export function mountReview(
           <button data-id="skip" hidden>Next mistake</button>
           <button data-id="key" disabled>Next key moment</button>
           <button data-id="follow" disabled>Show follow-up</button>
+          <button data-id="auto" disabled>Auto-play</button>
           <button data-id="flip">Flip board</button>
           <button data-id="play-from" disabled title="Play this position against the bot">Play from here</button>
           <button data-id="copy-moves">Copy moves</button>
@@ -388,6 +389,31 @@ export function mountReview(
     })
   }
 
+  /** Steps through the game by itself, until the end or until you do something else. */
+  let auto: ReturnType<typeof setInterval> | undefined
+  function stopAuto() {
+    clearInterval(auto)
+    auto = undefined
+    el('auto').textContent = 'Auto-play'
+  }
+  function startAuto() {
+    let at = current >= results.length - 1 ? -1 : current // from the end, start over
+    const next = () => {
+      if (closed) return clearInterval(auto)
+      if (globalThis.speechSynthesis?.speaking) return // let the coach finish
+      show(++at)
+      if (at >= results.length - 1) stopAuto()
+    }
+    auto = setInterval(() => {
+      const busy = current !== at || trying || retry || followed || document.querySelector('dialog[open]')
+      if (busy) stopAuto()
+      else next()
+    }, 1500)
+    el('auto').textContent = 'Stop'
+    if (at < 0 && current >= 0) show(-1)
+    else next()
+  }
+
   const KEYS: Record<string, () => number> = {
     ArrowLeft: () => current - 1,
     ArrowRight: () => current + 1,
@@ -466,6 +492,7 @@ export function mountReview(
     ;(el('start') as HTMLButtonElement).disabled = !reviewed.length
     ;(el('retry') as HTMLButtonElement).disabled = !mistakes().length
     ;(el('follow') as HTMLButtonElement).disabled = !reviewed.length
+    ;(el('auto') as HTMLButtonElement).disabled = !reviewed.length
     ;(el('key') as HTMLButtonElement).disabled = !reviewed.some((m) => ['brilliant', 'great', 'mistake', 'miss', 'blunder'].includes(m.cls))
 
     el('moves').replaceChildren(
@@ -496,6 +523,7 @@ export function mountReview(
   })
 
   el('flip').addEventListener('click', () => flip())
+  el('auto').addEventListener('click', () => (auto ? stopAuto() : startAuto()))
   el('key').addEventListener('click', nextKey)
   el('follow').addEventListener('click', () => void followUp().catch(lost))
   el('retry').addEventListener('click', () => {
