@@ -20,8 +20,8 @@ import './explore.css'
 /** Kept while the app is open, so a look at another screen loses nothing. */
 const tree = createTree()
 
-/** Call the returned function before removing it. */
-export function mountExplore(root: HTMLElement) {
+/** `importPgn` asks for a file and reviews it. Call the returned function before removing it. */
+export function mountExplore(root: HTMLElement, importPgn: () => void) {
   root.innerHTML = `
     <div class="review explore">
       <div class="evalbar" data-id="evalbar" aria-hidden="true"><div data-id="fill"></div><span data-id="score"></span></div>
@@ -31,6 +31,7 @@ export function mountExplore(root: HTMLElement) {
         <div class="player"><span class="avatar">W</span><span class="id"><span class="name">White</span><span class="material" data-id="white-material"></span></span></div>
       </div>
       <div class="panel report">
+        <button class="import" data-id="import">Import PGN…</button>
         <p class="status" data-id="status" role="status"></p>
         <p class="opening" data-id="name"></p>
         <p data-id="line"></p>
@@ -143,6 +144,7 @@ export function mountExplore(root: HTMLElement) {
     go(to)
   }
   document.addEventListener('keydown', onKey)
+  el('import').addEventListener('click', importPgn)
   el('back').addEventListener('click', () => go(tree.at - 1))
   el('forward').addEventListener('click', () => go(tree.at + 1))
   el('arrow').addEventListener('change', () => void look(tree.now.fen))
