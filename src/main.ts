@@ -4,6 +4,8 @@ import { toPgn } from './pgn/pgn'
 import { mountGame } from './game/view'
 import { adopt, deleteGame, exportGame, fileOf, listGames, marked, openGame, saveGame, setMark, setSummary, settled, summaries, type Mark } from './library'
 import { getPref } from './prefs'
+import { ANY, pick } from './filters/filters'
+import { filter, filterMenus } from './filters/view'
 import { mySide, outcome, recent, summarise, timeLabel } from './saved'
 import { applySettings, renderSettings, renderStats, showExport, showGuide } from './screens'
 import { playMove, setVolume, volume } from './sound'
@@ -168,9 +170,10 @@ async function saved() {
   }
 
   function draw() {
-    const shown = games.filter(
+    const shown = pick(games, filter, details).filter(
       (g) => (!favoritesOnly || starred.has(g.name)) && (!brilliantOnly || brilliant.has(g.name)) && found(g),
     )
+    menus.count(shown.length)
     list.replaceChildren(
       ...shown.map((entry) => {
         const item = document.createElement('li')
@@ -241,10 +244,12 @@ async function saved() {
       }),
     )
     if (!shown.length)
-      list.textContent = search.value.trim() ? 'No games match.' : brilliantOnly
+      list.textContent = search.value.trim() || filter.result !== ANY.result || filter.bot !== ANY.bot ? 'No games match.' : brilliantOnly
         ? 'No brilliant moves found yet. Finished and reviewed games are checked.'
         : favoritesOnly ? 'No favorites yet.' : 'No saved games yet.'
   }
+  const menus = filterMenus(games, draw)
+  if (games.length) filters.after(menus.row)
   // The newest ten finished games against the bot (coached games don't count, as in Stats).
   const lately = recent(games.flatMap((g) => (g.game && !coachedNames.has(g.name) ? [g.game] : [])))
   if (lately.length) {
