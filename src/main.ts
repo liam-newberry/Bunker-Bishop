@@ -24,6 +24,8 @@ import { createReview } from './review/review'
 import { DEPTHS } from './review/store'
 import { createRated } from './rated/rated'
 import { readLedger, writeLedger } from './rated/store'
+import { mountPuzzles, renderPuzzleStats } from './puzzles/view'
+import { readPuzzles } from './puzzles/store'
 import { mountReview } from './review/view'
 import { thinkTime } from './timing/timing'
 import type { GameRecord, ReviewedMove } from './types'
@@ -41,6 +43,7 @@ app.innerHTML = `
     <div class="brand">${glyph('M6 21h12M8 18h8M9 18c-4-4-2-9 3-13 5 4 7 9 3 13M12 5V3M10.5 12.5l3-3')} <span>Bunker Bishop<small>Offline chess</small></span></div>
     <nav>
       <button data-id="play">${glyph('M7 5l12 7-12 7z')} Play</button>
+      <button data-id="puzzles">${glyph('M9 5a2.5 2.5 0 015 0h5v5a2.5 2.5 0 010 5v5H5v-5a2.5 2.5 0 000-5V5z')} Puzzles</button>
       <button data-id="saved">${glyph('M6 4h12v16l-6-4-6 4z')} Saved games</button>
       <button data-id="online">${glyph('M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18')} Online games</button>
       <button data-id="improve">${glyph('M12 3v3M12 18v3M3 12h3M18 12h3M12 8a4 4 0 100 8 4 4 0 000-8z')} Improve</button>
@@ -361,8 +364,10 @@ async function stats() {
   const coached = await marks('coached') // hints and take-backs would flatter the rating
   const details = await summaries().catch(() => ({}) as Awaited<ReturnType<typeof summaries>>)
   await rated.refresh().catch((error) => say(`Could not load your Elo: ${error}`))
+  const solved = await readPuzzles().catch((error) => void say(`Could not load your puzzle Elo: ${error}`))
   if (here !== screen) return
   renderStats(other, games.flatMap((g) => (g.game && !coached.has(g.name) ? [{ game: g.game, summary: details[g.name] }] : [])), rated.ledger)
+  renderPuzzleStats(other.querySelector('.page')!, solved)
 }
 
 /** The awards as the saved games stand now. */
@@ -417,7 +422,7 @@ function about() {
       <p>It comes with ABSOLUTELY NO WARRANTY. You may share and change it under that license.</p>
       <p>Everything runs on this computer. The app goes online only when you ask for your games from Chess.com or Lichess.</p>
       <p>Source code: <code>https://github.com/liam-newberry/Bunker-Bishop</code></p>
-      <p>Bot: Maia-3 by the University of Toronto CSSLab. Review: Stockfish. Board: chessground and chessops by Lichess and Niklas Fiekas. Pieces: Colin M.L. Burnett.</p>
+      <p>Bot: Maia-3 by the University of Toronto CSSLab. Review: Stockfish. Board: chessground and chessops by Lichess and Niklas Fiekas. Pieces: Colin M.L. Burnett. Puzzles: Lichess and its players.</p>
       <h3>Licenses</h3>
       <pre data-id="licenses">Loading…</pre>
     </div>`
@@ -441,6 +446,13 @@ function online() {
     other.querySelector('.report')!.prepend(back)
   })
 }
+
+el('puzzles').addEventListener('click', () => {
+  say('')
+  show('other')
+  mark('puzzles')
+  leave = mountPuzzles(other)
+})
 
 el('improve').addEventListener('click', () => {
   say('')
