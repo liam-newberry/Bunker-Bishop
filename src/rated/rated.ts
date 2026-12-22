@@ -1,7 +1,7 @@
 // Keeps your Elo as rated games are played. No DOM.
 import type { GameRecord } from '../types'
 import { outcome } from '../saved'
-import { playable, settle, START, type Entry, type Ledger, type Pending } from './rating'
+import { clockOf, playable, settle, START, type Entry, type Ledger, type Pending } from './rating'
 
 export interface Files {
   read: () => Promise<Ledger | undefined>
@@ -65,7 +65,7 @@ export function createRated(files: Files) {
       const file = files.fileOf(game)
       const mine = game.white === 'You' ? 'w' : 'b'
       if (!ledger || ledger.pending || !file || !game.moves.some((m) => m.fenBefore.split(' ')[1] === mine)) return
-      keep({ ...ledger, pending: { file, opponent, botElo, date: game.date } })
+      keep({ ...ledger, pending: { file, opponent, botElo, date: game.date, clock: clockOf(game.timeControl) } })
     },
     /** The rating change, or nothing if you never moved. */
     finished: (game: GameRecord) => end(SCORE[outcome(game) ?? 'loss']),

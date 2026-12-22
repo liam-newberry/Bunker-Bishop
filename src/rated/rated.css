@@ -1,7 +1,11 @@
 .fields { display: contents; }
 .card .about { color: var(--muted); line-height: 1.4; margin-top: -8px; }
-.elo { display: grid; justify-items: center; gap: 2px; padding: 14px; background: var(--inset); border: 1px solid var(--line); border-radius: 12px; color: var(--muted); }
-.elo b { font-size: 40px; line-height: 1.1; letter-spacing: -1px; color: var(--gold-ink); font-variant-numeric: tabular-nums; }
+.elo { display: grid; grid-template-columns: repeat(3, 1fr); justify-items: center; gap: 6px; padding: 12px; background: var(--inset); border: 1px solid var(--line); border-radius: 12px; color: var(--muted); }
+.elo span { display: grid; justify-items: center; font-size: 13px; }
+.elo small { grid-column: 1 / -1; }
+.elo b { font-size: 24px; line-height: 1.2; color: var(--muted); font-variant-numeric: tabular-nums; }
+.elo .on, .elo .on b { color: var(--gold-ink); }
+.elo .on b { font-size: 34px; line-height: 1; }
 .over .change { margin: 0 0 14px; font-size: 15px; }
 .over .change b { font-size: 24px; color: var(--text); font-variant-numeric: tabular-nums; }
 .up, .change.up span { color: #5fbf64; font-weight: 700; }

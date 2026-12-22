@@ -1,14 +1,26 @@
 // Your Elo, and who you get to play. No DOM, no files.
+import { clockKind } from '../saved'
 import type { Played } from '../stats/stats'
+import type { TimeControl } from '../types'
 
-export interface Entry extends Played { opponent: string; change: number }
+/** Each has an Elo of its own. */
+export const CLOCKS = ['Bullet', 'Blitz', 'Rapid'] as const
+export type Clock = (typeof CLOCKS)[number]
+/** Anything longer counts as Rapid. */
+export const clockOf = (control: TimeControl): Clock => CLOCKS.find((c) => c === clockKind(control)) ?? 'Rapid'
+
+export interface Entry extends Played { opponent: string; change: number; clock?: Clock } // no clock in files from before each had its own Elo
 /** A rated game you have moved in and not finished. `file` is where it is saved. */
-export interface Pending { file: string; opponent: string; botElo: number; date: string }
+export interface Pending { file: string; opponent: string; botElo: number; date: string; clock?: Clock }
+/** `rating` is where a clock you haven't played yet starts. */
 export interface Ledger { rating: number; games: Entry[]; pending?: Pending }
 
 export const START = 1200
 const [LOWEST, HIGHEST] = [600, 2600] // what the bot can play at
 export const playable = (elo: number) => Math.max(LOWEST, Math.min(HIGHEST, Math.round(elo)))
+
+export const gamesOf = ({ games }: Ledger, clock?: Clock) => games.filter((g) => g.clock === clock)
+export const ratingOf = (ledger: Ledger, clock?: Clock) => gamesOf(ledger, clock).pop()?.rating ?? ledger.rating
 
 /** How much one game can move you: a lot at first, so you soon reach your level. */
 const swing = (games: number) => (games < 10 ? 64 : games < 30 ? 32 : 20)
@@ -23,11 +35,13 @@ export function change(mine: number, theirs: number, score: Played['score'], gam
 
 /** The ledger after its unfinished game ends this way. */
 export function settle(ledger: Ledger, score: Played['score']): Ledger {
-  const { pending, rating, games } = ledger
+  const { pending, games } = ledger
   if (!pending) return ledger
-  const by = change(rating, pending.botElo, score, games.length)
-  const entry: Entry = { date: pending.date, botElo: pending.botElo, opponent: pending.opponent, score, change: by, rating: rating + by }
-  return { rating: entry.rating, games: [...games, entry] }
+  const { clock } = pending
+  const rating = ratingOf(ledger, clock)
+  const by = change(rating, pending.botElo, score, gamesOf(ledger, clock).length)
+  const entry: Entry = { date: pending.date, botElo: pending.botElo, opponent: pending.opponent, score, change: by, rating: rating + by, ...(clock && { clock }) }
+  return { rating: clock ? ledger.rating : entry.rating, games: [...games, entry] }
 }
 
 /** Usually within 50 points of you, never over 100 unless you are off the bot's scale. */
