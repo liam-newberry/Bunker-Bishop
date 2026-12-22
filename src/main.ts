@@ -75,16 +75,23 @@ const note = async (name: string | undefined, game: GameRecord, reviewed: Review
 // Finished games are reviewed quietly, one at a time, so the filter knows about them.
 const background = createReview()
 let checking: Promise<unknown> = Promise.resolve()
+let busy: string | undefined // the game being reviewed quietly
+let onScreen: string | undefined // the game whose review is open, which does the same work
 function check(game: GameRecord, name = fileOf(game)) {
   checking = checking
     .then(async () => {
       const found = await savedReview(game)
+      if (!found && name && name === onScreen) return // checked again once that screen closes
+      busy = name
       const reviewed = found ?? (await background.review(game, () => {}))
       if (!found) await keepReview(game, reviewed, DEPTHS.Normal)
       await note(name, game, reviewed)
     })
-    .catch((error) => say(`Could not check the game: ${error}`))
+    .catch((error) => name && name === onScreen || say(`Could not check the game: ${error}`))
+    .finally(() => (busy = undefined))
 }
+/** Some awards depend on a review, so look once it is done. */
+const checkAwards = () => (checking = checking.then(async () => announce(fresh(await currentAwards()))).catch(() => {}))
 
 const say = (text: string) => (el('message').textContent = text)
 
@@ -126,16 +133,29 @@ function review(game: GameRecord, name = fileOf(game)) {
   exporter.addEventListener('click', () => showExport(toPgn(game), (text) => exportGame(game, text), graded && annotatedPgn(game, graded)))
   const body = document.createElement('div')
   other.append(body)
-  leave = mountReview(
+  // The same game under quiet review: this screen takes over, instead of both doing the work.
+  onScreen = name
+  if (name && busy === name) background.cancel()
+  const close = mountReview(
     body,
     game,
     (reviewed, depth) =>
       attempt('Could not save the review', async () => {
         await keepReview(game, reviewed, depth)
         await note(name, game, reviewed)
+        void checkAwards()
       }),
     (depth) => savedReview(game, depth),
   )
+  leave = () => {
+    close()
+    onScreen = undefined
+    // Left before it was done: finish it quietly. Otherwise the kept review is found at once.
+    if (name && !graded && mySide(game) && game.result !== '*') {
+      check(game, name)
+      void checkAwards()
+    }
+  }
   body.querySelector('.report')!.append(exporter)
 }
 
@@ -463,8 +483,7 @@ const play = mountGame(el('game'), {
     setTimeout(match.refresh) // once this game is on its way to disk
     keep(game)
     check(game)
-    // Some awards depend on the review, so look once it is done.
-    checking = checking.then(async () => announce(fresh(await currentAwards()))).catch(() => {})
+    void checkAwards()
   },
 })
 // The review asks for this with the position on its board.

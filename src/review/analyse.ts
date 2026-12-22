@@ -31,9 +31,11 @@ export const accuracy = (winDrop: number) =>
 const key = (fen: string) => fen.split(' ').slice(0, 4).join(' ')
 const position = (fen: string) => Chess.fromSetup(parseFen(fen).unwrap()).unwrap()
 
+type Searcher = Pick<Engine, 'evaluate'>
+
 export async function analyse(
   game: GameRecord,
-  engine: Pick<Engine, 'evaluate'>,
+  engine: Searcher | Searcher[], // several share the work
   onProgress: (done: number, total: number) => void,
 ): Promise<ReviewedMove[]> {
   if (!game.moves.length) return []
@@ -46,18 +48,32 @@ export async function analyse(
   const final = fens[fens.length - 1]
   const drawn = fens.filter((f) => key(f) === key(final)).length >= 3 || last.halfmoves >= 100
 
-  const search = async (i: number, depth?: number): Promise<Evaluation> => {
+  const engines = [engine].flat()
+  /**
+   * Searches these positions, each engine taking one unbroken stretch: an engine remembers what it
+   * saw in the positions before, which makes the next one quicker and the scores steadier.
+   */
+  const searchAll = async (wanted: number[], depth?: number, onEach = () => {}) => {
+    const found = new Map<number, Evaluation>()
+    const size = Math.ceil(wanted.length / engines.length)
+    await Promise.all(engines.map(async (e, n) => {
+      for (const i of wanted.slice(n * size, (n + 1) * size)) {
+        found.set(i, await search(e, i, depth))
+        onEach()
+      }
+    }))
+    return found
+  }
+  const search = async (engine: Searcher, i: number, depth?: number): Promise<Evaluation> => {
     const pos = position(fens[i])
     // A finished position needs no search: mated, or drawn.
     if (pos.isEnd()) return { cp: pos.isCheckmate() ? -MATE : 0, best: '' }
     if (drawn && i === fens.length - 1) return { cp: 0, best: '' }
     return engine.evaluate(fens[i], depth)
   }
-  const evaluations: Evaluation[] = []
-  for (const i of fens.keys()) {
-    evaluations.push(await search(i))
-    onProgress(evaluations.length, fens.length)
-  }
+  let done = 0
+  const quick = await searchAll([...fens.keys()], undefined, () => onProgress(++done, fens.length))
+  const evaluations = fens.map((_, i) => quick.get(i)!)
 
   // Brilliant moves are rare and easy to get wrong, so moves that might be one get a deeper look.
   // The deeper answers are used for that move alone: mixing depths between neighbours would
@@ -80,20 +96,19 @@ export async function analyse(
     return Math.max(sacrificed(pos, played, evaluations[i + 1].pv), offered(pos, played, evaluations[i + 1].pv))
   }
   candidates.sort((a, b) => size(b) - size(a) || loss(a) - loss(b))
-  // A position between two candidate moves is searched once.
-  const looker = (depth: number) => {
-    const looked = new Map<number, Evaluation>()
-    return async (i: number) => looked.get(i) ?? (looked.set(i, await search(i, depth)), looked.get(i)!)
+  const lookAgain = async (moves: number[], depth: number) => {
+    // A position between two of the moves is searched once.
+    const found = await searchAll([...new Set(moves.flatMap((i) => [i, i + 1]))], depth)
+    for (const i of moves) deep.set(i, [found.get(i)!, found.get(i + 1)!])
   }
-  const look = looker(DEEP)
-  for (const i of candidates.slice(0, MAX_DEEP)) deep.set(i, [await look(i), await look(i + 1)])
-
-  const again = looker(SECOND)
-  for (const [i, move] of game.moves.entries()) {
+  const doubtful = (i: number) => {
     const [before, after] = [evaluations[i], evaluations[i + 1]]
-    const settled = move.uci === before.best || winPercent(-after.cp) >= 87 || winPercent(before.cp) <= 8
-    if (!deep.has(i) && !settled && loss(i) >= DOUBT[0] && loss(i) < DOUBT[1]) deep.set(i, [await again(i), await again(i + 1)])
+    const settled = game.moves[i].uci === before.best || winPercent(-after.cp) >= 87 || winPercent(before.cp) <= 8
+    return !settled && loss(i) >= DOUBT[0] && loss(i) < DOUBT[1]
   }
+  const first = candidates.slice(0, MAX_DEEP)
+  await lookAgain(first.sort((a, b) => a - b), DEEP)
+  await lookAgain([...game.moves.keys()].filter((i) => !first.includes(i) && doubtful(i)), SECOND)
 
   let inBook = true
   let previousDrop = 0

@@ -116,6 +116,18 @@ describe('labels', () => {
     expect(classify(swap)).toBe('best')
   })
 
+  it('shares the work between engines, each taking one stretch of the game', async () => {
+    const game = fromUci(['a2a3', 'a7a6', 'h2h3', 'h7h6', 'b2b3', 'b7b6'])
+    const asked: string[][] = [[], [], []]
+    const engines = asked.map((mine) => ({ evaluate: async (fen: string) => (mine.push(fen), { cp: 0, best: 'x' }) }))
+    const progress: number[] = []
+    const reviewed = await analyse(game, engines, (done) => progress.push(done))
+    expect(reviewed).toHaveLength(6)
+    expect(asked.map((mine) => mine.length)).toEqual([3, 3, 1])
+    expect(asked.flat().slice(0, 6)).toEqual(game.moves.map((m) => m.fenBefore))
+    expect(progress).toEqual([1, 2, 3, 4, 5, 6, 7])
+  })
+
   it('looks again before calling a move a blunder', async () => {
     // The quick search says 2. h3 loses a lot; the deeper one says it is fine.
     const game = fromUci(['a2a3', 'a7a6', 'h2h3', 'h7h6'])
