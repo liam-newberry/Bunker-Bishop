@@ -4,8 +4,8 @@
 .puzzles .elo { padding: 12px; }
 /* No rows above or below the board here, so it can be bigger. */
 .review.puzzles { --board: min(calc(100vh - 48px), calc(100vw - 584px)); }
-/* One more button in the sidebar has to fit the smallest window. */
-@media (max-height: 760px) { aside nav button { padding-block: 8px; } }
+/* Every button in the sidebar has to fit the smallest window. */
+@media (max-height: 760px) { aside nav button { padding-block: 5.5px; } }
 .puzzles .chips:not(.lengths) { grid-template-columns: repeat(4, 1fr); }
 .puzzles .chips span { padding-inline: 2px; }
 .race { display: flex; justify-content: space-between; align-items: center; font-variant-numeric: tabular-nums; }
