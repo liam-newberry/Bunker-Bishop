@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest'
 import { Game } from './game'
-import { pressureElo, reflex } from './human'
+import { handSpeed, pressureElo, reflex } from './human'
 
 const five = { baseMs: 300_000, incrementMs: 0 }
 const took = { uci: 'c4d5', san: 'Bxd5', fenBefore: '', clockMs: 0, elapsedMs: 0 }
@@ -34,4 +34,8 @@ it('is weaker on its next move once the clock is nearly gone', async () => {
   expect(asked).toEqual([1500, 1083])
   game.close()
   vi.useRealTimers()
+})
+
+it('moves faster with seconds left, but never instantly', () => {
+  expect([60_000, 10_000, 5_000, 1_000].map(handSpeed)).toEqual([400, 400, 200, 120])
 })
