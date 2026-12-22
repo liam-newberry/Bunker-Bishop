@@ -9,6 +9,7 @@ import { makeFen, parseFen } from 'chessops/fen'
 import { parseSquare } from 'chessops/util'
 import type { Color } from 'chessops/types'
 import type { Bot, GameRecord, ThinkTime, TimeControl } from '../types'
+import './pause.css'
 import { mountCoach } from '../coach/panel'
 import { getPref, setPref } from '../prefs'
 import { playMove, playSound, unlockSound } from '../sound'
@@ -18,7 +19,6 @@ import { botTakesDraw } from './draw'
 import { Game, resumeOptions, type GameOptions } from './game'
 import { takenHtml } from './material'
 import './game.css'
-import './pause.css'
 
 const TIME_CONTROLS: Record<string, TimeControl> = {
   '1+0': { baseMs: 60_000, incrementMs: 0 },
