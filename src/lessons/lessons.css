@@ -1,0 +1,3 @@
+.lesson progress { width: 100%; height: 6px; accent-color: var(--gold); }
+.lesson .teach { font-size: 15px; line-height: 1.5; }
+.lesson .verdict { min-height: 4.5em; line-height: 1.5; }
