@@ -207,9 +207,9 @@ export function momentOf({ moves, result }: GameRecord, bot: Color): Moment | un
   const mine = last.fenBefore.split(' ')[1] === bot[0]
   const taken = takenBy(last)
   if (taken === 'q') {
-    // Queens traded off are nothing to cheer or cry about.
+    // Queens traded off are nothing to cheer or cry about. A queen taking a queen usually starts a trade.
     const before = moves[moves.length - 2]
-    if (before && takenBy(before) === 'q') return
+    if (last.san.startsWith('Q') || (before && takenBy(before) === 'q')) return
     return mine ? 'tookQueen' : 'lostQueen'
   }
   if (last.san.endsWith('+')) return mine ? 'check' : 'checked'

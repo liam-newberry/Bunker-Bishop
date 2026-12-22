@@ -52,6 +52,10 @@ it('notices what happened, from the bot’s side', () => {
   expect(after('1. e4 d5 2. exd5 Qxd5 3. Nc3 e5 4. Nxd5')).toBe('lostQueen')
   expect(after('1. e4 d5 2. exd5 Qxd5 3. Nc3 e5 4. Nxd5', 'white')).toBe('tookQueen')
   expect(after('1. e4 e5 2. d4 exd4 3. Qxd4 Qf6 4. Qxf6 Nxf6')).toBeUndefined() // a trade
+  for (const bot of ['black', 'white'] as const) {
+    expect(after('1. e4 e5 2. d4 exd4 3. Qxd4 Qf6 4. Qxf6', bot)).toBeUndefined() // and as it starts
+    expect(after('1. e4 e5 2. d4 exd4 3. Qxd4 Qf6 4. Nf3 Qxd4', bot)).toBeUndefined()
+  }
   expect(after('1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Bxc6')).toBeUndefined()
   expect(after('1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Bxc6', 'white')).toBe('took')
   expect(after('1. e4 e5 2. d4 Bb4+')).toBe('check')
