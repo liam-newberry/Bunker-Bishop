@@ -13,7 +13,7 @@ label.check:hover, label.check:has(input:checked) { color: var(--text); }
 .coach-buttons button svg { width: 18px; height: 18px; vertical-align: -4px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .moves .grade { width: 16px; height: 16px; vertical-align: -3px; }
 /* Room for the eval bar beside the board. */
-.game:has(.evalbar:not([hidden])) { --board: min(calc(100vh - 132px), calc(100vw - 584px)); gap: 12px; }
+.game:has(.evalbar:not([hidden])) { --board: min(calc(100vh - 144px), calc(100vw - 584px)); gap: 12px; }
 .game .evalbar[hidden] { display: none; }
 
 /* In a game too: the card keeps its height, so the moves below stay put. */
