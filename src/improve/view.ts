@@ -1,4 +1,5 @@
 // The Improve screen: what costs you games, and the button that finds out.
+import { PLAY_BUTTON } from '../screens'
 import { byPhase, clockTrouble, THEMES, TIPS, weaknesses, type Studied, type Theme } from './lessons'
 import { readBook, type Book } from './store'
 import { run, sources, type Source } from './study'
@@ -120,7 +121,7 @@ export function mountImprove(root: HTMLElement): () => void {
       : done.length
         ? `From ${done.length} of your ${plural(all.length, 'game')}, newest first.`
         : 'Finds what your mistakes have in common. Each game takes up to half a minute, and you can keep using the app.'
-    el('report').innerHTML = done.length ? report(done, (theme) => ready(theme).length) : ''
+    el('report').innerHTML = done.length ? report(done, (theme) => ready(theme).length) : all.length ? '' : PLAY_BUTTON
     drawPractice()
     redraw()
   }

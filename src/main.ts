@@ -8,10 +8,11 @@ import { fromPgn, toPgn } from './pgn/pgn'
 import { mountGame } from './game/view'
 import { adopt, deleteGame, exportGame, fileOf, keepReview, listGames, marked, openGame, savedReview, saveGame, setMark, setSummary, settled, summaries, type Mark } from './library'
 import { getPref, setPref } from './prefs'
+import { version } from '../package.json'
 import { ANY, pick } from './filters/filters'
 import { filter, filterMenus } from './filters/view'
 import { mySide, outcome, recent, summarise, timeLabel } from './saved'
-import { applySettings, renderSettings, renderStats, showExport, showGuide } from './screens'
+import { PLAY_BUTTON, applySettings, renderSettings, renderStats, showExport, showGuide } from './screens'
 import { playMove, setVolume, volume } from './sound'
 import { mountMatch } from './game/match'
 import { history } from './stats/stats'
@@ -241,7 +242,9 @@ async function saved() {
   const list = document.createElement('ul')
   const strip = document.createElement('p')
   strip.className = 'last10'
-  other.append(strip, search, filters, list)
+  const title = document.createElement('h2')
+  title.textContent = 'Saved games'
+  other.append(title, strip, search, filters, list)
   await settled()
   const games = await listGames()
   const starred = await marks('favorites')
@@ -337,7 +340,8 @@ async function saved() {
     if (!shown.length)
       list.textContent = search.value.trim() || filter.result !== ANY.result || filter.bot !== ANY.bot ? 'No games match.' : brilliantOnly
         ? 'No brilliant moves found yet. Finished and reviewed games are checked.'
-        : favoritesOnly ? 'No favorites yet.' : 'No saved games yet.'
+        : favoritesOnly ? 'No favorites yet.' : 'No saved games yet. Every game you play is kept here.'
+    if (!games.length) list.insertAdjacentHTML('afterend', PLAY_BUTTON)
   }
   const menus = filterMenus(games, draw)
   if (games.length) filters.after(menus.row)
@@ -461,6 +465,8 @@ function about() {
   other.innerHTML = `
     <div class="about">
       <h2>Bunker Bishop</h2>
+      <p>Version ${version} (beta)</p>
+      <p>Found a bug? Tell us at <code>https://github.com/liam-newberry/Bunker-Bishop/issues</code></p>
       <p>Copyright © 2026 the Bunker Bishop authors. Free software under the GNU General Public License, version 3 or later.</p>
       <p>It comes with ABSOLUTELY NO WARRANTY. You may share and change it under that license.</p>
       <p>Everything runs on this computer. The app goes online only when you ask for your games from Chess.com or Lichess.</p>
@@ -578,6 +584,8 @@ other.addEventListener('playfrom', (event) => {
 })
 mark('play')
 el('play').addEventListener('click', () => (say(''), show('game')))
+// Empty screens offer a way on.
+other.addEventListener('click', (event) => (event.target as HTMLElement).closest('[data-go]') && el('play').click())
 const match = mountMatch(app.querySelector('[data-id="setup"]')!, estimate)
 const slider = el('volume') as HTMLInputElement
 slider.value = String(volume)

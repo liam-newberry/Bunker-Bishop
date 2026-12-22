@@ -53,7 +53,8 @@ button.open .grade { width: 18px; height: 18px; vertical-align: -4px; margin-lef
 .search:focus { border-color: var(--gold-ink); }
 .page { max-width: 720px; display: flex; flex-direction: column; gap: 16px; }
 .page h2, .page h3, .page p { margin: 0; }
-.page h2 { font-size: 24px; font-weight: 700; letter-spacing: -.7px; }
+.page h2, [data-id='other'] > h2 { font-size: 24px; font-weight: 700; letter-spacing: -.7px; }
+[data-id='other'] > h2 { margin: 0 0 16px; }
 .page h3 { font-size: 16px; font-weight: 650; letter-spacing: -.25px; }
 .page .quiet { color: var(--muted); font-size: 13px; }
 .page .chips { max-width: 700px; gap: 7px; }

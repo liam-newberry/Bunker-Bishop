@@ -29,10 +29,13 @@ export function chart(played: Played[], label = 'Your estimated rating after eac
     ${grid}<polyline points="${ratings.map((r, i) => `${x(i)},${y(r)}`).join(' ')}"/>${dots}</svg>`
 }
 
+/** For screens with nothing on them yet. */
+export const PLAY_BUTTON = '<p><button class="primary" data-go>Play a game</button></p>'
+
 export function renderStats(root: HTMLElement, entries: Entry[], ledger?: Ledger) {
   const played = history(entries.map((e) => e.game))
   if (!played.length) {
-    root.innerHTML = '<div class="page"><h2>Your stats</h2><p>Finish a game against the bot to see stats.</p></div>'
+    root.innerHTML = '<div class="page"><h2>Your stats</h2><p>Finish a game against the bot to see stats.</p>' + PLAY_BUTTON + '</div>'
     renderRated(root.querySelector('.page')!, ledger)
     return
   }
