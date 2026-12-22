@@ -1,3 +1,5 @@
+import { isStyle, STYLES } from '../bot/style'
+import './style.css'
 import { Chessground } from 'chessground'
 import type { Key } from 'chessground/types'
 import 'chessground/assets/chessground.base.css'
@@ -69,6 +71,10 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
           <label class="rating">Bot rating <output data-id="elo">1500</output>
             <input type="range" name="elo" min="600" max="2600" step="100" value="1500" />
           </label>
+          <label class="style">Personality
+            <select name="style">${Object.keys(STYLES).map((s) => `<option>${s}</option>`).join('')}</select>
+            <small data-id="style-about"></small>
+          </label>
           <label class="check"><input type="checkbox" name="coach" /> Coach me (no clock)</label>
           <fieldset class="chips" data-id="times"><legend>Time</legend>${chips('time', [...Object.keys(TIME_CONTROLS), CUSTOM], '5+0')}</fieldset>
           <div class="custom" data-id="custom" hidden>
@@ -122,6 +128,16 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     movable: { free: false, events: { after: (from, to) => void boardMove(from, to) } },
     // Moves clicked while the bot thinks are kept and played on your turn.
     premovable: { enabled: true },
+  })
+  const styleBox = setup.elements.namedItem('style') as HTMLSelectElement
+  const savedStyle = getPref('style')
+  if (isStyle(savedStyle)) styleBox.value = savedStyle
+  const style = () => (isStyle(styleBox.value) ? styleBox.value : 'Human')
+  const aboutStyle = () => (el('style-about').textContent = STYLES[style()])
+  aboutStyle()
+  styleBox.addEventListener('change', () => {
+    setPref('style', style())
+    aboutStyle()
   })
   let game: Game | undefined
   let reported = false
@@ -381,6 +397,8 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
 
   function start(options: GameOptions, saved?: GameRecord) {
     game?.close()
+    // A rematch or a saved game brings its own; a new game takes the form's.
+    options = { ...options, style: options.style ?? style() }
     if (promotion.open) promotion.close()
     if (over.open) over.close()
     reported = false
@@ -390,6 +408,8 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     draw.disabled = false
     asked++
     game = undefined
+    // Only the newest game can be carried on, so one remembered style is enough.
+    setPref('playing-style', options.style ?? 'Human')
     waiting = undefined
     warned = false
     offeredAt = -10
@@ -402,7 +422,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     ground.cancelPremove()
     ground.selectSquare(null)
     ground.set({ orientation: options.playerColor })
-    el('top-name').textContent = `${options.coach ? 'Coach' : 'Bot'} (${options.botElo})`
+    el('top-name').textContent = `${options.coach ? 'Coach' : 'Bot'} (${options.botElo})${options.style && options.style !== 'Human' ? ` · ${options.style}` : ''}`
     game = new Game(
       options,
       deps.bot,
@@ -438,7 +458,8 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     const options = waiting && resumeOptions(waiting)
     if (!options) return
     try {
-      start({ ...options, coach: waitingCoached }, waiting)
+      const playing = getPref('playing-style')
+      start({ ...options, coach: waitingCoached, style: isStyle(playing) ? playing : 'Human' }, waiting)
     } catch (error) {
       el('status').textContent = String(error)
     }

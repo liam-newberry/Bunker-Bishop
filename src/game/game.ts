@@ -1,3 +1,4 @@
+import { inStyle, type Style } from '../bot/style'
 import { Chess, castlingSide, normalizeMove } from 'chessops/chess'
 import { makeFen } from 'chessops/fen'
 import { makeSanAndPlay } from 'chessops/san'
@@ -11,6 +12,7 @@ export interface GameOptions {
   playerElo: number
   botElo: number
   timeControl: TimeControl
+  style?: Style // the bot's personality; plain human play if missing
   coach?: boolean // comments, hints and take-backs; never timed
 }
 
@@ -211,7 +213,8 @@ export class Game {
     try {
       // Short of time, it plays like someone weaker.
       const elo = pressureElo(botElo, this.timeLeft(color), timeControl)
-      const { uci, probabilities } = await this.bot.move(makeFen(this.pos.toSetup()), elo, playerElo)
+      const fen = makeFen(this.pos.toSetup())
+      const { uci, probabilities } = inStyle(fen, await this.bot.move(fen, elo, playerElo), this.options.style)
       if (stale()) return
       // Without a clock there is nothing to pace: answer after a short beat.
       let wait = NO_CLOCK_MS - (Date.now() - this.turnStart)
