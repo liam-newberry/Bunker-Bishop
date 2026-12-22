@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { GameRecord } from '../types'
 import { createRated } from './rated'
-import type { Ledger } from './rating'
+import { CLOCKS, ratingOf, type Ledger } from './rating'
 
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
-const game = (result: GameRecord['result'], white = 'You'): GameRecord => ({
+const game = (result: GameRecord['result'], white = 'You', minutes = 5): GameRecord => ({
   moves: [{ uci: 'e2e4', san: 'e4', fenBefore: START_FEN, clockMs: 0, elapsedMs: 0 }],
-  timeControl: { baseMs: 300_000, incrementMs: 0 }, white, black: white === 'You' ? 'Bot (1200)' : 'You', result, date: '2026.12.21',
+  timeControl: { baseMs: minutes * 60_000, incrementMs: 0 }, white, black: white === 'You' ? 'Bot (1200)' : 'You', result, date: '2026.12.21',
 })
 
 /** A disk that outlives the app: `open` is a new launch. */
@@ -55,7 +55,7 @@ describe('keeping your Elo', () => {
     const { open, saved } = setup({ 'a.pgn': game('*') })
     ;(await open()).moved(game('*'), 'QuietRook', 1200)
     delete saved['a.pgn']
-    expect((await open()).ledger).toMatchObject({ rating: 1168 })
+    expect(ratingOf((await open()).ledger!, 'Blitz')).toBe(1168)
     const last = await open()
     last.forfeit()
     expect(last.ledger!.games).toHaveLength(1)
@@ -64,7 +64,7 @@ describe('keeping your Elo', () => {
     const { open, saved } = setup({ 'a.pgn': game('*') })
     ;(await open()).moved(game('*'), 'QuietRook', 1200)
     saved['a.pgn'] = game('1-0')
-    expect((await open()).ledger!.rating).toBe(1232)
+    expect(ratingOf((await open()).ledger!, 'Blitz')).toBe(1232)
   })
   it('changes nothing when the bot breaks', async () => {
     const { open } = setup({ 'a.pgn': game('*') })
@@ -72,5 +72,21 @@ describe('keeping your Elo', () => {
     rated.moved(game('*'), 'QuietRook', 1200)
     rated.cancel()
     expect(rated.ledger).toEqual({ rating: 1200, games: [] })
+  })
+  it('keeps an Elo for each clock', async () => {
+    const { open } = setup()
+    const rated = await open()
+    const play = (minutes: number) => (rated.moved(game('*', 'You', minutes), 'QuietRook', 1200), rated.finished(game('1-0', 'You', minutes)))
+    expect(play(5)).toMatchObject({ clock: 'Blitz', rating: 1232 })
+    expect(play(1)).toMatchObject({ clock: 'Bullet', rating: 1232 }) // its first game too, from the same start
+    expect(play(5)).toMatchObject({ clock: 'Blitz', rating: 1261 })
+    expect(CLOCKS.map((c) => ratingOf(rated.ledger!, c))).toEqual([1232, 1261, 1200])
+    expect(play(30)).toMatchObject({ clock: 'Rapid', rating: 1232 })
+  })
+  it('starts every clock from an Elo saved before they were split', async () => {
+    const { disk, open } = setup()
+    disk.ledger = { rating: 1400, games: [{ date: '', botElo: 1380, opponent: 'QuietRook', score: 1, change: 30, rating: 1400 }] }
+    const { ledger } = await open()
+    expect(CLOCKS.map((c) => ratingOf(ledger!, c))).toEqual([1400, 1400, 1400])
   })
 })

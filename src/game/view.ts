@@ -22,7 +22,7 @@ import { icon } from '../review/icons'
 import { characterNamed, CHARACTERS, createTalk, momentOf } from '../characters/characters'
 import { face } from '../characters/faces'
 import '../characters/characters.css'
-import { opponentElo, opponentName, playable } from '../rated/rating'
+import { CLOCKS, clockOf, gamesOf, opponentElo, opponentName, playable, ratingOf } from '../rated/rating'
 import type { Rated } from '../rated/rated'
 import { changeText, record as tally } from '../rated/view'
 import { chosenControl, CUSTOM, CUSTOM_INCREMENTS, CUSTOM_SECONDS, TIME_CONTROLS, timeLabel } from './controls'
@@ -85,7 +85,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
         <form class="card" data-id="setup">
           <fieldset class="chips mode" aria-label="Kind of game">${chips('mode', ['Casual', 'Bots', ...(deps.rated ? ['Rated'] : [])], 'Casual')}</fieldset>
           <div class="fields" data-id="rated" hidden>
-            <div class="elo"><small>Your Elo</small><b data-id="my-elo">…</b><small data-id="my-record"></small></div>
+            <div class="elo">${CLOCKS.map((c) => `<span data-clock="${c}">${c}<b>…</b></span>`).join('')}<small data-id="my-record"></small></div>
             <small class="about">You get an opponent near your Elo, played by the bot. Starting another game before you finish counts as a loss.</small>
             <fieldset class="chips times"><legend>Time</legend>${chips('ratedtime', Object.keys(TIME_CONTROLS).filter((t) => TIME_CONTROLS[t].baseMs), '5+0')}</fieldset>
           </div>
@@ -217,6 +217,8 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
   /** Named bots are never coached, whatever the hidden box says. */
   const coaching = () => coachBox.checked && !picked()
   const ratedControl = () => TIME_CONTROLS[String(new FormData(setup).get('ratedtime'))] ?? TIME_CONTROLS['5+0']
+  /** Your Elo on this clock, once it is loaded. */
+  const myElo = (control: TimeControl) => deps.rated?.ledger && ratingOf(deps.rated.ledger, clockOf(control))
   const opponent = () => game?.options.rated?.name ?? game?.options.character
   let talk: ReturnType<typeof createTalk> | undefined
   /** Shows a remark beside the bot's name, or clears it. The words are our own. */
@@ -320,7 +322,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
       change.hidden = !isRated
       change.className = `change ${!counted || !counted.change ? '' : counted.change > 0 ? 'up' : 'down'}`
       change.innerHTML = counted
-        ? `Elo <b>${counted.rating}</b> <span>${changeText(counted.change)}</span>`
+        ? `${counted.clock ?? ''} Elo <b>${counted.rating}</b> <span>${changeText(counted.change)}</span>`
         : 'You had not moved yet, so your Elo stays the same.'
       if (isRated) showSetup()
       // Never open it on a hidden screen: it would block the page unseen.
@@ -516,7 +518,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
 
   /** A rated game against someone new, near your Elo. */
   function newOpponent(timeControl: TimeControl) {
-    const rating = deps.rated?.ledger?.rating
+    const rating = myElo(timeControl)
     if (rating === undefined) return
     start({
       playerColor: Math.random() < 0.5 ? 'white' : 'black',
@@ -636,7 +638,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     if (!options || !waiting) return
     try {
       const rival = deps.rated?.pendingFor(waiting)
-      const rating = deps.rated?.ledger?.rating
+      const rating = myElo(options.timeControl)
       if (rival && rating !== undefined) return start({ ...options, playerElo: playable(rating), style: 'Human', rated: { name: rival.opponent, rating } }, waiting)
       const playing = getPref('playing-style')
       start({ ...options, coach: waitingCoached, style: options.style ?? (isStyle(playing) ? playing : 'Human') }, waiting)
@@ -651,7 +653,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     if (over.returnValue === 'review') deps.onReview?.(record)
     else if (over.returnValue === 'next') newOpponent(options.timeControl)
     else if (over.returnValue === 'rematch') {
-      const rating = deps.rated?.ledger?.rating ?? 0
+      const rating = myElo(options.timeControl) ?? 0
       // Same bot and clock, other colour.
       start({
         ...options,
@@ -675,8 +677,13 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     begin.textContent = isRated ? 'Find opponent' : 'New game'
     begin.disabled = !ready || (isRated && !ledger)
     if (ledger) {
-      el('my-elo').textContent = String(ledger.rating)
-      el('my-record').textContent = tally(ledger)
+      const clock = clockOf(timeControl)
+      for (const c of CLOCKS) {
+        const box = setup.querySelector<HTMLElement>(`[data-clock=${c}]`)!
+        box.classList.toggle('on', c === clock)
+        box.querySelector('b')!.textContent = String(ratingOf(ledger, c))
+      }
+      el('my-record').textContent = `${clock}: ${tally(gamesOf(ledger, clock))}`
     }
     el('elo').textContent = String(data.get('elo'))
     el('times').hidden = coaching()
