@@ -1,8 +1,12 @@
 // What the saved-games list shows about a game. No DOM.
+import { INITIAL_BOARD_FEN } from 'chessops/fen'
 import type { GameRecord, ReviewedMove, TimeControl } from './types'
 
 export type Outcome = 'win' | 'loss' | 'draw'
 export interface Summary { accuracy?: number; opening?: string }
+
+/** Whether a game began at the usual start. Games from a position don't count in your results. */
+export const fromStart = ({ moves }: GameRecord) => !moves[0]?.fenBefore || moves[0].fenBefore.startsWith(INITIAL_BOARD_FEN)
 
 /** Which side you played (the saved name is "You"), or nothing for an imported game. */
 export const mySide = ({ white, black }: GameRecord) => (white === 'You' ? 'white' : black === 'You' ? 'black' : undefined)
@@ -15,14 +19,20 @@ export function outcome(game: GameRecord): Outcome | undefined {
   return (game.result === '1-0') === (side === 'white') ? 'win' : 'loss'
 }
 
+/** The usual family name of a clock, from how long a 40-move game would last. */
+export function clockKind({ baseMs, incrementMs }: TimeControl) {
+  if (!baseMs) return 'No clock'
+  const seconds = (baseMs + 40 * incrementMs) / 1000
+  return seconds < 180 ? 'Bullet' : seconds < 480 ? 'Blitz' : seconds < 1500 ? 'Rapid' : 'Classical'
+}
+
 /** For example "Blitz 5+3", or "No clock". */
-export function timeLabel({ baseMs, incrementMs }: TimeControl) {
+export function timeLabel(control: TimeControl) {
+  const { baseMs, incrementMs } = control
   if (!baseMs) return 'No clock'
   const seconds = baseMs / 1000
   const base = seconds >= 60 && seconds % 60 === 0 ? `${seconds / 60}` : `${Math.round(seconds)}s`
-  const kind = seconds + 40 * (incrementMs / 1000)
-  const name = kind < 180 ? 'Bullet' : kind < 480 ? 'Blitz' : kind < 1500 ? 'Rapid' : 'Classical'
-  return `${name} ${incrementMs ? `${base}+${incrementMs / 1000}` : base === `${seconds / 60}` ? `${base} min` : base}`
+  return `${clockKind(control)} ${incrementMs ? `${base}+${incrementMs / 1000}` : base === `${seconds / 60}` ? `${base} min` : base}`
 }
 
 /** Your average accuracy and the opening reached, from a review. */
@@ -38,4 +48,4 @@ export function summarise(game: GameRecord, reviewed: ReviewedMove[]): Summary {
 
 /** Wins, draws and losses of the newest games, newest first. */
 export const recent = (newestFirst: GameRecord[], count = 10) =>
-  newestFirst.flatMap((g) => outcome(g) ?? []).slice(0, count)
+  newestFirst.flatMap((g) => (fromStart(g) && outcome(g)) || []).slice(0, count)

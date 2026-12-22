@@ -16,11 +16,13 @@ import { copyText } from '../clipboard'
 import { toPgn } from '../pgn/pgn'
 import { lineSan } from './explain'
 import { createLive } from './live'
+import { mountLines } from './linesView'
 import { takenHtml } from '../game/material'
 import { playMove, playSound } from '../sound'
 import { icon, iconShapes } from './icons'
 import { gameRating } from './rating'
 import { phaseGrades } from './phases'
+import { mountTimes } from './timesView'
 import { createReview } from './review'
 import { chosenDepth } from './store'
 import './review.css'
@@ -57,6 +59,7 @@ export function mountReview(
         <svg class="graph" data-id="graph" viewBox="0 0 100 100" preserveAspectRatio="none" role="img"
           aria-label="White's winning chances over the game"></svg>
         <div class="coach" data-id="coach">${bubbleHtml}</div>
+        <div data-id="lines" hidden></div>
         <p data-id="line"></p>
         <p data-id="opening"></p>
         <table data-id="counts"></table>
@@ -67,7 +70,9 @@ export function mountReview(
           <button data-id="skip" hidden>Next mistake</button>
           <button data-id="key" disabled>Next key moment</button>
           <button data-id="follow" disabled>Show follow-up</button>
+          <button data-id="auto" disabled>Auto-play</button>
           <button data-id="flip">Flip board</button>
+          <button data-id="play-from" disabled title="Play this position against the bot">Play from here</button>
           <button data-id="copy-moves">Copy moves</button>
           <button data-id="copy-position">Copy position</button>
         </div>
@@ -83,6 +88,7 @@ export function mountReview(
   const { review, cancel } = createReview(() => depth)
   const live = createLive()
   const bubble = mountBubble(el('coach'))
+  const lines = mountLines(el('lines'), playLine)
   let followed = 0 // moves of the best line played out on the board
   let fen = '' // on the board now, whether from the game or tried by hand
   let trying = false
@@ -100,6 +106,7 @@ export function mountReview(
   const square = (uci: string, at: number) => uci.slice(at, at + 2) as Key
   let results: ReviewedMove[] = []
   let current = -1 // the move on the board; -1 is the starting position
+  const times = mountTimes(el('graph'), game, (index) => results.length && show(index))
 
   function taken(at: string) {
     const { board } = parseFen(at).unwrap()
@@ -110,6 +117,7 @@ export function mountReview(
   function place(next: string, last?: string) {
     fen = next
     const pos = Chess.fromSetup(parseFen(next).unwrap()).unwrap()
+    ;(el('play-from') as HTMLButtonElement).disabled = !results.length || pos.isEnd()
     ground.set({
       fen: next,
       turnColor: pos.turn,
@@ -118,6 +126,26 @@ export function mountReview(
       movable: { color: pos.turn, dests: chessgroundDests(pos) as Map<Key, Key[]> },
     })
     taken(next)
+    // Not while the player looks for a better move: the lines would tell.
+    lines.show(results.length && !retry ? next : undefined)
+  }
+
+  /** Puts the end of a line on the board, to look around from there. */
+  function playLine(from: string, moves: string[]) {
+    if (closed || retry || from !== fen) return
+    const pos = Chess.fromSetup(parseFen(from).unwrap()).unwrap()
+    const sans = lineSan(from, moves, moves.length)
+    for (const uci of moves.slice(0, sans.length)) pos.play(normalizeMove(pos, parseUci(uci)!))
+    followed = 0
+    trying = true
+    el('follow').textContent = 'Show follow-up'
+    playMove(sans[sans.length - 1])
+    bubble.show()
+    ground.setAutoShapes([])
+    el('line').textContent = ''
+    place(makeFen(pos.toSetup()), moves[sans.length - 1])
+    el('status').textContent = `Trying ${sans.join(' ')}. Arrows go back to the game.`
+    void showLine().catch(lost)
   }
 
   /** `cp` is from White's side. */
@@ -134,7 +162,7 @@ export function mountReview(
     const found = await live.evaluate(at)
     if (closed || at !== fen || retry) return
     const line = lineSan(at, found.pv ?? [])
-    el('line').textContent = line.length ? `Best line: ${line.join(' ')}` : ''
+    el('line').textContent = line.length && !lines.on ? `Best line: ${line.join(' ')}` : ''
     if (!trying) return
     setBar(blackToMove(at) ? -found.cp : found.cp)
     ground.setAutoShapes(found.best ? [{ orig: square(found.best, 0), dest: square(found.best, 2), brush: 'green' }] : [])
@@ -351,6 +379,7 @@ export function mountReview(
     const at = String(current < 0 ? 0 : (current / Math.max(1, results.length - 1)) * 100)
     el('graph').querySelector('.cursor')?.setAttribute('x1', at)
     el('graph').querySelector('.cursor')?.setAttribute('x2', at)
+    times.show(current)
     if (!move) el('status').textContent = 'Start. Use the arrow keys.'
     else {
       const { cls } = results[current]
@@ -361,6 +390,31 @@ export function mountReview(
       b.setAttribute('aria-current', String(n === current))
       if (n === current) b.scrollIntoView({ block: 'nearest', inline: 'center' })
     })
+  }
+
+  /** Steps through the game by itself, until the end or until you do something else. */
+  let auto: ReturnType<typeof setInterval> | undefined
+  function stopAuto() {
+    clearInterval(auto)
+    auto = undefined
+    el('auto').textContent = 'Auto-play'
+  }
+  function startAuto() {
+    let at = current >= results.length - 1 ? -1 : current // from the end, start over
+    const next = () => {
+      if (closed) return clearInterval(auto)
+      if (globalThis.speechSynthesis?.speaking) return // let the coach finish
+      show(++at)
+      if (at >= results.length - 1) stopAuto()
+    }
+    auto = setInterval(() => {
+      const busy = current !== at || trying || retry || followed || document.querySelector('dialog[open]')
+      if (busy) stopAuto()
+      else next()
+    }, 1500)
+    el('auto').textContent = 'Stop'
+    if (at < 0 && current >= 0) show(-1)
+    else next()
   }
 
   const KEYS: Record<string, () => number> = {
@@ -441,6 +495,7 @@ export function mountReview(
     ;(el('start') as HTMLButtonElement).disabled = !reviewed.length
     ;(el('retry') as HTMLButtonElement).disabled = !mistakes().length
     ;(el('follow') as HTMLButtonElement).disabled = !reviewed.length
+    ;(el('auto') as HTMLButtonElement).disabled = !reviewed.length
     ;(el('key') as HTMLButtonElement).disabled = !reviewed.some((m) => ['brilliant', 'great', 'mistake', 'miss', 'blunder'].includes(m.cls))
 
     el('moves').replaceChildren(
@@ -456,6 +511,7 @@ export function mountReview(
         return item
       }),
     )
+    root.dispatchEvent(new CustomEvent('reviewed', { detail: reviewed, bubbles: true }))
     if (reviewed.length) show(-1)
     else el('status').textContent = 'No moves to review'
   }
@@ -470,6 +526,7 @@ export function mountReview(
   })
 
   el('flip').addEventListener('click', () => flip())
+  el('auto').addEventListener('click', () => (auto ? stopAuto() : startAuto()))
   el('key').addEventListener('click', nextKey)
   el('follow').addEventListener('click', () => void followUp().catch(lost))
   el('retry').addEventListener('click', () => {
@@ -500,6 +557,7 @@ export function mountReview(
       (error) => (el('status').textContent = String(error)),
     )
   el('copy-moves').addEventListener('click', () => copy('Moves', () => toPgn(game)))
+  el('play-from').addEventListener('click', () => root.dispatchEvent(new CustomEvent('playfrom', { detail: fen, bubbles: true })))
   el('copy-position').addEventListener('click', () => copy('Position', () => fen))
 
   async function findReview() {
@@ -527,6 +585,7 @@ export function mountReview(
     document.removeEventListener('keydown', onKey)
     cancel()
     live.close()
+    lines.close()
     ground.destroy()
   }
 }

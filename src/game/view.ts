@@ -1,3 +1,5 @@
+import { isStyle, STYLES } from '../bot/style'
+import './style.css'
 import { Chessground } from 'chessground'
 import type { Key } from 'chessground/types'
 import 'chessground/assets/chessground.base.css'
@@ -6,27 +8,24 @@ import 'chessground/assets/chessground.cburnett.css'
 import { chessgroundDests } from 'chessops/compat'
 import { Chess } from 'chessops/chess'
 import { makeFen, parseFen } from 'chessops/fen'
-import { parseSquare } from 'chessops/util'
+import { makeSquare, parseSquare } from 'chessops/util'
 import type { Color } from 'chessops/types'
 import type { Bot, GameRecord, ThinkTime, TimeControl } from '../types'
+import './pause.css'
 import { mountCoach } from '../coach/panel'
 import { getPref, setPref } from '../prefs'
+import { burst, confetti, effectFor, effectsOn, endConfetti } from '../effects/effects'
 import { playMove, playSound, unlockSound } from '../sound'
 import { winPercent } from '../review/analyse'
 import { icon } from '../review/icons'
+import { chosenControl, CUSTOM, CUSTOM_INCREMENTS, CUSTOM_SECONDS, TIME_CONTROLS, timeLabel } from './controls'
 import { botTakesDraw } from './draw'
 import { Game, resumeOptions, type GameOptions } from './game'
 import { takenHtml } from './material'
+import { openingName } from './opening'
+import './opening.css'
 import './game.css'
-
-const TIME_CONTROLS: Record<string, TimeControl> = {
-  '1+0': { baseMs: 60_000, incrementMs: 0 },
-  '3+2': { baseMs: 180_000, incrementMs: 2_000 },
-  '5+0': { baseMs: 300_000, incrementMs: 0 },
-  '10+0': { baseMs: 600_000, incrementMs: 0 },
-  '15+10': { baseMs: 900_000, incrementMs: 10_000 },
-  'No clock': { baseMs: 0, incrementMs: 0 },
-}
+import './controls.css'
 
 export interface GameDeps {
   bot: Bot
@@ -44,6 +43,9 @@ export interface GameDeps {
   /** The engine's score for the side to move, to answer draw offers. */
   judge?: (fen: string) => Promise<number>
 }
+
+/** Form fields kept between launches. */
+const REMEMBERED = ['color', 'elo', 'time', 'seconds', 'increment']
 
 const chips = (name: string, values: string[], checked: string) =>
   values
@@ -73,13 +75,26 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
           <label class="rating">Bot rating <output data-id="elo">1500</output>
             <input type="range" name="elo" min="600" max="2600" step="100" value="1500" />
           </label>
+          <label class="style">Personality
+            <select name="style">${Object.keys(STYLES).map((s) => `<option>${s}</option>`).join('')}</select>
+            <small data-id="style-about"></small>
+          </label>
           <label class="check"><input type="checkbox" name="coach" /> Coach me (no clock)</label>
-          <fieldset class="chips" data-id="times"><legend>Time</legend>${chips('time', Object.keys(TIME_CONTROLS), '5+0')}</fieldset>
+          <fieldset class="chips" data-id="times"><legend>Time</legend>${chips('time', [...Object.keys(TIME_CONTROLS), CUSTOM], '5+0')}</fieldset>
+          <div class="custom" data-id="custom" hidden>
+            <label class="rating">Clock <output data-id="custom-clock"></output>
+              <input type="range" name="seconds" min="0" max="${CUSTOM_SECONDS.length - 1}" value="8" aria-label="Starting time" />
+            </label>
+            <label class="rating">Per move <output data-id="custom-extra"></output>
+              <input type="range" name="increment" min="0" max="${CUSTOM_INCREMENTS.length - 1}" value="0" aria-label="Extra time per move" />
+            </label>
+          </div>
           <button class="primary">New game</button>
           <button type="button" data-id="resume" hidden>Continue last game</button>
         </form>
         <div data-id="coach" hidden></div>
         <div class="card" data-id="live" hidden>
+          <p class="opening" data-id="opening"></p>
           <ol class="moves" data-id="moves"></ol>
           <div class="arrows">
             <button data-id="back" aria-label="Previous move">‹</button>
@@ -88,6 +103,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
           <div class="arrows extra">
             <button data-id="flip">Flip board</button>
             <button data-id="draw">Offer draw</button>
+            <button data-id="pause">Pause</button>
           </div>
           <button data-id="resign">Resign</button>
         </div>
@@ -119,6 +135,16 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     // Moves clicked while the bot thinks are kept and played on your turn.
     premovable: { enabled: true },
   })
+  const styleBox = setup.elements.namedItem('style') as HTMLSelectElement
+  const savedStyle = getPref('style')
+  if (isStyle(savedStyle)) styleBox.value = savedStyle
+  const style = () => (isStyle(styleBox.value) ? styleBox.value : 'Human')
+  const aboutStyle = () => (el('style-about').textContent = STYLES[style()])
+  aboutStyle()
+  styleBox.addEventListener('change', () => {
+    setPref('style', style())
+    aboutStyle()
+  })
   let game: Game | undefined
   let reported = false
   let movesSeen = 0
@@ -135,9 +161,25 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
   let offeredAt = -10
   let note = '' // the bot's answer to a draw offer, until the next move
   const draw = el<HTMLButtonElement>('draw')
+  const pause = el<HTMLButtonElement>('pause')
+  pause.addEventListener('click', () => game?.pause(!game.paused))
   const coach = mountCoach(el('coach'), ground, () => game?.takeBack(), () => renderGrades())
   const coachBox = setup.elements.namedItem('coach') as HTMLInputElement
   coachBox.checked = getPref('coach') === 'on'
+  // The form opens the way it was last left.
+  for (const name of REMEMBERED) {
+    const saved = getPref(`setup-${name}`)
+    const field = setup.elements.namedItem(name)
+    if (saved === undefined) continue
+    if (field instanceof HTMLInputElement) field.value = saved
+    else if (field instanceof RadioNodeList && [...field].some((f) => (f as HTMLInputElement).value === saved)) field.value = saved
+  }
+  /** The clock the form asks for now. */
+  function formControl() {
+    const data = new FormData(setup)
+    if (coachBox.checked) return TIME_CONTROLS['No clock']
+    return chosenControl(String(data.get('time')), Number(data.get('seconds')), Number(data.get('increment')))
+  }
   const untimed = () => !!game && !game.options.timeControl.baseMs
 
   function render() {
@@ -175,10 +217,17 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     if (live && game.playersTurn) ground.playPremove()
     else if (game.over) ground.cancelPremove()
     setup.hidden = !game.over
+    pause.hidden = game.over || untimed()
+    pause.disabled = !game.playersTurn
+    pause.title = game.playersTurn ? '' : 'You can pause on your turn'
+    pause.textContent = game.paused ? 'Carry on' : 'Pause'
+    draw.disabled = game.paused
+    // The pieces are hidden during a break, so it can't be used to think.
+    el('board').classList.toggle('paused', game.paused)
     el('live').hidden = false
     el('status').textContent = game.over
       ? `${record.result} by ${game.reason}`
-      : note || (game.playersTurn ? 'Your move' : 'Bot is thinking…')
+      : (game.paused && 'Paused') || note || (game.playersTurn ? 'Your move' : 'Bot is thinking…')
     el<HTMLButtonElement>('back').disabled = shown === 0
     el<HTMLButtonElement>('forward').disabled = live
     resign.hidden = draw.hidden = game.over
@@ -190,6 +239,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     if (moved) {
       movesSeen = record.moves.length
       playMove(record.moves[movesSeen - 1].san)
+      flourish()
       if (!game.over) keepMove()
     }
     coach.update(game.options.coach ? game : undefined, shown)
@@ -203,11 +253,28 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
       el('over-title').textContent = record.result === '1/2-1/2' ? 'Draw' : record.result === mine ? 'You won' : 'You lost'
       el('over-why').textContent = `by ${game.reason}`
       // Never open it on a hidden screen: it would block the page unseen.
-      if (!root.hidden) {
+      const ended = game
+      const won = record.result === mine
+      const open = () => {
+        if (root.hidden || game !== ended || over.open || document.querySelector('dialog[open]')) return
         over.returnValue = ''
         over.showModal()
+        if (won) confetti()
       }
+      // A moment to see the final position first.
+      if (effectsOn() && moved) setTimeout(open, 900)
+      else open()
     }
+  }
+
+  /** The burst that goes with the newest move. */
+  function flourish() {
+    const last = game?.record.moves[movesSeen - 1]
+    const effect = last && effectFor(last.san)
+    if (!game || !last || !effect) return
+    // Mate happens at the king, not where the piece landed.
+    const king = effect === 'mate' ? game.pos.board.kingOf(game.pos.turn) : undefined
+    burst(el('board'), king === undefined ? last.uci.slice(2, 4) : makeSquare(king), effect, ground.state.orientation === 'black')
   }
 
   /** The move list, and in coach games the move grades and the eval bar. */
@@ -217,12 +284,18 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     const { moves } = game.record
     const shown = viewing ?? moves.length
     const live = viewing === undefined
+    el('opening').textContent = openingName(moves, shown, makeFen(game.pos.toSetup()))
     // SAN is generated by chessops from legal moves, and the icons are ours, so both are safe as HTML.
-    el('moves').innerHTML = moves
+    // A game begun from a position can start with Black, or at move 23.
+    const [, turn, , , , number] = moves[0]?.fenBefore.split(' ') ?? []
+    const shift = turn === 'b' ? 1 : 0
+    const first = Number(number) || 1
+    el('moves').innerHTML = (shift ? `<li>${first}.</li><span>…</span>` : '') + moves
       .map((m, i) => {
         const cls = coached ? coach.gradeOf(i) : undefined
         const san = `<span${!live && i === shown - 1 ? ' class="shown"' : ''}${cls ? ` title="${cls}"` : ''}>${m.san}${cls ? ` ${icon(cls)}` : ''}</span>`
-        return i % 2 ? san : `<li>${i / 2 + 1}.</li>${san}`
+        const half = i + shift
+        return half % 2 ? san : `<li>${first + half / 2}.</li>${san}`
       })
       .join('')
     if (live) el('moves').scrollTop = el('moves').scrollHeight
@@ -254,6 +327,8 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     el('bottom-row').classList.toggle('active', !game.over && game.pos.turn === bottom)
     // One warning when the player's own time runs short: a tenth of it, at most 30 s.
     const short = Math.min(30_000, game.options.timeControl.baseMs / 10)
+    for (const [row, color] of [['top', top], ['bottom', bottom]] as const)
+      el(row).classList.toggle('low', !game.over && !untimed() && game.timeLeft(color) < short)
     if (!warned && !game.over && game.playersTurn && !untimed() && game.timeLeft(bottom) < short) {
       warned = true
       playSound('low')
@@ -357,12 +432,26 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     const botElo = Number(data.get('elo'))
     // The player's rating is unknown; assume an even match.
     const coached = data.has('coach')
-    const timeControl = TIME_CONTROLS[coached ? 'No clock' : (data.get('time') as string)]
+    const timeControl = formControl()
     start({ playerColor, playerElo: botElo, botElo, timeControl, coach: coached })
   }
 
+  let from: string | undefined // where the game being set up begins
+
+  /** Starts a game from this position with the form's bot and clock. You take the side to move. */
+  function playFrom(fen: string): string | undefined {
+    if (!ready) return 'The bot is still loading.'
+    if (game && !game.over && !failed) return 'Finish or resign your current game first.'
+    from = fen
+    newGame()
+    from = undefined
+  }
+
   function start(options: GameOptions, saved?: GameRecord) {
+    if (from) options = { ...options, startFen: from, playerColor: from.split(' ')[1] === 'b' ? 'black' : 'white' }
     game?.close()
+    // A rematch or a saved game brings its own; a new game takes the form's.
+    options = { ...options, style: options.style ?? style() }
     if (promotion.open) promotion.close()
     if (over.open) over.close()
     reported = false
@@ -372,6 +461,8 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     draw.disabled = false
     asked++
     game = undefined
+    // Only the newest game can be carried on, so one remembered style is enough.
+    setPref('playing-style', options.style ?? 'Human')
     waiting = undefined
     warned = false
     offeredAt = -10
@@ -384,7 +475,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     ground.cancelPremove()
     ground.selectSquare(null)
     ground.set({ orientation: options.playerColor })
-    el('top-name').textContent = `${options.coach ? 'Coach' : 'Bot'} (${options.botElo})`
+    el('top-name').textContent = `${options.coach ? 'Coach' : 'Bot'} (${options.botElo})${options.style && options.style !== 'Human' ? ` · ${options.style}` : ''}`
     game = new Game(
       options,
       deps.bot,
@@ -395,7 +486,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
         el('status').textContent = `Bot error: ${error}`
         // The game is dead: offer a new one.
         setup.hidden = false
-        el('resign').hidden = true
+        el('resign').hidden = pause.hidden = true
         ground.cancelPremove()
         ground.set({ viewOnly: true })
         coach.update(undefined)
@@ -420,12 +511,14 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     const options = waiting && resumeOptions(waiting)
     if (!options) return
     try {
-      start({ ...options, coach: waitingCoached }, waiting)
+      const playing = getPref('playing-style')
+      start({ ...options, coach: waitingCoached, style: isStyle(playing) ? playing : 'Human' }, waiting)
     } catch (error) {
       el('status').textContent = String(error)
     }
   })
   over.addEventListener('close', () => {
+    endConfetti()
     if (!game) return
     const { options, record } = game
     if (over.returnValue === 'review') deps.onReview?.(record)
@@ -434,23 +527,30 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
       start({ ...options, playerColor: options.playerColor === 'white' ? 'black' : 'white' })
   })
 
-  setup.addEventListener('input', () => {
+  /** Matches the rest of the page to the form. */
+  function showSetup() {
     const data = new FormData(setup)
+    const timeControl = formControl()
     el('elo').textContent = String(data.get('elo'))
     el('times').hidden = coachBox.checked
-    setPref('coach', coachBox.checked ? 'on' : 'off')
+    el('custom').hidden = coachBox.checked || data.get('time') !== CUSTOM
+    el('custom-clock').textContent = timeLabel(timeControl.baseMs)
+    el('custom-extra').textContent = `+${timeLabel(timeControl.incrementMs)}`
     if (game) return
-    const { baseMs } = TIME_CONTROLS[coachBox.checked ? 'No clock' : (data.get('time') as string)]
-    el('top').hidden = el('bottom').hidden = !baseMs
-    el('top').textContent = el('bottom').textContent = formatClock(baseMs)
+    el('top').hidden = el('bottom').hidden = !timeControl.baseMs
+    el('top').textContent = el('bottom').textContent = formatClock(timeControl.baseMs)
+  }
+  setup.addEventListener('input', () => {
+    showSetup()
+    setPref('coach', coachBox.checked ? 'on' : 'off')
+    const data = new FormData(setup)
+    for (const name of REMEMBERED) setPref(`setup-${name}`, String(data.get(name)))
   })
   setup.addEventListener('submit', (e) => (e.preventDefault(), newGame()))
   resign.addEventListener('click', () => game?.resign())
   const ticker = setInterval(renderClocks, 100)
 
-  el('top').textContent = el('bottom').textContent = '5:00'
-  el('times').hidden = coachBox.checked
-  el('top').hidden = el('bottom').hidden = coachBox.checked
+  showSetup()
   const begin = setup.querySelector('button')!
   begin.disabled = true
   deps.bot.load().then(
@@ -467,6 +567,8 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
 
   return {
     refresh,
+    /** Returns why it can't, if it can't. */
+    playFrom,
     /** Call before removing the view. */
     close() {
       clearInterval(ticker)

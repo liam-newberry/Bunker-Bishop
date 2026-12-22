@@ -145,17 +145,17 @@ export async function listGames() {
   )
 }
 
-/** Returns nothing if the user cancels the file picker. */
+/** The text of a chosen PGN file, or nothing if the user cancels the file picker. */
 export async function openGame() {
   const path = await open({ filters: PGN, multiple: false, directory: false })
   if (!path) return
   // Check the size before reading, so a huge file can't freeze the app.
   if ((await stat(path)).size > 1024 * 1024) throw new Error('PGN file is over 1 MB')
-  return fromPgn(await readTextFile(path))
+  return readTextFile(path)
 }
 
-export async function exportGame(game: GameRecord) {
+export async function exportGame(game: GameRecord, text = toPgn(game)) {
   const path = await save({ filters: PGN, defaultPath: `bunker-bishop-${game.date}.pgn` })
-  if (path) await writeTextFile(path, toPgn(game))
+  if (path) await writeTextFile(path, text)
   return !!path // false if the user cancelled
 }

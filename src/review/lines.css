@@ -1,0 +1,10 @@
+.lines { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.lines small { color: var(--muted); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+/* Room for all three lines from the start, so the panel does not jump as they arrive. */
+.lines ol { list-style: none; margin: 0; padding: 4px; min-height: 78px; box-sizing: border-box; background: var(--inset); border-radius: 9px; }
+.lines li { display: flex; align-items: center; height: 24px; overflow: hidden; white-space: nowrap; }
+.lines b { flex: none; box-sizing: border-box; width: 44px; margin-right: 4px; padding: 1px 0; text-align: center; border-radius: 5px; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.lines b.white { background: #f1f0ee; color: #222; }
+.lines b.black { background: #3a3835; color: #f1f0ee; box-shadow: inset 0 0 0 1px #ffffff30; }
+.lines li button { flex: none; padding: 1px 4px; background: none; border-color: transparent; box-shadow: none; border-radius: 5px; font-size: 12.5px; }
+.lines li button:hover:enabled { background: var(--tint); border-color: transparent; color: var(--gold-ink); }

@@ -1,0 +1,13 @@
+.explore { --board: min(calc(100vh - 144px), calc(100vw - 584px)); }
+.explore .report { gap: 12px; }
+.explore .report .status { font-size: 19px; }
+.explore .opening { color: var(--gold-ink); font-weight: 600; }
+.explore .report .moves { min-height: 120px; max-height: none; flex: 1 1 120px; }
+.explore .moves button { justify-self: start; padding: 1px 7px; background: none; border-color: transparent; box-shadow: none; border-radius: 5px; }
+.explore .moves button:hover:enabled { background: var(--raised); }
+.explore .moves button.shown { background: var(--tint); color: var(--gold-ink); }
+.explore form { display: grid; gap: 4px; }
+.explore form label { display: grid; gap: 6px; color: var(--muted); font-size: 12px; font-weight: 600; }
+.explore form input { min-width: 0; padding: 8px 10px; color: var(--text); background: var(--inset); border: 1px solid var(--control-line); border-radius: 8px; font: 11.5px ui-monospace, Menlo, monospace; }
+.explore form .tools { border-top: 0; }
+.explore .problem { color: var(--error); font-size: 12.5px; }
