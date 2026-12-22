@@ -1,5 +1,6 @@
-.times svg { display: block; width: 100%; height: 34px; overflow: visible; cursor: pointer; }
-.times rect.w { fill: color-mix(in srgb, var(--text) 80%, var(--card)); }
-.times rect.b { fill: color-mix(in srgb, var(--text) 38%, var(--card)); }
+.times svg { display: block; width: 100%; height: 36px; background: #6b6862; border-radius: 8px; cursor: pointer; }
+/* White is white and Black is black in light mode too, as in the graph above. */
+.times rect.w { fill: #f1f0ee; }
+.times rect.b { fill: #1f1e1c; }
 .times rect.now { fill: var(--gold); }
 .times p { min-height: 1.5em; font-size: 11.5px; line-height: 1.5; color: var(--muted); text-align: center; font-variant-numeric: tabular-nums; }
