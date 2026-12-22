@@ -352,8 +352,9 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
   function onKey(event: KeyboardEvent) {
     // Not while another screen is up, a dialog is open, or a slider or choice has the keys.
     if (root.hidden || document.querySelector('dialog[open]')) return
-    // A slider or choice that can be seen keeps its arrow keys.
-    if (event.target instanceof HTMLInputElement && event.target.offsetParent) return
+    // A slider, menu or choice that can be seen keeps its arrow keys.
+    const field = event.target
+    if ((field instanceof HTMLInputElement || field instanceof HTMLSelectElement) && field.offsetParent) return
     if (event.metaKey || event.ctrlKey || event.altKey || !game) return
     if (event.key === 'ArrowLeft') step(-1)
     else if (event.key === 'ArrowRight') step(1)

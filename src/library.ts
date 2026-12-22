@@ -149,8 +149,8 @@ export async function listGames() {
 export async function openGame() {
   const path = await open({ filters: PGN, multiple: false, directory: false })
   if (!path) return
-  // Check the size before reading, so a huge file can't freeze the app.
-  if ((await stat(path)).size > 1024 * 1024) throw new Error('PGN file is over 1 MB')
+  // Check the size before reading, so a huge file can't freeze the app. Room for thousands of games.
+  if ((await stat(path)).size > 20 * 1024 * 1024) throw new Error('PGN file is over 20 MB')
   return readTextFile(path)
 }
 
