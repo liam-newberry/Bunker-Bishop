@@ -1,0 +1,29 @@
+.face { display: block; width: 100%; height: 100%; border-radius: inherit; }
+/* The picker takes the place of the plain bot's rating, personality and coach. */
+.cast { display: none; }
+.named .cast { display: block; }
+.named > :is(.match, .rating, .style, .check) { display: none; }
+.cast fieldset { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px 6px; }
+.cast label { position: relative; display: grid; justify-items: center; gap: 3px; cursor: pointer; border-radius: 10px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.cast input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.cast .face { width: 40px; height: 40px; border-radius: 10px; box-shadow: 0 0 0 1px var(--line); }
+.cast label:hover .face { box-shadow: 0 0 0 2px var(--muted); }
+.cast input:checked + .face { box-shadow: 0 0 0 3px var(--gold); }
+.cast input:focus-visible + .face { outline: 2px solid var(--focus); outline-offset: 4px; }
+.cast label:has(:checked) small { color: var(--gold-ink); font-weight: 650; }
+/* Always room for two lines, so the form keeps its height as you pick. */
+.cast p { margin: 12px 0 0; min-height: 4.2em; font-size: 13px; line-height: 1.4; }
+.cast p b { font-size: 15px; }
+.cast p span { color: var(--muted); }
+/* What the bot says, between its name and its clock. Never taller than the row. */
+.say { flex: 0 1 auto; max-width: 290px; box-sizing: border-box; max-height: 40px; overflow: hidden; padding: 3px 11px; border-radius: 12px 12px 12px 3px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--line); font-size: 13px; line-height: 17px; font-weight: 500; quotes: none; animation: said 8s forwards; }
+/* The row keeps to the board's width, so words never push the board about. */
+.game .player { width: var(--board); }
+.game .player .avatar { flex: none; }
+.game .player:has(.say:not([hidden])) .id { flex: none; }
+.say + .clock { margin-left: auto; }
+@keyframes said { 0% { opacity: 0; } 3%, 92% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
+.over .last-word { display: flex; align-items: center; justify-content: center; gap: 12px; max-width: 320px; margin: 0 auto 16px; color: var(--text); text-align: left; }
+.over .last-word[hidden] { display: none; }
+.last-word .face { width: 52px; height: 52px; flex: none; border-radius: 12px; }
+.last-word q { quotes: none; }

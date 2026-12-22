@@ -4,6 +4,8 @@ import { makeFen, parseFen } from 'chessops/fen'
 import { makeSanAndPlay } from 'chessops/san'
 import { kingCastlesTo, makeSquare, makeUci, opposite, parseUci } from 'chessops/util'
 import type { Color, NormalMove } from 'chessops/types'
+import { characterNamed } from '../characters/characters'
+import { botOf, mySide } from '../saved'
 import { handSpeed, pressureElo, reflex } from './human'
 import type { Bot, GameRecord, ThinkTime, TimeControl } from '../types'
 
@@ -15,6 +17,7 @@ export interface GameOptions {
   timeControl: TimeControl
   style?: Style // the bot's personality; plain human play if missing
   rated?: { name: string; rating: number } // your opponent's name, and your Elo as it starts
+  character?: string // the named bot you play, if it is one
   coach?: boolean // comments, hints and take-backs; never timed
 }
 
@@ -32,14 +35,15 @@ const positionKey = (pos: Chess) => makeFen(pos.toSetup()).split(' ').slice(0, 4
 
 /** How to carry on a saved game, or nothing if it isn't an unfinished game against the bot. */
 export function resumeOptions(record: GameRecord): GameOptions | undefined {
-  const playerColor = record.white === 'You' ? 'white' : record.black === 'You' ? 'black' : undefined
+  const playerColor = mySide(record)
   if (!playerColor || record.result !== '*' || !record.moves.length) return
-  const bot = /^Bot \((\d+)\)$/.exec(playerColor === 'white' ? record.black : record.white)
+  const bot = botOf(record)
   if (!bot) return
   const startFen = record.moves[0].fenBefore
   const custom = startFen !== makeFen(Chess.default().toSetup())
-  const botElo = Number(bot[1])
-  return { playerColor, botElo, playerElo: botElo, timeControl: record.timeControl, ...(custom && { startFen }) }
+  const botElo = bot.elo
+  const known = characterNamed(bot.name)
+  return { playerColor, botElo, playerElo: botElo, timeControl: record.timeControl, ...(custom && { startFen }), ...(known && { character: known.name, style: known.style }) }
 }
 
 /** One game against the bot: rules, clocks and the bot's turns. No DOM. */
@@ -66,10 +70,10 @@ export class Game {
     /** A saved unfinished game to carry on; it keeps being written to. */
     resume?: GameRecord,
   ) {
-    const { timeControl, playerColor, botElo } = options
+    const { timeControl, playerColor, botElo, character } = options
     this.pos = this.beginning()
     this.seen = new Map([[positionKey(this.pos), 1]])
-    const botName = `Bot (${botElo})`
+    const botName = `Bot ${character ? `${character} ` : ''}(${botElo})`
     this.clock = { white: timeControl.baseMs, black: timeControl.baseMs }
     this.record = resume ?? {
       moves: [],

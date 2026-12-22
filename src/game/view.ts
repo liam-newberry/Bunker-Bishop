@@ -19,6 +19,9 @@ import { burst, confetti, effectFor, effectsOn, endConfetti } from '../effects/e
 import { playMove, playSound, unlockSound } from '../sound'
 import { winPercent } from '../review/analyse'
 import { icon } from '../review/icons'
+import { characterNamed, CHARACTERS, createTalk, momentOf } from '../characters/characters'
+import { face } from '../characters/faces'
+import '../characters/characters.css'
 import { opponentElo, opponentName, playable } from '../rated/rating'
 import type { Rated } from '../rated/rated'
 import { changeText, record as tally } from '../rated/view'
@@ -51,7 +54,7 @@ export interface GameDeps {
 }
 
 /** Form fields kept between launches. */
-const REMEMBERED = ['mode', 'ratedtime', 'color', 'elo', 'time', 'seconds', 'increment']
+const REMEMBERED = ['mode', 'character', 'ratedtime', 'color', 'elo', 'time', 'seconds', 'increment']
 
 const chips = (name: string, values: string[], checked: string) =>
   values
@@ -73,20 +76,24 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     <div class="game">
       <div class="evalbar" data-id="evalbar" aria-hidden="true" hidden><div data-id="fill"></div><span data-id="score"></span></div>
       <div class="side" data-id="side">
-        <div class="player" data-id="top-row"><span class="avatar" data-id="top-avatar">B</span><span class="id"><span data-id="top-name">Bot</span><span class="material" data-id="top-material"></span></span><span class="clock" data-id="top"></span></div>
+        <div class="player" data-id="top-row"><span class="avatar" data-id="top-avatar">B</span><span class="id"><span data-id="top-name">Bot</span><span class="material" data-id="top-material"></span></span><q class="say" data-id="say" role="status" hidden></q><span class="clock" data-id="top"></span></div>
         <div class="board" data-id="board"></div>
         <div class="player" data-id="bottom-row"><span class="avatar">Y</span><span class="id"><span data-id="bottom-name">You</span><span class="material" data-id="bottom-material"></span></span><span class="clock" data-id="bottom"></span></div>
       </div>
       <div class="panel">
         <p class="status" data-id="status" role="status">Loading bot…</p>
         <form class="card" data-id="setup">
-          <fieldset class="chips mode" aria-label="Kind of game"${deps.rated ? '' : ' hidden'}>${chips('mode', ['Casual', 'Rated'], 'Casual')}</fieldset>
+          <fieldset class="chips mode" aria-label="Kind of game">${chips('mode', ['Casual', 'Bots', ...(deps.rated ? ['Rated'] : [])], 'Casual')}</fieldset>
           <div class="fields" data-id="rated" hidden>
             <div class="elo"><small>Your Elo</small><b data-id="my-elo">…</b><small data-id="my-record"></small></div>
             <small class="about">You get an opponent near your Elo, played by the bot. Starting another game before you finish counts as a loss.</small>
             <fieldset class="chips times"><legend>Time</legend>${chips('ratedtime', Object.keys(TIME_CONTROLS).filter((t) => TIME_CONTROLS[t].baseMs), '5+0')}</fieldset>
           </div>
           <div class="fields" data-id="casual">
+          <div class="cast" data-id="cast">
+            <fieldset aria-label="Opponent">${CHARACTERS.map(({ name, elo }, i) => `<label title="${name}"><input type="radio" name="character" value="${name}" aria-label="${name}, ${elo}"${i ? '' : ' checked'} />${face(name)}<small>${elo}</small></label>`).join('')}</fieldset>
+            <p data-id="cast-about"></p>
+          </div>
           <fieldset class="chips"><legend>You play</legend>${chips('color', ['White', 'Random', 'Black'], 'Random')}</fieldset>
           <label class="rating">Bot rating <output data-id="elo">1500</output>
             <input type="range" name="elo" min="600" max="2600" step="100" value="1500" />
@@ -137,6 +144,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     <dialog data-id="over" class="over">
       <h2 data-id="over-title"></h2>
       <p data-id="over-why"></p>
+      <p class="last-word" data-id="last-word" hidden></p>
       <p class="change" data-id="change" hidden></p>
       <div class="scorecard" data-id="scorecard" aria-live="polite"></div>
       <form method="dialog">
@@ -199,12 +207,29 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
   /** The clock the form asks for now. */
   function formControl() {
     const data = new FormData(setup)
-    if (coachBox.checked) return TIME_CONTROLS['No clock']
+    if (coaching()) return TIME_CONTROLS['No clock']
     return chosenControl(String(data.get('time')), Number(data.get('seconds')), Number(data.get('increment')))
   }
-  const ratedMode = () => !!deps.rated && new FormData(setup).get('mode') === 'Rated'
+  const mode = () => new FormData(setup).get('mode')
+  const ratedMode = () => !!deps.rated && mode() === 'Rated'
+  /** The named bot picked on the form, in that mode. */
+  const picked = () => (mode() === 'Bots' ? characterNamed(new FormData(setup).get('character')) : undefined)
+  /** Named bots are never coached, whatever the hidden box says. */
+  const coaching = () => coachBox.checked && !picked()
   const ratedControl = () => TIME_CONTROLS[String(new FormData(setup).get('ratedtime'))] ?? TIME_CONTROLS['5+0']
-  const opponent = () => game?.options.rated?.name
+  const opponent = () => game?.options.rated?.name ?? game?.options.character
+  let talk: ReturnType<typeof createTalk> | undefined
+  /** Shows a remark beside the bot's name, or clears it. The words are our own. */
+  function say(words?: string) {
+    const bubble = el('say')
+    bubble.hidden = !words
+    bubble.textContent = words ?? ''
+    bubble.getAnimations().forEach((a) => (a.cancel(), a.play())) // it fades by itself; start over
+  }
+  const avatar = (character?: string, letter = 'B') => {
+    if (character) el('top-avatar').innerHTML = face(character)
+    else el('top-avatar').textContent = letter.toUpperCase()
+  }
   const untimed = () => !!game && !game.options.timeControl.baseMs
 
   function render() {
@@ -265,7 +290,11 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
       movesSeen = record.moves.length
       playMove(record.moves[movesSeen - 1].san)
       flourish()
-      if (!game.over) keepMove()
+      if (!game.over) {
+        keepMove()
+        const words = talk?.(momentOf(record, bottom === 'white' ? 'black' : 'white'), movesSeen)
+        if (words) say(words)
+      }
     }
     coach.update(game.options.coach ? game : undefined, shown)
     renderGrades()
@@ -278,6 +307,11 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
       const mine = game.options.playerColor === 'white' ? '1-0' : '0-1'
       el('over-title').textContent = record.result === '1/2-1/2' ? 'Draw' : record.result === mine ? 'You won' : 'You lost'
       el('over-why').textContent = `by ${game.reason}`
+      const { character } = game.options
+      const words = talk?.(momentOf(record, game.options.playerColor === 'white' ? 'black' : 'white'), movesSeen)
+      el('last-word').hidden = !words
+      if (character && words) el('last-word').innerHTML = `${face(character)}<q>${words}</q>` // both are our own
+      say(words)
       scorecard(record, 0)
       const isRated = !!game.options.rated
       el('next').hidden = !isRated
@@ -499,11 +533,11 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     const data = new FormData(setup)
     const choice = data.get('color') as string
     const playerColor = (choice === 'Random' ? (Math.random() < 0.5 ? 'White' : 'Black') : choice).toLowerCase() as Color
-    const botElo = Number(data.get('elo'))
+    const character = picked()
+    const botElo = character?.elo ?? Number(data.get('elo'))
     // The player's rating is unknown; assume an even match.
-    const coached = data.has('coach')
     const timeControl = formControl()
-    start({ playerColor, playerElo: botElo, botElo, timeControl, coach: coached })
+    start({ playerColor, playerElo: botElo, botElo, timeControl, coach: coaching(), ...(character && { character: character.name, style: character.style }) })
   }
 
   let from: string | undefined // where the game being set up begins
@@ -549,10 +583,13 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     ground.selectSquare(null)
     ground.set({ orientation: options.playerColor })
     const { rated } = options
-    el('top-avatar').textContent = (rated?.name[0] ?? 'B').toUpperCase()
+    const character = characterNamed(options.character)
+    talk = character && createTalk(character)
+    say(saved ? undefined : talk?.('hello', 0))
+    avatar(character?.name, rated?.name[0])
     el('bottom-name').textContent = rated ? `You (${rated.rating})` : 'You'
     el('warning').hidden = true
-    el('top-name').textContent = `${rated?.name ?? (options.coach ? 'Coach' : 'Bot')} (${options.botElo})${options.style && options.style !== 'Human' ? ` · ${options.style}` : ''}`
+    el('top-name').textContent = `${rated?.name ?? character?.name ?? (options.coach ? 'Coach' : 'Bot')} (${options.botElo})${!character && options.style && options.style !== 'Human' ? ` · ${options.style}` : ''}`
     game = new Game(
       options,
       deps.bot,
@@ -602,7 +639,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
       const rating = deps.rated?.ledger?.rating
       if (rival && rating !== undefined) return start({ ...options, playerElo: playable(rating), style: 'Human', rated: { name: rival.opponent, rating } }, waiting)
       const playing = getPref('playing-style')
-      start({ ...options, coach: waitingCoached, style: isStyle(playing) ? playing : 'Human' }, waiting)
+      start({ ...options, coach: waitingCoached, style: options.style ?? (isStyle(playing) ? playing : 'Human') }, waiting)
     } catch (error) {
       el('status').textContent = String(error)
     }
@@ -632,6 +669,9 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     const timeControl = isRated ? ratedControl() : formControl()
     el('rated').hidden = !isRated
     el('casual').hidden = isRated
+    const character = picked()
+    el('casual').classList.toggle('named', !!character)
+    if (character) el('cast-about').innerHTML = `<b>${character.name}</b> <span>${character.elo} · ${character.style}</span><br>${character.about}` // our own words
     begin.textContent = isRated ? 'Find opponent' : 'New game'
     begin.disabled = !ready || (isRated && !ledger)
     if (ledger) {
@@ -639,11 +679,13 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
       el('my-record').textContent = tally(ledger)
     }
     el('elo').textContent = String(data.get('elo'))
-    el('times').hidden = coachBox.checked
-    el('custom').hidden = coachBox.checked || data.get('time') !== CUSTOM
+    el('times').hidden = coaching()
+    el('custom').hidden = coaching() || data.get('time') !== CUSTOM
     el('custom-clock').textContent = timeLabel(timeControl.baseMs)
     el('custom-extra').textContent = `+${timeLabel(timeControl.incrementMs)}`
     if (game) return
+    avatar(character?.name)
+    el('top-name').textContent = character ? `${character.name} (${character.elo})` : 'Bot'
     el('top').hidden = el('bottom').hidden = !timeControl.baseMs
     el('top').textContent = el('bottom').textContent = formatClock(timeControl.baseMs)
   }

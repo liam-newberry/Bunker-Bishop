@@ -1,5 +1,5 @@
 // Narrowing and sorting the saved-games list. No DOM.
-import { mySide, outcome, type Summary } from '../saved'
+import { botOf, outcome, type Summary } from '../saved'
 import type { GameRecord } from '../types'
 
 export interface Entry { name: string; game?: GameRecord }
@@ -12,21 +12,21 @@ export const RESULTS = [['any', 'Any result'], ['win', 'Wins'], ['draw', 'Draws'
 export const SORTS = [['newest', 'Newest first'], ['oldest', 'Oldest first'], ['best', 'Best accuracy'], ['worst', 'Worst accuracy'], ['longest', 'Longest'], ['shortest', 'Shortest']]
 
 /** The bot's rating to the nearest 100: rated games are played at any number. */
-const botOf = (game: GameRecord) => {
-  const elo = /^Bot \((\d+)\)$/.exec(mySide(game) === 'white' ? game.black : game.white)?.[1]
-  return elo && String(Math.round(Number(elo) / 100) * 100)
+const ratingOf = (game: GameRecord) => {
+  const bot = botOf(game)
+  return bot && String(Math.round(bot.elo / 100) * 100)
 }
 
 /** The bot ratings you have played, lowest first. */
 export const bots = (entries: Entry[]) =>
-  [...new Set(entries.flatMap(({ game }) => (game && botOf(game)) || []))].sort((a, b) => Number(a) - Number(b))
+  [...new Set(entries.flatMap(({ game }) => (game && ratingOf(game)) || []))].sort((a, b) => Number(a) - Number(b))
 
 /** The games that fit, in order. `newestFirst` is how the list comes from disk. */
 export function pick<T extends Entry>(newestFirst: T[], { result, bot, sort }: Filter, details: Record<string, Summary>): T[] {
   const fits = newestFirst.filter(({ game }) => {
     // A file that can't be read is only listed while nothing is being looked for.
     if (!game) return result === 'any' && bot === 'any'
-    if (bot !== 'any' && botOf(game) !== bot) return false
+    if (bot !== 'any' && ratingOf(game) !== bot) return false
     return result === 'any' || (result === 'unfinished' ? game.result === '*' : outcome(game) === result)
   })
   if (sort === 'oldest') return fits.reverse()

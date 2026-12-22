@@ -3,7 +3,7 @@ import { Chess } from 'chessops/chess'
 import { parseFen } from 'chessops/fen'
 import { parseUci } from 'chessops/util'
 import { material } from '../game/material'
-import { mySide, outcome, type Summary } from '../saved'
+import { botOf, mySide, outcome, type Summary } from '../saved'
 import type { GameRecord } from '../types'
 
 export interface Finished { game: GameRecord; summary?: Summary; brilliant: boolean }
@@ -16,7 +16,7 @@ export interface Award {
   date?: string // of the game that earned it
 }
 
-const botElo = (game: GameRecord) => Number(/^Bot \((\d+)\b/.exec(mySide(game) === 'white' ? game.black : game.white)?.[1] ?? 0)
+const botElo = (game: GameRecord) => botOf(game)?.elo ?? 0
 const won = (f: Finished) => outcome(f.game) === 'win'
 const mated = (f: Finished) => won(f) && !!f.game.moves[f.game.moves.length - 1]?.san.endsWith('#')
 const myMoves = ({ game }: Finished) => game.moves.filter((m) => m.fenBefore.split(' ')[1] === mySide(game)![0])
