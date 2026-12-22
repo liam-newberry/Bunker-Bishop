@@ -19,3 +19,6 @@ export function reflex(uci: string, choices: number, previous: MoveRecord | unde
   const takesBack = previous?.san.includes('x') && previous.uci.slice(2, 4) === uci.slice(2, 4)
   return takesBack ? 0.35 : 1
 }
+
+/** The least time a move takes to make. Hands get faster in a scramble. */
+export const handSpeed = (clockMs: number) => Math.max(120, Math.min(400, clockMs / 25))

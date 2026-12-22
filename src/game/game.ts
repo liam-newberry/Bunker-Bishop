@@ -3,7 +3,7 @@ import { makeFen } from 'chessops/fen'
 import { makeSanAndPlay } from 'chessops/san'
 import { kingCastlesTo, makeSquare, makeUci, opposite, parseUci } from 'chessops/util'
 import type { Color, NormalMove } from 'chessops/types'
-import { pressureElo, reflex } from './human'
+import { handSpeed, pressureElo, reflex } from './human'
 import type { Bot, GameRecord, ThinkTime, TimeControl } from '../types'
 
 export interface GameOptions {
@@ -219,7 +219,7 @@ export class Game {
         const clockMs = this.timeLeft(color)
         const share = reflex(uci, Object.keys(probabilities).length, this.record.moves[ply - 1])
         // Even a move with nothing to decide takes a moment to make.
-        const wanted = Math.max(NO_CLOCK_MS, share * this.thinkTime({ elo: botElo, timeControl, clockMs, ply, probabilities }))
+        const wanted = Math.max(handSpeed(clockMs), share * this.thinkTime({ elo: botElo, timeControl, clockMs, ply, probabilities }))
         wait = Math.min(wanted - (Date.now() - this.turnStart), clockMs - 100)
       }
       this.botTimer = setTimeout(() => {

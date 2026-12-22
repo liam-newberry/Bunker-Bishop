@@ -14,19 +14,12 @@ import { getPref, setPref } from '../prefs'
 import { playMove, playSound, unlockSound } from '../sound'
 import { winPercent } from '../review/analyse'
 import { icon } from '../review/icons'
+import { chosenControl, controlLabel, CUSTOM, CUSTOM_INCREMENTS, CUSTOM_SECONDS, TIME_CONTROLS } from './controls'
 import { botTakesDraw } from './draw'
 import { Game, resumeOptions, type GameOptions } from './game'
 import { takenHtml } from './material'
 import './game.css'
-
-const TIME_CONTROLS: Record<string, TimeControl> = {
-  '1+0': { baseMs: 60_000, incrementMs: 0 },
-  '3+2': { baseMs: 180_000, incrementMs: 2_000 },
-  '5+0': { baseMs: 300_000, incrementMs: 0 },
-  '10+0': { baseMs: 600_000, incrementMs: 0 },
-  '15+10': { baseMs: 900_000, incrementMs: 10_000 },
-  'No clock': { baseMs: 0, incrementMs: 0 },
-}
+import './controls.css'
 
 export interface GameDeps {
   bot: Bot
@@ -44,6 +37,9 @@ export interface GameDeps {
   /** The engine's score for the side to move, to answer draw offers. */
   judge?: (fen: string) => Promise<number>
 }
+
+/** Form fields kept between launches. */
+const REMEMBERED = ['color', 'elo', 'time', 'seconds', 'increment']
 
 const chips = (name: string, values: string[], checked: string) =>
   values
@@ -74,7 +70,15 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
             <input type="range" name="elo" min="600" max="2600" step="100" value="1500" />
           </label>
           <label class="check"><input type="checkbox" name="coach" /> Coach me (no clock)</label>
-          <fieldset class="chips" data-id="times"><legend>Time</legend>${chips('time', Object.keys(TIME_CONTROLS), '5+0')}</fieldset>
+          <fieldset class="chips" data-id="times"><legend>Time</legend>${chips('time', [...Object.keys(TIME_CONTROLS), CUSTOM], '5+0')}</fieldset>
+          <div class="custom" data-id="custom" hidden>
+            <label class="rating">Your own clock <output data-id="custom-label"></output>
+              <input type="range" name="seconds" min="0" max="${CUSTOM_SECONDS.length - 1}" value="8" aria-label="Starting time" />
+            </label>
+            <label class="rating">Extra time per move
+              <input type="range" name="increment" min="0" max="${CUSTOM_INCREMENTS.length - 1}" value="0" aria-label="Extra time per move" />
+            </label>
+          </div>
           <button class="primary">New game</button>
           <button type="button" data-id="resume" hidden>Continue last game</button>
         </form>
@@ -138,6 +142,20 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
   const coach = mountCoach(el('coach'), ground, () => game?.takeBack(), () => renderGrades())
   const coachBox = setup.elements.namedItem('coach') as HTMLInputElement
   coachBox.checked = getPref('coach') === 'on'
+  // The form opens the way it was last left.
+  for (const name of REMEMBERED) {
+    const saved = getPref(`setup-${name}`)
+    const field = setup.elements.namedItem(name)
+    if (saved === undefined) continue
+    if (field instanceof HTMLInputElement) field.value = saved
+    else if (field instanceof RadioNodeList && [...field].some((f) => (f as HTMLInputElement).value === saved)) field.value = saved
+  }
+  /** The clock the form asks for now. */
+  function formControl() {
+    const data = new FormData(setup)
+    if (coachBox.checked) return TIME_CONTROLS['No clock']
+    return chosenControl(String(data.get('time')), Number(data.get('seconds')), Number(data.get('increment')))
+  }
   const untimed = () => !!game && !game.options.timeControl.baseMs
 
   function render() {
@@ -357,7 +375,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     const botElo = Number(data.get('elo'))
     // The player's rating is unknown; assume an even match.
     const coached = data.has('coach')
-    const timeControl = TIME_CONTROLS[coached ? 'No clock' : (data.get('time') as string)]
+    const timeControl = formControl()
     start({ playerColor, playerElo: botElo, botElo, timeControl, coach: coached })
   }
 
@@ -434,23 +452,29 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
       start({ ...options, playerColor: options.playerColor === 'white' ? 'black' : 'white' })
   })
 
-  setup.addEventListener('input', () => {
+  /** Matches the rest of the page to the form. */
+  function showSetup() {
     const data = new FormData(setup)
+    const timeControl = formControl()
     el('elo').textContent = String(data.get('elo'))
     el('times').hidden = coachBox.checked
-    setPref('coach', coachBox.checked ? 'on' : 'off')
+    el('custom').hidden = coachBox.checked || data.get('time') !== CUSTOM
+    el('custom-label').textContent = controlLabel(timeControl)
     if (game) return
-    const { baseMs } = TIME_CONTROLS[coachBox.checked ? 'No clock' : (data.get('time') as string)]
-    el('top').hidden = el('bottom').hidden = !baseMs
-    el('top').textContent = el('bottom').textContent = formatClock(baseMs)
+    el('top').hidden = el('bottom').hidden = !timeControl.baseMs
+    el('top').textContent = el('bottom').textContent = formatClock(timeControl.baseMs)
+  }
+  setup.addEventListener('input', () => {
+    showSetup()
+    setPref('coach', coachBox.checked ? 'on' : 'off')
+    const data = new FormData(setup)
+    for (const name of REMEMBERED) setPref(`setup-${name}`, String(data.get(name)))
   })
   setup.addEventListener('submit', (e) => (e.preventDefault(), newGame()))
   resign.addEventListener('click', () => game?.resign())
   const ticker = setInterval(renderClocks, 100)
 
-  el('top').textContent = el('bottom').textContent = '5:00'
-  el('times').hidden = coachBox.checked
-  el('top').hidden = el('bottom').hidden = coachBox.checked
+  showSetup()
   const begin = setup.querySelector('button')!
   begin.disabled = true
   deps.bot.load().then(
