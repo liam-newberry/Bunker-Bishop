@@ -24,6 +24,9 @@ export interface GameOptions {
 /** Long enough to see your own move land. */
 const NO_CLOCK_MS = 400
 
+/** The clock is looked at many times a second, so a gap this long means the computer was asleep. */
+const ASLEEP_MS = 20_000
+
 /** Where `color` last moved, or -1. */
 export function lastMoveBy(moves: GameRecord['moves'], color: Color) {
   let i = moves.length - 1
@@ -54,6 +57,7 @@ export class Game {
   reason = ''
   private clock: Record<Color, number>
   private turnStart = Date.now()
+  private looked = Date.now()
   private seen: Map<string, number>
   private closed = false
   private era = 0 // goes up with each take-back
@@ -216,6 +220,9 @@ export class Game {
   }
 
   private checkFlag(): boolean {
+    const away = Date.now() - this.looked
+    this.looked += away
+    if (away > ASLEEP_MS && !this.paused) this.turnStart += away // nobody loses on time while asleep
     const untimed = !this.options.timeControl.baseMs
     if (untimed || this.over || this.closed || this.timeLeft(this.pos.turn) > 0) return this.over
     const loser = this.pos.turn
