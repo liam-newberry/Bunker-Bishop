@@ -9,6 +9,12 @@ import data from './book.json'
 
 /** How deep the search goes for moves that might be brilliant. */
 const DEEP = 18
+/**
+ * Before a move is called a mistake or a blunder it gets a second look, this deep: a quick search is a
+ * point or two out, and now and then far out. Past the upper end there is no doubt.
+ */
+const DOUBT = [8.5, 30]
+const SECOND = 16
 /** At most this many moves per game, to keep the review quick. */
 const MAX_DEEP = 12
 
@@ -75,9 +81,19 @@ export async function analyse(
   }
   candidates.sort((a, b) => size(b) - size(a) || loss(a) - loss(b))
   // A position between two candidate moves is searched once.
-  const looked = new Map<number, Evaluation>()
-  const look = async (i: number) => looked.get(i) ?? (looked.set(i, await search(i, DEEP)), looked.get(i)!)
+  const looker = (depth: number) => {
+    const looked = new Map<number, Evaluation>()
+    return async (i: number) => looked.get(i) ?? (looked.set(i, await search(i, depth)), looked.get(i)!)
+  }
+  const look = looker(DEEP)
   for (const i of candidates.slice(0, MAX_DEEP)) deep.set(i, [await look(i), await look(i + 1)])
+
+  const again = looker(SECOND)
+  for (const [i, move] of game.moves.entries()) {
+    const [before, after] = [evaluations[i], evaluations[i + 1]]
+    const settled = move.uci === before.best || winPercent(-after.cp) >= 87 || winPercent(before.cp) <= 8
+    if (!deep.has(i) && !settled && loss(i) >= DOUBT[0] && loss(i) < DOUBT[1]) deep.set(i, [await again(i), await again(i + 1)])
+  }
 
   let inBook = true
   let previousDrop = 0
