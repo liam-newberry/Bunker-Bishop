@@ -7,11 +7,11 @@ import { pressureElo, reflex } from './human'
 import type { Bot, GameRecord, ThinkTime, TimeControl } from '../types'
 
 export interface GameOptions {
+  startFen?: string // where to begin, if not at the usual start
   playerColor: Color
   playerElo: number
   botElo: number
   timeControl: TimeControl
-  startFen?: string // where to begin, if not at the usual start
   coach?: boolean // comments, hints and take-backs; never timed
 }
 

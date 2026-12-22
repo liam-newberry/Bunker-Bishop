@@ -106,6 +106,7 @@ export function mountReview(
   function place(next: string, last?: string) {
     fen = next
     const pos = Chess.fromSetup(parseFen(next).unwrap()).unwrap()
+    ;(el('play-from') as HTMLButtonElement).disabled = !results.length || pos.isEnd()
     ground.set({
       fen: next,
       turnColor: pos.turn,
@@ -114,7 +115,6 @@ export function mountReview(
       movable: { color: pos.turn, dests: chessgroundDests(pos) as Map<Key, Key[]> },
     })
     taken(next)
-    ;(el('play-from') as HTMLButtonElement).disabled = !results.length || pos.isEnd()
   }
 
   /** `cp` is from White's side. */
