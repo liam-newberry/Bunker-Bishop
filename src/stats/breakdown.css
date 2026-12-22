@@ -1,0 +1,15 @@
+.tiles.habits { grid-template-columns: 2fr 1fr 1fr; }
+.tiles.habits .tile:first-child { background: var(--card); border-color: var(--line); }
+.tiles.habits .tile:first-child b { color: var(--text); }
+.split { display: grid; gap: 8px; }
+.split table { width: 100%; table-layout: fixed; }
+.split tr > :nth-child(1) { width: 30%; overflow-wrap: anywhere; }
+.split tr > :nth-child(2) { text-align: left; }
+.split tr > :nth-child(3), .split tr > :nth-child(4) { width: 11%; }
+.split tr > :nth-child(5) { width: 14%; }
+.wdl { display: flex; gap: 2px; height: 20px; border-radius: 5px; overflow: hidden; }
+.wdl span { min-width: 18px; flex: 1 1 0; display: grid; place-items: center; font-size: 11.5px; font-weight: 700; color: #fff; }
+/* Dark enough for white numbers. */
+.wdl .win { background: #2e7d32; }
+.wdl .draw { background: #6b6b6b; }
+.wdl .loss { background: #c0392b; }
