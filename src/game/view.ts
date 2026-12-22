@@ -72,10 +72,10 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
           <label class="check"><input type="checkbox" name="coach" /> Coach me (no clock)</label>
           <fieldset class="chips" data-id="times"><legend>Time</legend>${chips('time', [...Object.keys(TIME_CONTROLS), CUSTOM], '5+0')}</fieldset>
           <div class="custom" data-id="custom" hidden>
-            <label class="rating">Your own clock <output data-id="custom-label"></output>
+            <label class="rating">Clock <output data-id="custom-label"></output>
               <input type="range" name="seconds" min="0" max="${CUSTOM_SECONDS.length - 1}" value="8" aria-label="Starting time" />
             </label>
-            <label class="rating">Extra time per move
+            <label class="rating">Extra per move
               <input type="range" name="increment" min="0" max="${CUSTOM_INCREMENTS.length - 1}" value="0" aria-label="Extra time per move" />
             </label>
           </div>
