@@ -1,9 +1,10 @@
 // The stats, settings and first-time screens. Numbers and fixed text only, so safe as HTML.
 import { copyText } from './clipboard'
 import { getPref, setPref } from './prefs'
+import type { Entry } from './stats/breakdown'
+import { renderBreakdown } from './stats/breakdownView'
 import { history, totals, type Played } from './stats/stats'
 import { ACCENTS, BOARDS, PIECE_SETS, themeCss } from './themes/themes'
-import type { GameRecord } from './types'
 
 /** One line: your estimated rating after each game. */
 function chart(played: Played[]) {
@@ -25,8 +26,8 @@ function chart(played: Played[]) {
     ${grid}<polyline points="${ratings.map((r, i) => `${x(i)},${y(r)}`).join(' ')}"/>${dots}</svg>`
 }
 
-export function renderStats(root: HTMLElement, games: GameRecord[]) {
-  const played = history(games)
+export function renderStats(root: HTMLElement, entries: Entry[]) {
+  const played = history(entries.map((e) => e.game))
   if (!played.length) {
     root.innerHTML = '<div class="page"><h2>Your stats</h2><p>Finish a game against the bot to see stats.</p></div>'
     return
@@ -52,6 +53,8 @@ export function renderStats(root: HTMLElement, games: GameRecord[]) {
       <p class="quiet">An estimate from your results against the bot, not an official rating.</p>
       <table><tr><th></th><th>Games</th><th>Won</th><th>Drew</th><th>Lost</th></tr>${rows}</table>
     </div>`
+  const mine = entries.filter((e) => history([e.game]).length)
+  renderBreakdown(root.querySelector('.page')!, mine)
 }
 
 /** Each choice in Settings: saved under `key`, shown as a data attribute of <body>. */

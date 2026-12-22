@@ -15,14 +15,20 @@ export function outcome(game: GameRecord): Outcome | undefined {
   return (game.result === '1-0') === (side === 'white') ? 'win' : 'loss'
 }
 
+/** The usual family name of a clock, from how long a 40-move game would last. */
+export function clockKind({ baseMs, incrementMs }: TimeControl) {
+  if (!baseMs) return 'No clock'
+  const seconds = (baseMs + 40 * incrementMs) / 1000
+  return seconds < 180 ? 'Bullet' : seconds < 480 ? 'Blitz' : seconds < 1500 ? 'Rapid' : 'Classical'
+}
+
 /** For example "Blitz 5+3", or "No clock". */
-export function timeLabel({ baseMs, incrementMs }: TimeControl) {
+export function timeLabel(control: TimeControl) {
+  const { baseMs, incrementMs } = control
   if (!baseMs) return 'No clock'
   const seconds = baseMs / 1000
   const base = seconds >= 60 && seconds % 60 === 0 ? `${seconds / 60}` : `${Math.round(seconds)}s`
-  const kind = seconds + 40 * (incrementMs / 1000)
-  const name = kind < 180 ? 'Bullet' : kind < 480 ? 'Blitz' : kind < 1500 ? 'Rapid' : 'Classical'
-  return `${name} ${incrementMs ? `${base}+${incrementMs / 1000}` : base === `${seconds / 60}` ? `${base} min` : base}`
+  return `${clockKind(control)} ${incrementMs ? `${base}+${incrementMs / 1000}` : base === `${seconds / 60}` ? `${base} min` : base}`
 }
 
 /** Your average accuracy and the opening reached, from a review. */

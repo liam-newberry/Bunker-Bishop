@@ -278,7 +278,9 @@ async function stats() {
   await settled()
   const games = await listGames()
   const coached = await marks('coached') // hints and take-backs would flatter the rating
-  if (here === screen) renderStats(other, games.flatMap((g) => (g.game && !coached.has(g.name) ? [g.game] : [])))
+  const details = await summaries().catch(() => ({}) as Awaited<ReturnType<typeof summaries>>)
+  if (here !== screen) return
+  renderStats(other, games.flatMap((g) => (g.game && !coached.has(g.name) ? [{ game: g.game, summary: details[g.name] }] : [])))
 }
 
 function settings() {
