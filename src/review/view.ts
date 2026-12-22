@@ -22,6 +22,7 @@ import { playMove, playSound } from '../sound'
 import { icon, iconShapes } from './icons'
 import { gameRating } from './rating'
 import { phaseGrades } from './phases'
+import { mountTimes } from './timesView'
 import { createReview } from './review'
 import { chosenDepth } from './store'
 import './review.css'
@@ -104,6 +105,7 @@ export function mountReview(
   const square = (uci: string, at: number) => uci.slice(at, at + 2) as Key
   let results: ReviewedMove[] = []
   let current = -1 // the move on the board; -1 is the starting position
+  const times = mountTimes(el('graph'), game, (index) => results.length && show(index))
 
   function taken(at: string) {
     const { board } = parseFen(at).unwrap()
@@ -373,6 +375,7 @@ export function mountReview(
     const at = String(current < 0 ? 0 : (current / Math.max(1, results.length - 1)) * 100)
     el('graph').querySelector('.cursor')?.setAttribute('x1', at)
     el('graph').querySelector('.cursor')?.setAttribute('x2', at)
+    times.show(current)
     if (!move) el('status').textContent = 'Start. Use the arrow keys.'
     else {
       const { cls } = results[current]
