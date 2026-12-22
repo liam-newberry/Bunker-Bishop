@@ -11,6 +11,7 @@ import { makeFen, parseFen } from 'chessops/fen'
 import { makeSquare, parseSquare } from 'chessops/util'
 import type { Color } from 'chessops/types'
 import type { Bot, GameRecord, ThinkTime, TimeControl } from '../types'
+import './pause.css'
 import { mountCoach } from '../coach/panel'
 import { getPref, setPref } from '../prefs'
 import { burst, confetti, effectFor, effectsOn, endConfetti } from '../effects/effects'
@@ -99,6 +100,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
           <div class="arrows extra">
             <button data-id="flip">Flip board</button>
             <button data-id="draw">Offer draw</button>
+            <button data-id="pause">Pause</button>
           </div>
           <button data-id="resign">Resign</button>
         </div>
@@ -156,6 +158,8 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
   let offeredAt = -10
   let note = '' // the bot's answer to a draw offer, until the next move
   const draw = el<HTMLButtonElement>('draw')
+  const pause = el<HTMLButtonElement>('pause')
+  pause.addEventListener('click', () => game?.pause(!game.paused))
   const coach = mountCoach(el('coach'), ground, () => game?.takeBack(), () => renderGrades())
   const coachBox = setup.elements.namedItem('coach') as HTMLInputElement
   coachBox.checked = getPref('coach') === 'on'
@@ -210,10 +214,17 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     if (live && game.playersTurn) ground.playPremove()
     else if (game.over) ground.cancelPremove()
     setup.hidden = !game.over
+    pause.hidden = game.over || untimed()
+    pause.disabled = !game.playersTurn
+    pause.title = game.playersTurn ? '' : 'You can pause on your turn'
+    pause.textContent = game.paused ? 'Carry on' : 'Pause'
+    draw.disabled = game.paused
+    // The pieces are hidden during a break, so it can't be used to think.
+    el('board').classList.toggle('paused', game.paused)
     el('live').hidden = false
     el('status').textContent = game.over
       ? `${record.result} by ${game.reason}`
-      : note || (game.playersTurn ? 'Your move' : 'Bot is thinking…')
+      : (game.paused && 'Paused') || note || (game.playersTurn ? 'Your move' : 'Bot is thinking…')
     el<HTMLButtonElement>('back').disabled = shown === 0
     el<HTMLButtonElement>('forward').disabled = live
     resign.hidden = draw.hidden = game.over
@@ -471,7 +482,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
         el('status').textContent = `Bot error: ${error}`
         // The game is dead: offer a new one.
         setup.hidden = false
-        el('resign').hidden = true
+        el('resign').hidden = pause.hidden = true
         ground.cancelPremove()
         ground.set({ viewOnly: true })
         coach.update(undefined)

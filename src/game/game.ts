@@ -52,6 +52,7 @@ export class Game {
   private seen: Map<string, number>
   private closed = false
   private era = 0 // goes up with each take-back
+  private pausedAt: number | undefined
   private botTimer: ReturnType<typeof setTimeout> | undefined
   private flagTimer: ReturnType<typeof setInterval>
 
@@ -110,12 +111,27 @@ export class Game {
 
   timeLeft(color: Color) {
     const running = !this.over && !this.closed && this.pos.turn === color
-    return Math.max(0, this.clock[color] - (running ? Date.now() - this.turnStart : 0))
+    return Math.max(0, this.clock[color] - (running ? (this.pausedAt ?? Date.now()) - this.turnStart : 0))
+  }
+
+  get paused() {
+    return this.pausedAt !== undefined
+  }
+
+  /** Stops the clock, or starts it again. Only on the player's turn, so the bot is never cut off. */
+  pause(on: boolean) {
+    if (this.closed || !this.playersTurn || on === this.paused || this.checkFlag()) return
+    if (this.pausedAt === undefined) this.pausedAt = Date.now()
+    else {
+      this.turnStart += Date.now() - this.pausedAt // as if the break never happened
+      this.pausedAt = undefined
+    }
+    this.onChange()
   }
 
   /** Returns false if it isn't the player's turn or the move is illegal. */
   playerMove(uci: string): boolean {
-    if (this.closed || !this.playersTurn || this.checkFlag()) return false
+    if (this.closed || this.paused || !this.playersTurn || this.checkFlag()) return false
     if (!this.apply(uci)) return false
     void this.botTurn()
     return true
@@ -206,6 +222,7 @@ export class Game {
 
   private finish(winner: Color | undefined, reason: string) {
     this.clock[this.pos.turn] = this.timeLeft(this.pos.turn) // keep the time already used
+    this.pausedAt = undefined
     this.record.result = winner === 'white' ? '1-0' : winner === 'black' ? '0-1' : '1/2-1/2'
     this.reason = reason
     clearTimeout(this.botTimer)
