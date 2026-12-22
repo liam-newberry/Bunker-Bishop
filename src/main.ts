@@ -24,6 +24,7 @@ import { createReview } from './review/review'
 import { DEPTHS } from './review/store'
 import { createRated } from './rated/rated'
 import { readLedger, writeLedger } from './rated/store'
+import { mountOpenings } from './openings/view'
 import { mountPuzzles, renderPuzzleStats } from './puzzles/view'
 import { readPuzzles } from './puzzles/store'
 import { mountReview } from './review/view'
@@ -44,6 +45,7 @@ app.innerHTML = `
     <nav>
       <button data-id="play">${glyph('M7 5l12 7-12 7z')} Play</button>
       <button data-id="puzzles">${glyph('M9 5a2.5 2.5 0 015 0h5v5a2.5 2.5 0 010 5v5H5v-5a2.5 2.5 0 000-5V5z')} Puzzles</button>
+      <button data-id="openings">${glyph('M12 6c-2-2-5-2-8-1v13c3-1 6-1 8 1 2-2 5-2 8-1V5c-3-1-6-1-8 1zM12 6v13')} Openings</button>
       <button data-id="saved">${glyph('M6 4h12v16l-6-4-6 4z')} Saved games</button>
       <button data-id="online">${glyph('M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18')} Online games</button>
       <button data-id="improve">${glyph('M12 3v3M12 18v3M3 12h3M18 12h3M12 8a4 4 0 100 8 4 4 0 000-8z')} Improve</button>
@@ -407,6 +409,15 @@ function settings() {
   mark('settings')
   renderSettings(other)
 }
+
+function openings() {
+  show('other')
+  mark('openings')
+  const body = document.createElement('div')
+  other.append(body)
+  leave = mountOpenings(body)
+}
+el('openings').addEventListener('click', () => (say(''), openings()))
 
 function explore() {
   show('other')
