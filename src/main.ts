@@ -16,6 +16,7 @@ import { thinkTime } from './timing/timing'
 import type { GameRecord, ReviewedMove } from './types'
 import './main.css'
 import { installMenu } from './menu'
+import { mountExplore } from './explore/view'
 
 const app = document.getElementById('app')!
 // Our own line icons for the sidebar.
@@ -29,6 +30,7 @@ app.innerHTML = `
       <button data-id="play">${glyph('M7 5l12 7-12 7z')} Play</button>
       <button data-id="saved">${glyph('M6 4h12v16l-6-4-6 4z')} Saved games</button>
       <button data-id="import">${glyph('M12 4v11M7 10l5 5 5-5M5 20h14')} Import PGN…</button>
+      <button data-id="explore">${glyph('M11 4a7 7 0 100 14 7 7 0 000-14zM16 16l5 5M11 8v6M8 11h6')} Analysis</button>
       <button data-id="last" hidden>${glyph('M4 20V11M12 20V4M20 20v-6')} Last game</button>
       <button data-id="stats">${glyph('M4 19h16M6 15l4-5 3 3 5-7')} Stats</button>
       <button data-id="settings">${glyph('M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4')} Settings</button>
@@ -301,6 +303,15 @@ function settings() {
   mark('settings')
   renderSettings(other)
 }
+
+function explore() {
+  show('other')
+  mark('explore')
+  const body = document.createElement('div')
+  other.append(body)
+  leave = mountExplore(body)
+}
+el('explore').addEventListener('click', () => (say(''), explore()))
 
 function about() {
   show('other')
