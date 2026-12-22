@@ -33,9 +33,10 @@ async function run(accounts: Account[], kind: 'new' | 'older') {
   let added = 0
   for (const account of accounts) {
     const site = SITES[account.site]
-    const had = (await readGames(account)).length
+    let had: number | undefined
     say(`${site}: looking for games…`)
     try {
+      had = (await readGames(account)).length
       const done = await download(
         account,
         kind,
@@ -50,11 +51,11 @@ async function run(accounts: Account[], kind: 'new' | 'older') {
     } catch (error) {
       if (!mine.signal.aborted) problems.push(accounts.length > 1 ? `${account.user}: ${message(error)}` : message(error))
     }
-    added += (await readGames(account)).length - had
+    if (had !== undefined) added += (await readGames(account).catch(() => [])).length - had
     if (mine.signal.aborted || (problems.length && offline())) break
   }
   job = undefined
-  await reload()
+  await reload().catch((error) => problems.push(message(error)))
   const got = added > 0 ? `${count(added)} added.` : ''
   if (problems.length) say([got, ...problems].filter(Boolean).join(' '), true)
   else if (mine.signal.aborted) say(`Stopped. ${got}`)

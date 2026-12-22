@@ -1,10 +1,30 @@
 # Bunker Bishop
 
-Offline chess.
+A free, offline chess app for the Mac, with a bot that plays like a person. **This is a beta.**
 
-A free, offline desktop chess app with a human-like bot. See `PLAN.md`.
+- Play casual games, 12 named bots, or rated games with your own Bullet, Blitz and Rapid Elo.
+- Free game review: move grades, accuracy, best lines and a coach.
+- Puzzles, Puzzle Rush, lessons, openings and endgame drills.
+- Improve: finds what your mistakes have in common, then drills them.
 
-It goes online only if you ask it to download your own games from Chess.com or Lichess, to review them for free.
+Everything runs on your computer and your games stay there. It goes online only if you ask it to download your own games from Chess.com or Lichess.
+
+## Install
+
+You need a Mac with an Apple chip (M1 or newer) and macOS 14 or later.
+
+1. Get the `.dmg` from [Releases](https://github.com/liam-newberry/Bunker-Bishop/releases).
+2. Open it and drag Bunker Bishop to Applications.
+
+To update, do the same with the newer file. Your games and progress are kept.
+
+## Found a bug?
+
+[Open an issue](https://github.com/liam-newberry/Bunker-Bishop/issues). Say what you did, what happened, and the version shown under About. Copying the moves from the review helps too.
+
+Known limits: no Windows, Linux or Intel Mac version yet, and the app does not update itself.
+
+## Build it yourself
 
 ```sh
 npm install
@@ -12,14 +32,6 @@ npm run assets   # downloads the model once
 npm run tauri dev
 ```
 
-## Install on a Mac
+`npm test` and `npm run build` check the code. `CI=true npm run tauri build` makes the installer, in `src-tauri/target/release/bundle/dmg/`. See `PLAN.md` for how it is put together.
 
-```sh
-CI=true npm run tauri build
-```
-
-Open the `.dmg` in `src-tauri/target/release/bundle/dmg/` and drag Bunker Bishop to Applications.
-The app is not signed by Apple, so a copied app is blocked the first time:
-System Settings -> Privacy & Security -> Open Anyway.
-
-`npm test` and `npm run build` check the code. License: GPL-3.0-or-later.
+License: GPL-3.0-or-later. Credits: `THIRD_PARTY_LICENSES.md`.
