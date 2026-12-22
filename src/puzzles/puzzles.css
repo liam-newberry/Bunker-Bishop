@@ -1,0 +1,8 @@
+.puzzles .panel { gap: 14px; }
+.puzzles .chips { display: grid; grid-template-columns: repeat(3, 1fr); }
+.puzzles .tools { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.puzzles .elo { padding: 12px; }
+/* No rows above or below the board here, so it can be bigger. */
+.review.puzzles { --board: min(calc(100vh - 48px), calc(100vw - 584px)); }
+/* One more button in the sidebar has to fit the smallest window. */
+@media (max-height: 760px) { aside nav button { padding-block: 8px; } }
