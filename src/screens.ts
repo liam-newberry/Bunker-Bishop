@@ -1,6 +1,7 @@
 // The stats, settings and first-time screens. Numbers and fixed text only, so safe as HTML.
 import { copyText } from './clipboard'
 import { getPref, setPref } from './prefs'
+import { DEPTHS } from './review/store'
 import { history, totals, type Played } from './stats/stats'
 import { ACCENTS, BOARDS, PIECE_SETS, themeCss } from './themes/themes'
 import type { GameRecord } from './types'
@@ -60,6 +61,7 @@ export const CHOICES = [
   { key: 'accent', title: 'Button color', options: ACCENTS.map((a) => a.name) },
   { key: 'board', title: 'Board', options: BOARDS.map((b) => b.name) },
   { key: 'pieces', title: 'Pieces', options: PIECE_SETS },
+  { key: 'depth', title: 'Review depth', options: Object.keys(DEPTHS) },
 ]
 
 /** Puts the saved look on the page. */
@@ -99,6 +101,7 @@ export function renderSettings(root: HTMLElement) {
       <h2>Settings</h2>
       <div class="sample cg-wrap">${sample}</div>
       ${CHOICES.map(group).join('')}
+      <p class="quiet">Deeper reviews judge moves better but take longer. Finished reviews are kept, so a game only waits once.</p>
       <label><input type="checkbox" name="coords"${getPref('coords') === 'off' ? '' : ' checked'} /> Show letters and numbers on the board</label>
       <p><button data-id="guide">Show the first-time guide</button></p>
     </div>`

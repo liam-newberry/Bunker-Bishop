@@ -1,0 +1,45 @@
+// Finished reviews, kept so a game opens at once the next time. No files here: see library.ts.
+import { getPref } from '../prefs'
+import type { GameRecord, MoveClass, ReviewedMove } from '../types'
+
+/** Raise this when grading changes, so old results are worked out again. */
+const VERSION = 1
+
+/** How far Stockfish looks at each move, by the name shown in Settings. */
+export const DEPTHS: Record<string, number> = { Normal: 14, Deep: 16, Deepest: 18 }
+export const chosenDepth = () => DEPTHS[getPref('depth') ?? ''] ?? DEPTHS.Normal
+
+const CLASSES: MoveClass[] = ['brilliant', 'great', 'best', 'excellent', 'good', 'book', 'inaccuracy', 'mistake', 'miss', 'blunder']
+
+/** Everything a review depends on: where the game began, its moves and how it was cut short. */
+const contents = (game: GameRecord) => [game.moves[0]?.fenBefore ?? '', ...game.moves.map((m) => m.uci)].join(' ')
+
+/** A short name for a game's moves. Two games could share one, so the moves are checked too. */
+export function reviewName(game: GameRecord) {
+  let [a, b] = [0xdeadbeef, 0x41c6ce57]
+  for (const char of contents(game)) {
+    a = Math.imul(a ^ char.charCodeAt(0), 2654435761)
+    b = Math.imul(b ^ char.charCodeAt(0), 1597334677)
+  }
+  const hex = (n: number) => (n >>> 0).toString(16).padStart(8, '0')
+  return `${hex(a ^ (a >>> 16))}${hex(b ^ (b >>> 13))}.json`
+}
+
+export const packReview = (game: GameRecord, moves: ReviewedMove[], depth: number) =>
+  JSON.stringify({ version: VERSION, depth, game: contents(game), moves })
+
+const isNumber = (n: unknown) => typeof n === 'number' && Number.isFinite(n)
+const isMove = (m: ReviewedMove) =>
+  !!m && CLASSES.includes(m.cls) && [m.cpWhite, m.winDrop, m.accuracy].every(isNumber) &&
+  /^([a-h][1-8][a-h][1-8][qrbn]?)?$/.test(m.bestUci) && (m.opening === undefined || typeof m.opening === 'string')
+
+/** The saved review, or nothing if it is damaged, old, too shallow or about another game. */
+export function unpackReview(text: string, game: GameRecord, depth = 0): ReviewedMove[] | undefined {
+  try {
+    const saved = JSON.parse(text)
+    const fits = saved.version === VERSION && saved.depth >= depth && saved.game === contents(game)
+    if (fits && saved.moves.length === game.moves.length && saved.moves.every(isMove)) return saved.moves
+  } catch {
+    // Damaged: review the game again.
+  }
+}

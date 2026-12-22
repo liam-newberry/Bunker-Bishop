@@ -2,7 +2,7 @@ import { ask } from '@tauri-apps/plugin-dialog'
 import { createBot } from './bot/bot'
 import { toPgn } from './pgn/pgn'
 import { mountGame } from './game/view'
-import { adopt, deleteGame, exportGame, fileOf, listGames, marked, openGame, saveGame, setMark, setSummary, settled, summaries, type Mark } from './library'
+import { adopt, deleteGame, exportGame, fileOf, keepReview, listGames, marked, openGame, savedReview, saveGame, setMark, setSummary, settled, summaries, type Mark } from './library'
 import { getPref } from './prefs'
 import { mySide, outcome, recent, summarise, timeLabel } from './saved'
 import { applySettings, renderSettings, renderStats, showExport, showGuide } from './screens'
@@ -10,6 +10,7 @@ import { playMove, setVolume, volume } from './sound'
 import { createStockfish } from './review/engine'
 import { icon } from './review/icons'
 import { createReview } from './review/review'
+import { DEPTHS } from './review/store'
 import { mountReview } from './review/view'
 import { thinkTime } from './timing/timing'
 import type { GameRecord, ReviewedMove } from './types'
@@ -60,7 +61,12 @@ const background = createReview()
 let checking: Promise<unknown> = Promise.resolve()
 function check(game: GameRecord, name = fileOf(game)) {
   checking = checking
-    .then(async () => note(name, game, await background.review(game, () => {})))
+    .then(async () => {
+      const found = await savedReview(game)
+      const reviewed = found ?? (await background.review(game, () => {}))
+      if (!found) await keepReview(game, reviewed, DEPTHS.Normal)
+      await note(name, game, reviewed)
+    })
     .catch((error) => say(`Could not check the game: ${error}`))
 }
 
@@ -99,8 +105,15 @@ function review(game: GameRecord, name = fileOf(game)) {
   exporter.addEventListener('click', () => showExport(toPgn(game), () => exportGame(game)))
   const body = document.createElement('div')
   other.append(body)
-  leave = mountReview(body, game, (reviewed) =>
-    attempt('Could not tag the game', async () => note(name, game, reviewed)),
+  leave = mountReview(
+    body,
+    game,
+    (reviewed, depth) =>
+      attempt('Could not save the review', async () => {
+        await keepReview(game, reviewed, depth)
+        await note(name, game, reviewed)
+      }),
+    (depth) => savedReview(game, depth),
   )
   body.querySelector('.report')!.append(exporter)
 }
@@ -231,7 +244,7 @@ async function saved() {
           attempt('Could not delete the game', async () => {
             const sure = await ask('Delete this game? This cannot be undone.', { title: 'Delete game', kind: 'warning' })
             if (!sure) return
-            await deleteGame(entry.name)
+            await deleteGame(entry.name, entry.game)
             games.splice(games.indexOf(entry), 1)
             if (here === screen) draw()
           }),

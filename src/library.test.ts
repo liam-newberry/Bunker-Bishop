@@ -11,13 +11,14 @@ vi.mock('@tauri-apps/plugin-fs', () => ({
   writeTextFile: async (path: string, text: string) => void disk.set(path, text),
   readDir: async () => [],
   stat: async () => ({ size: 0 }),
+  remove: async (path: string) => void disk.delete(path),
   rename: async (from: string, to: string) => {
     disk.set(to, disk.get(from)!)
     disk.delete(from)
   },
 }))
 
-const { marked, saveGame, setMark } = await import('./library')
+const { deleteGame, keepReview, marked, saveGame, savedReview, setMark } = await import('./library')
 
 describe('library', () => {
   beforeEach(() => disk.clear())
@@ -36,5 +37,18 @@ describe('library', () => {
     await setMark('favorites', 'a.pgn', false)
     expect([...(await marked('favorites'))]).toEqual(['b.pgn'])
     expect((await marked('brilliant')).size).toBe(0)
+  })
+
+  it('keeps the deepest review, and drops it with the game', async () => {
+    const game = fromPgn('1. e4 *')
+    const move = (cpWhite: number) => [{ cpWhite, bestUci: 'e2e4', winDrop: 0, accuracy: 100, cls: 'book' as const }]
+    await keepReview(game, move(20), 14)
+    expect(await savedReview(game, 16)).toBeUndefined()
+    await keepReview(game, move(30), 18)
+    await keepReview(game, move(40), 14) // a quick one that finishes late
+    expect(await savedReview(game)).toEqual(move(30))
+    expect(await savedReview(fromPgn('1. d4 *'))).toBeUndefined()
+    await deleteGame('x.pgn', game)
+    expect(await savedReview(game)).toBeUndefined()
   })
 })

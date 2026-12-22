@@ -2,8 +2,9 @@
 import { open, save } from '@tauri-apps/plugin-dialog'
 import { BaseDirectory, exists, mkdir, readDir, readTextFile, remove, rename, stat, writeTextFile } from '@tauri-apps/plugin-fs'
 import { fromPgn, toPgn } from './pgn/pgn'
+import { packReview, reviewName, unpackReview } from './review/store'
 import type { Summary } from './saved'
-import type { GameRecord } from './types'
+import type { GameRecord, ReviewedMove } from './types'
 
 const DIR = 'games'
 const inAppData = { baseDir: BaseDirectory.AppData }
@@ -86,8 +87,28 @@ export function setSummary(name: string, summary: Summary | undefined) {
   })
 }
 
-/** Deletes a saved game for good, and its marks. */
-export async function deleteGame(name: string) {
+const reviewFile = (game: GameRecord) => `reviews/${reviewName(game)}`
+
+/** The kept review of these moves, if it looked at least this deep. */
+export async function savedReview(game: GameRecord, depth?: number): Promise<ReviewedMove[] | undefined> {
+  try {
+    if (await exists(reviewFile(game), inAppData)) return unpackReview(await readTextFile(reviewFile(game), inAppData), game, depth)
+  } catch {
+    // Unreadable: the game is simply reviewed again.
+  }
+}
+
+export function keepReview(game: GameRecord, moves: ReviewedMove[], depth: number) {
+  const [file, text] = [reviewFile(game), packReview(game, moves, depth)] // copied now; the game may go on
+  return queue(async () => {
+    if (await savedReview(game, depth + 1)) return // a deeper one is already there
+    await mkdir('reviews', { ...inAppData, recursive: true })
+    await replace(file, text)
+  })
+}
+
+/** Deletes a saved game for good, with its marks and its review. */
+export async function deleteGame(name: string, game?: GameRecord) {
   deleted.add(name)
   try {
     await queue(() => remove(`${DIR}/${name}`, inAppData))
@@ -99,6 +120,8 @@ export async function deleteGame(name: string) {
   await setMark('brilliant', name, false)
   await setMark('coached', name, false)
   await setSummary(name, undefined)
+  // A review left behind does no harm, so the game still counts as deleted.
+  if (game) await queue(async () => void ((await exists(reviewFile(game), inAppData)) && (await remove(reviewFile(game), inAppData)))).catch(() => {})
 }
 
 /** Keeps a reopened game writing to the file it came from. */
