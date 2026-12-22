@@ -7,7 +7,7 @@ const at = { baseDir: BaseDirectory.AppData }
 export function jsonFile<T>(file: string, what: string, valid: (saved: any) => boolean) {
   let writes: Promise<void> = Promise.resolve()
   return {
-    /** Nothing if there is none yet. A file that can't be read throws, so it is never replaced by a fresh start. */
+    /** Nothing if there is none yet. A damaged file is set aside, never overwritten, so the next try starts fresh. */
     async read(): Promise<T | undefined> {
       await writes.catch(() => {})
       if (!(await exists(file, at))) return
@@ -18,7 +18,8 @@ export function jsonFile<T>(file: string, what: string, valid: (saved: any) => b
       } catch {
         // Reported below.
       }
-      throw new Error(`the ${what} file is damaged`)
+      await rename(file, `${file}.damaged`, { oldPathBaseDir: at.baseDir, newPathBaseDir: at.baseDir })
+      throw new Error(`the ${what} file was damaged. It is set aside as ${file}.damaged; open this again to start fresh.`)
     },
     /** One write at a time, beside the file and then swapped in. */
     write(data: T) {

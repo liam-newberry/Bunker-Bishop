@@ -29,10 +29,13 @@ export function chart(played: Played[], label = 'Your estimated rating after eac
     ${grid}<polyline points="${ratings.map((r, i) => `${x(i)},${y(r)}`).join(' ')}"/>${dots}</svg>`
 }
 
+/** For screens with nothing on them yet. */
+export const PLAY_BUTTON = '<p><button class="primary" data-go>Play a game</button></p>'
+
 export function renderStats(root: HTMLElement, entries: Entry[], ledger?: Ledger) {
   const played = history(entries.map((e) => e.game))
   if (!played.length) {
-    root.innerHTML = '<div class="page"><h2>Your stats</h2><p>Finish a game against the bot to see stats.</p></div>'
+    root.innerHTML = '<div class="page"><h2>Your stats</h2><p>Finish a game against the bot to see stats.</p>' + PLAY_BUTTON + '</div>'
     renderRated(root.querySelector('.page')!, ledger)
     return
   }
@@ -130,11 +133,11 @@ export function showGuide() {
   guide.innerHTML = `
     <h2>Welcome</h2>
     <ul>
-      <li>Pick a color, a bot rating and a time. Press New game.</li>
-      <li>Click or drag a piece to move it.</li>
-      <li>Use the arrows to look back. Nothing is undone.</li>
+      <li><b>New to chess?</b> Start with Lessons.</li>
+      <li><b>Casual</b> lets you choose how strong the bot is. <b>Bots</b> are characters to beat. <b>Rated</b> games change your Elo.</li>
+      <li>Click or drag a piece to move it. The arrows look back at earlier moves and undo nothing.</li>
       <li>After a game, press Review game to see your best and worst moves.</li>
-      <li>Every game is saved under Saved games.</li>
+      <li>Everything stays on this computer. Your games are under Saved games.</li>
     </ul>
     <form method="dialog"><button class="primary">Got it</button></form>`
   guide.addEventListener('close', () => {

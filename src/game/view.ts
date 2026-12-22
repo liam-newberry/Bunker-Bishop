@@ -85,7 +85,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
         <form class="card" data-id="setup">
           <fieldset class="chips mode" aria-label="Kind of game">${chips('mode', ['Casual', 'Bots', ...(deps.rated ? ['Rated'] : [])], 'Casual')}</fieldset>
           <div class="fields" data-id="rated" hidden>
-            <div class="elo">${CLOCKS.map((c) => `<span data-clock="${c}">${c}<b>…</b></span>`).join('')}<small data-id="my-record"></small></div>
+            <div class="elo clocks">${CLOCKS.map((c) => `<span data-clock="${c}">${c}<b>…</b></span>`).join('')}<small data-id="my-record"></small></div>
             <small class="about">You get an opponent near your Elo, played by the bot. Starting another game before you finish counts as a loss.</small>
             <fieldset class="chips times"><legend>Time</legend>${chips('ratedtime', Object.keys(TIME_CONTROLS).filter((t) => TIME_CONTROLS[t].baseMs), '5+0')}</fieldset>
           </div>
