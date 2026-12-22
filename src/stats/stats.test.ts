@@ -17,3 +17,9 @@ it('counts only finished games against the bot, oldest first', () => {
   expect(played.map((p) => [p.score, p.rating])).toEqual([[1, 1520], [0, 1499]])
   expect(totals(played)).toEqual({ games: 2, wins: 1, draws: 0, losses: 1 })
 })
+
+it('leaves out games that began from a position', () => {
+  const custom = game('You', 'Bot (1500)', '1-0')
+  custom.moves[0].fenBefore = '4k3/8/8/8/8/8/8/4K2R w K - 0 1'
+  expect(history([custom, game('You', 'Bot (1500)', '0-1')])).toHaveLength(1)
+})

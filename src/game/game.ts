@@ -1,6 +1,6 @@
 import { inStyle, type Style } from '../bot/style'
 import { Chess, castlingSide, normalizeMove } from 'chessops/chess'
-import { makeFen } from 'chessops/fen'
+import { makeFen, parseFen } from 'chessops/fen'
 import { makeSanAndPlay } from 'chessops/san'
 import { kingCastlesTo, makeSquare, makeUci, opposite, parseUci } from 'chessops/util'
 import type { Color, NormalMove } from 'chessops/types'
@@ -8,6 +8,7 @@ import { handSpeed, pressureElo, reflex } from './human'
 import type { Bot, GameRecord, ThinkTime, TimeControl } from '../types'
 
 export interface GameOptions {
+  startFen?: string // where to begin, if not at the usual start
   playerColor: Color
   playerElo: number
   botElo: number
@@ -33,20 +34,22 @@ export function resumeOptions(record: GameRecord): GameOptions | undefined {
   const playerColor = record.white === 'You' ? 'white' : record.black === 'You' ? 'black' : undefined
   if (!playerColor || record.result !== '*' || !record.moves.length) return
   const bot = /^Bot \((\d+)\)$/.exec(playerColor === 'white' ? record.black : record.white)
-  if (!bot || record.moves[0].fenBefore !== makeFen(Chess.default().toSetup())) return
+  if (!bot) return
+  const startFen = record.moves[0].fenBefore
+  const custom = startFen !== makeFen(Chess.default().toSetup())
   const botElo = Number(bot[1])
-  return { playerColor, botElo, playerElo: botElo, timeControl: record.timeControl }
+  return { playerColor, botElo, playerElo: botElo, timeControl: record.timeControl, ...(custom && { startFen }) }
 }
 
 /** One game against the bot: rules, clocks and the bot's turns. No DOM. */
 export class Game {
-  pos = Chess.default()
+  pos: Chess
   readonly record: GameRecord
   lastMove: string | undefined
   reason = ''
   private clock: Record<Color, number>
   private turnStart = Date.now()
-  private seen = new Map([[positionKey(this.pos), 1]])
+  private seen: Map<string, number>
   private closed = false
   private era = 0 // goes up with each take-back
   private botTimer: ReturnType<typeof setTimeout> | undefined
@@ -62,6 +65,8 @@ export class Game {
     resume?: GameRecord,
   ) {
     const { timeControl, playerColor, botElo } = options
+    this.pos = this.beginning()
+    this.seen = new Map([[positionKey(this.pos), 1]])
     const botName = `Bot (${botElo})`
     this.clock = { white: timeControl.baseMs, black: timeControl.baseMs }
     this.record = resume ?? {
@@ -75,6 +80,11 @@ export class Game {
     if (resume) this.replay()
     this.flagTimer = setInterval(() => this.checkFlag(), 100)
     void this.botTurn()
+  }
+
+  private beginning() {
+    const { startFen } = this.options
+    return startFen ? Chess.fromSetup(parseFen(startFen).unwrap()).unwrap() : Chess.default()
   }
 
   /** Plays the saved moves again and restores both clocks. Time away doesn't count. */
@@ -125,7 +135,7 @@ export class Game {
     clearTimeout(this.botTimer)
     this.era++ // the bot's answer to the undone move no longer counts
     this.record.moves.length = mine
-    this.pos = Chess.default()
+    this.pos = this.beginning()
     this.seen = new Map([[positionKey(this.pos), 1]])
     this.lastMove = undefined
     this.replay()
