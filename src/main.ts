@@ -83,11 +83,15 @@ function check(game: GameRecord, name = fileOf(game)) {
       const found = await savedReview(game)
       if (!found && name && name === onScreen) return // checked again once that screen closes
       busy = name
-      const reviewed = found ?? (await background.review(game, () => {}))
+      const reviewed = found ?? (await background.review(game, (done, total) => play.scorecard(game, done / total)))
+      play.scorecard(game, reviewed)
       if (!found) await keepReview(game, reviewed, DEPTHS.Normal)
       await note(name, game, reviewed)
     })
-    .catch((error) => name && name === onScreen || say(`Could not check the game: ${error}`))
+    .catch((error) => {
+      play.scorecard(game, undefined)
+      if (!name || name !== onScreen) say(`Could not check the game: ${error}`)
+    })
     .finally(() => (busy = undefined))
 }
 /** Some awards depend on a review, so look once it is done. */

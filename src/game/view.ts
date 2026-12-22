@@ -10,7 +10,8 @@ import { Chess } from 'chessops/chess'
 import { makeFen, parseFen } from 'chessops/fen'
 import { makeSquare, parseSquare } from 'chessops/util'
 import type { Color } from 'chessops/types'
-import type { Bot, GameRecord, ThinkTime, TimeControl } from '../types'
+import { countOf, summarise } from '../saved'
+import type { Bot, GameRecord, MoveClass, ReviewedMove, ThinkTime, TimeControl } from '../types'
 import './pause.css'
 import { mountCoach } from '../coach/panel'
 import { getPref, setPref } from '../prefs'
@@ -57,6 +58,9 @@ function formatClock(ms: number) {
   const s = Math.ceil(ms / 1000)
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
+
+/** The grades worth a place in the end-of-game box. */
+const SCORED: MoveClass[] = ['brilliant', 'great', 'best', 'mistake', 'miss', 'blunder']
 
 export function mountGame(root: HTMLElement, deps: GameDeps) {
   unlockSound()
@@ -119,6 +123,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     <dialog data-id="over" class="over">
       <h2 data-id="over-title"></h2>
       <p data-id="over-why"></p>
+      <div class="scorecard" data-id="scorecard" aria-live="polite"></div>
       <form method="dialog">
         <button class="primary" value="rematch">Rematch</button>
         <button value="review">Review game</button>
@@ -252,6 +257,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
       const mine = game.options.playerColor === 'white' ? '1-0' : '0-1'
       el('over-title').textContent = record.result === '1/2-1/2' ? 'Draw' : record.result === mine ? 'You won' : 'You lost'
       el('over-why').textContent = `by ${game.reason}`
+      scorecard(record, 0)
       // Never open it on a hidden screen: it would block the page unseen.
       const ended = game
       const won = record.result === mine
@@ -265,6 +271,22 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
       if (effectsOn() && moved) setTimeout(open, 900)
       else open()
     }
+  }
+
+  /** Your accuracy and grades in the end-of-game box, or how far the check has got (0 to 1). */
+  function scorecard(record: GameRecord, found: ReviewedMove[] | number | undefined) {
+    if (record !== game?.record) return // another game has begun
+    const box = el('scorecard')
+    const accuracy = Array.isArray(found) ? summarise(record, found).accuracy : undefined
+    box.hidden = found === undefined || !record.moves.length || (Array.isArray(found) && accuracy === undefined)
+    box.setAttribute('aria-busy', String(!Array.isArray(found))) // read out the result, not every step
+    // Our own icons, words and numbers only, so safe as HTML.
+    box.innerHTML = Array.isArray(found)
+      ? `<p><b>${accuracy?.toFixed(1)}%</b> accuracy</p><ul>${SCORED.map((cls) => {
+          const n = countOf(record, found, cls)
+          return `<li${n ? '' : ' class="none"'}>${icon(cls)}<b>${n}</b><span>${cls}</span></li>`
+        }).join('')}</ul>`
+      : `<p>Checking your moves… ${Math.round((found ?? 0) * 100)}%</p><progress max="1" value="${found ?? 0}"></progress>`
   }
 
   /** The burst that goes with the newest move. */
@@ -568,6 +590,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
 
   return {
     refresh,
+    scorecard,
     /** Returns why it can't, if it can't. */
     playFrom,
     /** Call before removing the view. */
