@@ -1,0 +1,29 @@
+import { describe, expect, it } from 'vitest'
+import { fromPgn } from '../pgn/pgn'
+import { moveTimes, spoken, typical } from './times'
+
+const game = (moves: string, clock = '60+1') => fromPgn(`[TimeControl "${clock}"]\n[Result "*"]\n\n${moves} *`)
+
+describe('move times', () => {
+  it('are read from our own games', () => {
+    expect(moveTimes(game('1. e4 { [%clk 0:00:58] [%emt 0:00:03] } e5 { [%clk 0:01:01] [%emt 0:00:00] }'))).toEqual([3000, 0])
+  })
+
+  it('are worked out from the clocks when only those are kept', () => {
+    const clocks = '1. e4 { [%clk 0:01:00] } e5 { [%clk 0:00:59] } 2. Nf3 { [%clk 0:00:51] } Nc6 { [%clk 0:01:00] }'
+    expect(moveTimes(game(clocks))).toEqual([1000, 2000, 10000, 0])
+  })
+
+  it('are left out when the game does not have them', () => {
+    expect(moveTimes(game('1. e4 e5'))).toBeUndefined()
+    expect(moveTimes(game('1. e4 { [%clk 0:00:58] } e5'))).toBeUndefined()
+    expect(moveTimes(game('1. e4 { [%clk 0:00:58] } e5 { [%clk 0:00:58] }', '-'))).toBeUndefined()
+    expect(moveTimes(game(''))).toBeUndefined()
+  })
+
+  it('read well', () => {
+    expect([0, 1234, 9960, 59_400, 59_600, 125_000].map(spoken)).toEqual(['0.0s', '1.2s', '10s', '59s', '1m 00s', '2m 05s'])
+    expect(typical([1, 100, 2, 100, 90, 100], 0)).toBe(2)
+    expect(typical([5], 1)).toBeUndefined()
+  })
+})
