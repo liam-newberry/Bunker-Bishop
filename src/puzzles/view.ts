@@ -1,4 +1,4 @@
-// The Puzzles screen: rated puzzles, one theme at a time, and the puzzle of the day.
+// The Puzzles screen: rated puzzles, one theme at a time, the puzzle of the day, and Rush.
 import { today } from '../practice/puzzles'
 import { getPref, setPref } from '../prefs'
 import { changeText } from '../rated/view'
@@ -6,11 +6,12 @@ import '../review/review.css'
 import '../practice/practice.css'
 import { chart } from '../screens'
 import { choose, daily, FRESH, run, score, solveDaily, themeName, type Puzzle, type Saved } from './puzzles'
+import { createRush, LENGTHS } from './rush'
 import { createSolver } from './solver'
 import { allPuzzles, readPuzzles, writePuzzles } from './store'
 import './puzzles.css'
 
-const MODES = ['Rated', 'Themes', 'Daily'] as const
+const MODES = ['Rated', 'Themes', 'Daily', 'Rush'] as const
 type Mode = (typeof MODES)[number]
 
 /** Call the returned function before removing it. */
@@ -20,12 +21,15 @@ export function mountPuzzles(root: HTMLElement) {
       <div class="column" data-id="host"></div>
       <div class="panel report">
         <fieldset class="chips" aria-label="Kind of puzzle">${MODES.map((m) => `<label><input type="radio" name="puzzles" value="${m}" /><span>${m}</span></label>`).join('')}</fieldset>
+        <fieldset class="chips lengths" data-id="lengths" aria-label="Length" hidden>${Object.keys(LENGTHS).map((l) => `<label><input type="radio" name="length" value="${l}" /><span>${l}</span></label>`).join('')}</fieldset>
+        <div class="race" data-id="race" hidden><b data-id="clock" role="timer"></b><span data-id="lives"></span></div>
         <div class="elo"><small data-id="label"></small><b data-id="number">…</b><small data-id="record"></small></div>
         <select data-id="theme" aria-label="Theme" hidden></select>
         <h3 data-id="ask"></h3>
         <p data-id="about"></p>
         <p class="verdict" data-id="verdict" role="status"></p>
-        <div class="tools">
+        <div class="results" data-id="results"></div>
+        <div class="tools" data-id="tools">
           <button data-id="hint">Hint</button>
           <button data-id="answer">Show answer</button>
         </div>
@@ -54,6 +58,7 @@ export function mountPuzzles(root: HTMLElement) {
 
   /** The box at the top. */
   function paint() {
+    if (mode === 'Rush') return // it has its own
     const { rating, tries } = saved
     const streak = saved.daily && saved.daily.day >= today() - 1 ? saved.daily.streak : 0
     const solved = tries.filter((t) => t.score).length
@@ -69,9 +74,11 @@ export function mountPuzzles(root: HTMLElement) {
     ready(p) {
       const side = p.fen.split(' ')[1] === 'w' ? 'Black' : 'White'
       el('ask').textContent = `${side} to move`
+      if (rush.running) return
       hint.disabled = reveal.disabled = false
     },
     scored(p, solved) {
+      if (rush.running) return rush.scored(p, solved)
       missed = !solved
       if (mode !== 'Rated') return
       const before = saved.rating
@@ -80,11 +87,13 @@ export function mountPuzzles(root: HTMLElement) {
       paint()
     },
     moved(san, right) {
+      if (rush.running) return
       if (right) verdict(`${san} is right.`, 'good')
       else verdict(`${san} is not it. Try again.${given && mode === 'Rated' ? ` (${given})` : ''}`, 'bad')
       hint.disabled = reveal.disabled = right
     },
     done(p, shown) {
+      if (rush.running) return
       if (mode === 'Daily' && !shown) keep(solveDaily(saved, today()))
       paint()
       const elo = mode === 'Rated' && given ? ` ${given}` : ''
@@ -97,7 +106,15 @@ export function mountPuzzles(root: HTMLElement) {
     },
   })
 
+  const rush = createRush(el, solver, { all: () => all, best: () => saved.rush ?? {}, keep: (rush) => keep({ ...saved, rush }) })
+
   function deal() {
+    rush.stop()
+    el('results').replaceChildren()
+    el('race').hidden = true
+    el('tools').hidden = mode === 'Rush'
+    el('lengths').hidden = mode !== 'Rush'
+    next.textContent = mode === 'Rush' ? 'Start' : 'Next puzzle'
     given = undefined
     missed = false
     verdict('')
@@ -105,6 +122,7 @@ export function mountPuzzles(root: HTMLElement) {
     hint.disabled = reveal.disabled = true
     themes.hidden = mode !== 'Themes'
     paint()
+    if (mode === 'Rush') return rush.show()
     const had = new Set(saved.tries.map((t) => t.id))
     let p: Puzzle | undefined
     if (mode === 'Daily') p = daily(all, today())
@@ -130,7 +148,14 @@ export function mountPuzzles(root: HTMLElement) {
     hint.disabled = reveal.disabled = true
     solver.show()
   })
-  next.addEventListener('click', deal)
+  next.addEventListener('click', () => (mode === 'Rush' ? rush.start() : deal()))
+  for (const box of root.querySelectorAll<HTMLInputElement>('[name=length]')) {
+    box.checked = box.value === (getPref('rush') ?? '3 min')
+    box.addEventListener('change', () => {
+      setPref('rush', box.value)
+      deal()
+    })
+  }
   themes.addEventListener('change', () => {
     setPref('puzzle-theme', themes.value)
     deal()
@@ -162,6 +187,7 @@ export function mountPuzzles(root: HTMLElement) {
 
   return () => {
     closed = true
+    rush.stop()
     solver.close()
   }
 }

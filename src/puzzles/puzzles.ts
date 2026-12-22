@@ -9,8 +9,8 @@ export interface Puzzle { id: string; fen: string; moves: string[]; rating: numb
 /** A rated try. `botElo` is the puzzle's rating, so the Stats chart can draw it. */
 export interface Try extends Played { id: string }
 export interface Daily { day: number; streak: number }
-/** `current` is the rated puzzle you were given, so leaving can't swap it for another. */
-export interface Saved { rating: number; tries: Try[]; current?: string; daily?: Daily }
+/** `current` is the rated puzzle you were given, so leaving can't swap it for another. `rush` has your best runs. */
+export interface Saved { rating: number; tries: Try[]; current?: string; daily?: Daily; rush?: Record<string, number> }
 
 export const FRESH: Saved = { rating: 1200, tries: [] }
 
