@@ -8,6 +8,7 @@ import { normalizeMove, type Chess } from 'chessops/chess'
 import { chessgroundDests } from 'chessops/compat'
 import { makeFen } from 'chessops/fen'
 import { makeSanAndPlay } from 'chessops/san'
+import type { Color } from 'chessops/types'
 import { opposite, parseSquare, parseUci } from 'chessops/util'
 import { position } from '../coach/facts'
 import '../game/game.css'
@@ -15,12 +16,12 @@ import { playMove } from '../sound'
 import { solves, type Puzzle } from './puzzles'
 
 export interface SolverEvents {
-  /** Your turn to find a move. */
-  ready: (puzzle: Puzzle) => void
+  /** Your turn to find the move numbered `step`. */
+  ready: (puzzle: Puzzle, step: number) => void
   /** Once a puzzle: true if you solved it unaided, false at the first wrong move or help. */
   scored: (puzzle: Puzzle, solved: boolean) => void
-  /** A move of yours was right, or wrong. */
-  moved: (san: string, right: boolean) => void
+  /** A move of yours, the one numbered `step`, was right, or wrong. */
+  moved: (san: string, right: boolean, step: number) => void
   /** The line is finished. `shown` if you were shown the answer. */
   done: (puzzle: Puzzle, shown: boolean) => void
 }
@@ -36,6 +37,7 @@ export function createSolver(host: HTMLElement, on: SolverEvents) {
   const ground = Chessground(host.querySelector<HTMLElement>('.board')!, { movable: { free: false, events: { after: (from, to) => void answer(from, to) } } })
   let puzzle: Puzzle | undefined
   let pos: Chess
+  let side: Color // yours
   let step = 0 // the next move of the line
   let last = ''
   let scored = false
@@ -72,7 +74,7 @@ export function createSolver(host: HTMLElement, on: SolverEvents) {
 
   const open = () => {
     draw(true)
-    on.ready(puzzle!)
+    on.ready(puzzle!, step)
   }
 
   async function answer(from: Key, to: Key) {
@@ -94,7 +96,7 @@ export function createSolver(host: HTMLElement, on: SolverEvents) {
       const san = play(uci)
       const over = step >= current.moves.length || pos.isCheckmate()
       if (over) mark(true)
-      on.moved(san, true)
+      on.moved(san, true, step - 1)
       if (over) return on.done(current, false)
       return later(450, () => {
         play(current.moves[step])
@@ -107,33 +109,36 @@ export function createSolver(host: HTMLElement, on: SolverEvents) {
     playMove(san)
     draw(false, wrong, uci)
     mark(false)
-    on.moved(san, false)
+    on.moved(san, false, step)
     later(800, () => draw(true))
   }
 
   return {
-    load(next: Puzzle, wait = 600) {
+    /** The other side makes the first move, unless `mine` says you do. */
+    load(next: Puzzle, wait = 600, mine = false) {
       clearTimeout(timer)
       if (picker.open) picker.close()
       puzzle = next
       pos = position(next.fen)
+      side = mine ? pos.turn : opposite(pos.turn)
       step = 0
       last = ''
       scored = false
       ground.setAutoShapes([])
-      ground.set({ orientation: opposite(pos.turn), animation: { enabled: false } })
+      ground.set({ orientation: side, animation: { enabled: false } })
       draw(false)
       ground.set({ animation: { enabled: true } })
+      if (mine) return open()
       later(wait, () => {
         play(next.moves[0])
         open()
       })
     },
-    /** Points at the piece to move. */
-    hint() {
-      if (!puzzle || step % 2 === 0) return // not your turn
+    /** Points at the piece to move, or with `whole` at the move itself. */
+    hint(whole = false) {
+      if (!puzzle || pos.turn !== side) return
       mark(false)
-      ground.setAutoShapes([{ orig: key(puzzle.moves[step], 0), brush: 'green' }])
+      ground.setAutoShapes([{ orig: key(puzzle.moves[step], 0), ...(whole && { dest: key(puzzle.moves[step], 2) }), brush: 'green' }])
     },
     /** Plays the rest of the line. */
     show() {
