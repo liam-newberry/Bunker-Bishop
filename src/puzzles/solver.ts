@@ -112,7 +112,7 @@ export function createSolver(host: HTMLElement, on: SolverEvents) {
   }
 
   return {
-    load(next: Puzzle) {
+    load(next: Puzzle, wait = 600) {
       clearTimeout(timer)
       if (picker.open) picker.close()
       puzzle = next
@@ -124,7 +124,7 @@ export function createSolver(host: HTMLElement, on: SolverEvents) {
       ground.set({ orientation: opposite(pos.turn), animation: { enabled: false } })
       draw(false)
       ground.set({ animation: { enabled: true } })
-      later(600, () => {
+      later(wait, () => {
         play(next.moves[0])
         open()
       })
@@ -147,6 +147,13 @@ export function createSolver(host: HTMLElement, on: SolverEvents) {
       }
       draw(false)
       later(200, next)
+    },
+    /** Freezes the board. */
+    stop() {
+      clearTimeout(timer)
+      if (puzzle) draw(false)
+      puzzle = undefined
+      if (picker.open) picker.close()
     },
     close() {
       clearTimeout(timer)

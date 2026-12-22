@@ -6,3 +6,14 @@
 .review.puzzles { --board: min(calc(100vh - 48px), calc(100vw - 584px)); }
 /* One more button in the sidebar has to fit the smallest window. */
 @media (max-height: 760px) { aside nav button { padding-block: 8px; } }
+.puzzles .chips:not(.lengths) { grid-template-columns: repeat(4, 1fr); }
+.puzzles .chips span { padding-inline: 2px; }
+.race { display: flex; justify-content: space-between; align-items: center; font-variant-numeric: tabular-nums; }
+.race b { font-size: 26px; }
+.race.low b { color: var(--error); }
+.race span { color: var(--error); font-size: 20px; letter-spacing: 5px; }
+.results { display: flex; flex-wrap: wrap; gap: 5px; }
+.results:empty { display: none; }
+.results button { width: 30px; height: 30px; padding: 0; color: #5fbf64; }
+.results button[data-solved='false'] { color: var(--error); border-color: currentColor; }
+[data-mode='Light'] .results button[data-solved='true'] { color: #26712a; }
