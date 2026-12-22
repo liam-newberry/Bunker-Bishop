@@ -7,7 +7,7 @@ import { mountPicker } from './import/view'
 import { fromPgn, toPgn } from './pgn/pgn'
 import { mountGame } from './game/view'
 import { adopt, deleteGame, exportGame, fileOf, keepReview, listGames, marked, openGame, savedReview, saveGame, setMark, setSummary, settled, summaries, type Mark } from './library'
-import { getPref } from './prefs'
+import { getPref, setPref } from './prefs'
 import { ANY, pick } from './filters/filters'
 import { filter, filterMenus } from './filters/view'
 import { mySide, outcome, recent, summarise, timeLabel } from './saved'
@@ -25,6 +25,7 @@ import { DEPTHS } from './review/store'
 import { createRated } from './rated/rated'
 import { readLedger, writeLedger } from './rated/store'
 import { mountEndgames } from './endgames/view'
+import { mountLessons } from './lessons/view'
 import { mountOpenings } from './openings/view'
 import { mountPuzzles, renderPuzzleStats } from './puzzles/view'
 import { readPuzzles } from './puzzles/store'
@@ -46,6 +47,7 @@ app.innerHTML = `
     <nav>
       <button data-id="play">${glyph('M7 5l12 7-12 7z')} Play</button>
       <button data-id="puzzles">${glyph('M9 5a2.5 2.5 0 015 0h5v5a2.5 2.5 0 010 5v5H5v-5a2.5 2.5 0 000-5V5z')} Puzzles</button>
+      <button data-id="lessons">${glyph('M3 9l9-4 9 4-9 4zM7 11v5c3 2 7 2 10 0v-5M21 9v6')} Lessons</button>
       <button data-id="openings">${glyph('M12 6c-2-2-5-2-8-1v13c3-1 6-1 8 1 2-2 5-2 8-1V5c-3-1-6-1-8 1zM12 6v13')} Openings</button>
       <button data-id="endgames">${glyph('M12 3v4M10 5h4M12 7c-4 0-6 3-4 7l1 3h6l1-3c2-4 0-7-4-7zM7 20h10')} Endgames</button>
       <button data-id="saved">${glyph('M6 4h12v16l-6-4-6 4z')} Saved games</button>
@@ -411,6 +413,19 @@ function settings() {
   mark('settings')
   renderSettings(other)
 }
+
+function lessons() {
+  show('other')
+  mark('lessons')
+  const body = document.createElement('div')
+  other.append(body)
+  leave = mountLessons(body, (theme) => {
+    setPref('puzzles', 'Themes')
+    setPref('puzzle-theme', theme)
+    el('puzzles').click()
+  })
+}
+el('lessons').addEventListener('click', () => (say(''), lessons()))
 
 function openings() {
   show('other')

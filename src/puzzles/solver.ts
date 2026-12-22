@@ -124,8 +124,9 @@ export function createSolver(host: HTMLElement, on: SolverEvents) {
       step = 0
       last = ''
       scored = false
-      ground.setAutoShapes([])
+      // Turn first: a redraw still waiting from before the turn would use up the next arrows on the old board.
       ground.set({ orientation: side, animation: { enabled: false } })
+      ground.setAutoShapes([])
       draw(false)
       ground.set({ animation: { enabled: true } })
       if (mine) return open()
@@ -134,11 +135,11 @@ export function createSolver(host: HTMLElement, on: SolverEvents) {
         open()
       })
     },
-    /** Points at the piece to move, or with `whole` at the move itself. */
-    hint(whole = false) {
+    /** Points at the piece to move, or with `whole` at the move itself. `looks` are more arrows, such as "c5e6". */
+    hint(whole = false, looks: string[] = []) {
       if (!puzzle || pos.turn !== side) return
       mark(false)
-      ground.setAutoShapes([{ orig: key(puzzle.moves[step], 0), ...(whole && { dest: key(puzzle.moves[step], 2) }), brush: 'green' }])
+      ground.setAutoShapes([{ orig: key(puzzle.moves[step], 0), ...(whole && { dest: key(puzzle.moves[step], 2) }), brush: 'green' }, ...looks.map((l) => ({ orig: key(l, 0), dest: key(l, 2), brush: 'blue' }))])
     },
     /** Plays the rest of the line. */
     show() {
