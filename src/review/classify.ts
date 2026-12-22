@@ -163,6 +163,7 @@ function obvious(m: MoveFacts): boolean {
   const victim = pos.board.getRole(move.to)
   if (pos.board.getRole(move.from) === 'pawn' && move.to === pos.epSquare) return true
   if (!victim) return false
+  if (victim === 'queen' && pos.board.getRole(move.from) === 'queen') return true // trading queens
   const next = pos.clone()
   next.play(move)
   return VALUE[victim] - exchange(next, move.to) >= 1
@@ -176,11 +177,19 @@ function poisoned(m: MoveFacts): boolean {
   return m.isBest && ((m.fresh ?? 0) >= 3 || (m.winSecond !== undefined && m.winBefore - m.winSecond >= 15)) && m.pos.board.getRole(m.move.from) !== 'king'
 }
 
+/** Hardly a choice: in check with only a few legal moves. */
+function forced(pos: Chess): boolean {
+  return pos.isCheck() && [...pos.allDests()].reduce((n, [, dests]) => n + dests.size(), 0) <= 3
+}
+
 function deliversMate(pos: Chess, move: NormalMove) {
   const next = pos.clone()
   next.play(move)
   return next.isCheckmate()
 }
+
+/** Longest forced mate, in moves, that counts as missed. */
+const FAR = 5
 
 export function classify(m: MoveFacts): MoveClass {
   if (m.inBook) return 'book'
@@ -188,9 +197,11 @@ export function classify(m: MoveFacts): MoveClass {
   const drop = m.isBest ? 0 : Math.max(0, m.winBefore - m.winAfter)
   // A sound sacrifice, in a position that was not won anyway: without this move, the best
   // alternative must leave the game short of won. A forced mate that costs a piece is the exception.
-  const lost = m.sacrificed ?? (isSacrifice(m.pos, m.move) ? 2 : 0)
+  // In check, a piece that was hanging already could not be saved, so losing it is no offer.
+  const doomed = m.pos.isCheck() && m.fresh !== undefined && m.fresh < 2
+  const lost = doomed ? 0 : m.sacrificed ?? (isSacrifice(m.pos, m.move) ? 2 : 0)
   // A piece left hanging that the engine says not to take (a poisoned offer) counts as well.
-  const gave = Math.max(lost, m.offered ?? 0)
+  const gave = doomed ? 0 : Math.max(lost, m.offered ?? 0)
   const without = m.isBest ? m.winSecond : m.winBefore
   const mates = !!m.mateBefore && m.mateBefore >= 2 && m.isBest && gave >= 3 && m.winAfter >= 99 && !!m.mateAfter && m.mateAfter > 0
   // A queen or rook sacrifice is worth noticing even when the game is close to won anyway.
@@ -199,11 +210,11 @@ export function classify(m: MoveFacts): MoveClass {
   if ((plain || mates) && !mating && !m.unverified) return 'brilliant'
   // The only move that keeps the position, other than taking back.
   // Delivering a mate is just the best move.
-  if (m.isBest && drop < 5 && !m.recapture && !obvious(m) && m.winAfter >= 40 && m.winAfter < 99 &&
+  if (m.isBest && drop < 5 && !m.recapture && !obvious(m) && !forced(m.pos) && m.winAfter >= 40 && m.winAfter < 99 &&
       m.winSecond !== undefined && m.winSecond < 80 && m.winBefore - m.winSecond >= 10) return 'great'
-  // A forced mate that was thrown away.
-  if (m.mateBefore && !(m.mateAfter && m.mateAfter > 0) && !mating)
-    return m.winAfter >= 90 ? 'miss' : m.winAfter >= 60 ? 'mistake' : 'blunder'
+  // A short forced mate let go while still winning. A long one is hard to see and costs nothing,
+  // and if the win itself went with it, the rules below say how bad that was.
+  if (m.mateBefore && m.mateBefore <= FAR && !m.isBest && !mating && !(m.mateAfter && m.mateAfter > 0) && m.winAfter >= 85) return 'miss'
   // The opponent slipped and this let them off, without becoming worse.
   if (drop >= 10 && m.previousDrop >= 10 && m.winBefore >= 65 && m.winAfter >= 40) return 'miss'
   // A swing between two lost, or two won, positions hardly matters.

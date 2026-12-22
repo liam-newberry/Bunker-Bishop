@@ -94,12 +94,40 @@ describe('labels', () => {
   it('treats a thrown-away mate as a miss or worse, and ignores swings that do not matter', () => {
     const lostMate = { ...quiet, winBefore: 100, winAfter: 95, mateBefore: 3, mateAfter: undefined }
     expect(classify(lostMate)).toBe('miss')
-    expect(classify({ ...lostMate, winAfter: 70 })).toBe('mistake')
+    expect(classify({ ...lostMate, winAfter: 70 })).toBe('blunder') // the win went with it
+    expect(classify({ ...lostMate, mateBefore: 10 })).toBe('good') // hard to see, and still winning
+    expect(classify({ ...lostMate, isBest: true })).toBe('best') // the engine's own move is never a miss
     expect(classify({ ...lostMate, winAfter: 30 })).toBe('blunder')
     expect(classify({ ...lostMate, mateAfter: 4 })).not.toBe('miss') // still mating, just slower
     expect(classify({ ...quiet, winBefore: 99, winAfter: 86 })).toBe('good') // won either way
     expect(classify({ ...quiet, winBefore: 8, winAfter: 0 })).toBe('good') // lost either way
     expect(classify({ ...quiet, winBefore: 60, winAfter: 48, previousDrop: 20 })).toBe('mistake') // no chance to miss
+  })
+
+  it('does not praise what was forced', () => {
+    // From a real game: the knight forks king and rook, so the rook is lost whatever White does.
+    const forked = { ...quiet, pos: at('r5k1/8/rp4p1/p1pP3p/2P2P2/5N2/P1PPn3/2K3RR w - - 5 30'), move: parseUci('c1b2') as NormalMove, isBest: true, winSecond: 40, sacrificed: 2, offered: 2 }
+    expect(classify({ ...forked, fresh: 0 })).not.toBe('brilliant')
+    // Two legal moves, one of them mated: no great find.
+    const cornered = { ...quiet, pos: at('r1b2rk1/ppb2Bpp/2p5/4q3/4P3/2N2Q2/PPPB2PP/5R1K b - - 0 18'), move: parseUci('g8h8') as NormalMove, isBest: true, winBefore: 88, winAfter: 88, winSecond: 0 }
+    expect(classify(cornered)).toBe('best')
+    // Trading queens when yours is attacked.
+    const swap = { ...quiet, pos: at('r3kbnr/pp3ppp/2n1p3/q1ppP3/Q1PP1P2/5N2/PP4PP/1RB1KB1R w Kkq - 1 9'), move: parseUci('a4a5') as NormalMove, isBest: true, winSecond: 10 }
+    expect(classify(swap)).toBe('best')
+  })
+
+  it('looks again before calling a move a blunder', async () => {
+    // The quick search says 2. h3 loses a lot; the deeper one says it is fine.
+    const game = fromUci(['a2a3', 'a7a6', 'h2h3', 'h7h6'])
+    const asked: (number | undefined)[] = []
+    const reviewed = await analyse(game, {
+      evaluate: async (fen, depth) => {
+        asked.push(depth)
+        return { cp: depth || !fen.includes(' b ') || !fen.includes('P6P') ? 0 : 200, best: '' }
+      },
+    }, () => {})
+    expect(asked).toContain(16)
+    expect(reviewed[2].cls).toBe('excellent')
   })
 
   it('names the opening while the moves are in the book', async () => {
