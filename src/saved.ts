@@ -1,6 +1,6 @@
 // What the saved-games list shows about a game. No DOM.
 import { INITIAL_BOARD_FEN } from 'chessops/fen'
-import type { GameRecord, ReviewedMove, TimeControl } from './types'
+import type { GameRecord, MoveClass, ReviewedMove, TimeControl } from './types'
 
 export type Outcome = 'win' | 'loss' | 'draw'
 export interface Summary { accuracy?: number; opening?: string }
@@ -35,13 +35,22 @@ export function timeLabel(control: TimeControl) {
   return `${clockKind(control)} ${incrementMs ? `${base}+${incrementMs / 1000}` : base === `${seconds / 60}` ? `${base} min` : base}`
 }
 
-/** Your average accuracy and the opening reached, from a review. */
-export function summarise(game: GameRecord, reviewed: ReviewedMove[]): Summary {
+/** Your own moves in a review; none in an imported game. */
+function myMoves(game: GameRecord, reviewed: ReviewedMove[]) {
   const side = mySide(game)
-  const opening = reviewed.map((m) => m.opening).filter(Boolean).pop()
   const firstIsWhite = game.moves[0]?.fenBefore.split(' ')[1] !== 'b'
   const parity = side && (side === 'white') === firstIsWhite ? 0 : 1
-  const mine = side ? reviewed.filter((_, i) => i % 2 === parity) : []
+  return side ? reviewed.filter((_, i) => i % 2 === parity) : []
+}
+
+/** How many of your moves got this grade. */
+export const countOf = (game: GameRecord, reviewed: ReviewedMove[], cls: MoveClass) =>
+  myMoves(game, reviewed).filter((m) => m.cls === cls).length
+
+/** Your average accuracy and the opening reached, from a review. */
+export function summarise(game: GameRecord, reviewed: ReviewedMove[]): Summary {
+  const opening = reviewed.map((m) => m.opening).filter(Boolean).pop()
+  const mine = myMoves(game, reviewed)
   const accuracy = mine.length ? Math.round((mine.reduce((s, m) => s + m.accuracy, 0) / mine.length) * 10) / 10 : undefined
   return { accuracy, opening }
 }

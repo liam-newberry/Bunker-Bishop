@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { outcome, recent, summarise, timeLabel } from './saved'
+import { countOf, outcome, recent, summarise, timeLabel } from './saved'
 import type { GameRecord, ReviewedMove } from './types'
 
 const tc = { baseMs: 300_000, incrementMs: 0 }
@@ -29,6 +29,12 @@ describe('saved game rows', () => {
     expect(summarise(game('You', 'Bot (1500)', '1-0'), reviewed).accuracy).toBe(80)
     expect(summarise(game('Bot (1500)', 'You', '1-0'), reviewed).accuracy).toBe(40)
     expect(summarise(game('A', 'B', '1-0'), reviewed).accuracy).toBeUndefined()
+  })
+  it('counts only your grades', () => {
+    const reviewed = ['blunder', 'best', 'blunder', 'blunder'].map((cls) => ({ cls }) as ReviewedMove)
+    expect(countOf(game('You', 'Bot (1500)', '1-0'), reviewed, 'blunder')).toBe(2)
+    expect(countOf(game('Bot (1500)', 'You', '1-0'), reviewed, 'blunder')).toBe(1)
+    expect(countOf(game('A', 'B', '1-0'), reviewed, 'blunder')).toBe(0)
   })
   it('keeps the newest ten results', () => {
     const games = Array.from({ length: 12 }, () => game('You', 'Bot (1500)', '1-0'))
