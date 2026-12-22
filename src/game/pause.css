@@ -1,0 +1,4 @@
+/* A class, because the board clears out anything put inside it when it flips. */
+.board.paused { background: var(--card); }
+.board.paused > * { visibility: hidden; }
+.board.paused::after { content: 'Paused'; position: absolute; inset: 0; display: grid; place-items: center; font-size: 30px; font-weight: 650; letter-spacing: -.5px; color: var(--muted); }
