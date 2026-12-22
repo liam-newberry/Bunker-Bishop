@@ -4,6 +4,8 @@ Offline chess.
 
 A free, offline desktop chess app with a human-like bot. See `PLAN.md`.
 
+It goes online only if you ask it to download your own games from Chess.com or Lichess, to review them for free.
+
 ```sh
 npm install
 npm run assets   # downloads the model once
