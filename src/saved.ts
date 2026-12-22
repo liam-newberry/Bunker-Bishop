@@ -11,6 +11,14 @@ export const fromStart = ({ moves }: GameRecord) => !moves[0]?.fenBefore || move
 /** Which side you played (the saved name is "You"), or nothing for an imported game. */
 export const mySide = ({ white, black }: GameRecord) => (white === 'You' ? 'white' : black === 'You' ? 'black' : undefined)
 
+/** The bot you played, from its saved name: "Bot (1500)", or "Bot Rosie (1000)" for a named one.
+ *  Nothing for imported games. Players on the chess sites can't have a space in their names. */
+export function botOf(game: GameRecord): { name?: string; elo: number } | undefined {
+  const side = mySide(game)
+  const bot = side && /^Bot (?:([A-Z][a-z]+) )?\((\d+)\)$/.exec(side === 'white' ? game.black : game.white)
+  return bot ? { name: bot[1], elo: Number(bot[2]) } : undefined
+}
+
 /** How a finished game went for you. */
 export function outcome(game: GameRecord): Outcome | undefined {
   const side = mySide(game)
