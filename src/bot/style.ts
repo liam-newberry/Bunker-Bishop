@@ -10,11 +10,11 @@ import type { BotMove } from '../types'
 import { sample } from './encode'
 
 export const STYLES = {
-  Human: 'Plays like a typical person at this rating.',
-  Attacker: 'Goes for your king. Checks, captures and pawn storms.',
-  Solid: 'Castles early, trades pieces and keeps its king safe.',
-  Trickster: 'Picks unusual moves to surprise you. Slips more often.',
-  Focused: 'Slips less often, so it plays above its rating.',
+  Human: 'Plays like a typical person.',
+  Attacker: 'Goes straight for your king.',
+  Solid: 'Castles early and trades pieces.',
+  Trickster: 'Odd moves, and more slips.',
+  Focused: 'Plays above its rating.',
 } as const
 export type Style = keyof typeof STYLES
 
