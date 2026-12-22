@@ -16,6 +16,7 @@ import { copyText } from '../clipboard'
 import { toPgn } from '../pgn/pgn'
 import { lineSan } from './explain'
 import { createLive } from './live'
+import { mountLines } from './linesView'
 import { takenHtml } from '../game/material'
 import { playMove, playSound } from '../sound'
 import { icon, iconShapes } from './icons'
@@ -52,6 +53,7 @@ export function mountReview(
         <svg class="graph" data-id="graph" viewBox="0 0 100 100" preserveAspectRatio="none" role="img"
           aria-label="White's winning chances over the game"></svg>
         <div class="coach" data-id="coach">${bubbleHtml}</div>
+        <div data-id="lines" hidden></div>
         <p data-id="line"></p>
         <p data-id="opening"></p>
         <table data-id="counts"></table>
@@ -78,6 +80,7 @@ export function mountReview(
   const { review, cancel } = createReview()
   const live = createLive()
   const bubble = mountBubble(el('coach'))
+  const lines = mountLines(el('lines'), playLine)
   let followed = 0 // moves of the best line played out on the board
   let fen = '' // on the board now, whether from the game or tried by hand
   let trying = false
@@ -113,6 +116,26 @@ export function mountReview(
       movable: { color: pos.turn, dests: chessgroundDests(pos) as Map<Key, Key[]> },
     })
     taken(next)
+    // Not while the player looks for a better move: the lines would tell.
+    lines.show(results.length && !retry ? next : undefined)
+  }
+
+  /** Puts the end of a line on the board, to look around from there. */
+  function playLine(from: string, moves: string[]) {
+    if (closed || retry || from !== fen) return
+    const pos = Chess.fromSetup(parseFen(from).unwrap()).unwrap()
+    const sans = lineSan(from, moves, moves.length)
+    for (const uci of moves.slice(0, sans.length)) pos.play(normalizeMove(pos, parseUci(uci)!))
+    followed = 0
+    trying = true
+    el('follow').textContent = 'Show follow-up'
+    playMove(sans[sans.length - 1])
+    bubble.show()
+    ground.setAutoShapes([])
+    el('line').textContent = ''
+    place(makeFen(pos.toSetup()), moves[sans.length - 1])
+    el('status').textContent = `Trying ${sans.join(' ')}. Arrows go back to the game.`
+    void showLine().catch(lost)
   }
 
   /** `cp` is from White's side. */
@@ -129,7 +152,7 @@ export function mountReview(
     const found = await live.evaluate(at)
     if (closed || at !== fen || retry) return
     const line = lineSan(at, found.pv ?? [])
-    el('line').textContent = line.length ? `Best line: ${line.join(' ')}` : ''
+    el('line').textContent = line.length && !lines.on ? `Best line: ${line.join(' ')}` : ''
     if (!trying) return
     setBar(blackToMove(at) ? -found.cp : found.cp)
     ground.setAutoShapes(found.best ? [{ orig: square(found.best, 0), dest: square(found.best, 2), brush: 'green' }] : [])
@@ -513,6 +536,7 @@ export function mountReview(
     document.removeEventListener('keydown', onKey)
     cancel()
     live.close()
+    lines.close()
     ground.destroy()
   }
 }
