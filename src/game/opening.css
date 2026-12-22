@@ -1,0 +1,2 @@
+/* It takes its line from the gap above the moves, so nothing jumps when the name arrives. */
+.opening { min-height: 1.3em; margin: -6px 0 -10px; font-size: 13px; line-height: 1.3; font-weight: 600; color: var(--gold-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
