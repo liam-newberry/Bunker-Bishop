@@ -1,0 +1,13 @@
+.online { margin-bottom: 16px; }
+.online form { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; }
+.online select { background: var(--card); color: inherit; border: 1px solid var(--control-line); border-radius: 11px; padding: 8px 12px; font: inherit; font-weight: 600; }
+.online .accounts { display: grid; gap: 8px; }
+.online .accounts:empty { display: none; }
+.online .account { display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+.online .account div { flex: 1; min-width: 0; }
+.online .account small { display: block; margin-top: 3px; color: var(--muted); font-size: 12px; }
+.online .account button { font-size: 13px; padding: 7px 11px; }
+.online .bar { display: flex; align-items: center; gap: 12px; }
+.online .bar[hidden] { display: none; }
+.online .bar span { flex: 1; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.online .bar span.bad { color: var(--error); }

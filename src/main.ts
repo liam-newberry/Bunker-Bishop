@@ -18,6 +18,7 @@ import { history } from './stats/stats'
 import { createStockfish } from './review/engine'
 import { annotatedPgn } from './review/annotate'
 import { icon } from './review/icons'
+import { mountOnline } from './online/view'
 import { createReview } from './review/review'
 import { DEPTHS } from './review/store'
 import { mountReview } from './review/view'
@@ -38,6 +39,7 @@ app.innerHTML = `
     <nav>
       <button data-id="play">${glyph('M7 5l12 7-12 7z')} Play</button>
       <button data-id="saved">${glyph('M6 4h12v16l-6-4-6 4z')} Saved games</button>
+      <button data-id="online">${glyph('M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18')} Online games</button>
       <button data-id="import">${glyph('M12 4v11M7 10l5 5 5-5M5 20h14')} Import PGN…</button>
       <button data-id="explore">${glyph('M11 4a7 7 0 100 14 7 7 0 000-14zM16 16l5 5M11 8v6M8 11h6')} Analysis</button>
       <button data-id="last" hidden>${glyph('M4 20V11M12 20V4M20 20v-6')} Last game</button>
@@ -377,12 +379,13 @@ el('explore').addEventListener('click', () => (say(''), explore()))
 function about() {
   show('other')
   mark('about')
-  // Fixed text of ours, so safe as HTML. The address is not a link: the app stays offline.
+  // Fixed text of ours, so safe as HTML. The address is not a link: the app opens no websites.
   other.innerHTML = `
     <div class="about">
       <h2>Bunker Bishop</h2>
       <p>Copyright © 2026 the Bunker Bishop authors. Free software under the GNU General Public License, version 3 or later.</p>
       <p>It comes with ABSOLUTELY NO WARRANTY. You may share and change it under that license.</p>
+      <p>Everything runs on this computer. The app goes online only when you ask for your games from Chess.com or Lichess.</p>
       <p>Source code: <code>https://github.com/liam-newberry/Bunker-Bishop</code></p>
       <p>Bot: Maia-3 by the University of Toronto CSSLab. Review: Stockfish. Board: chessground and chessops by Lichess and Niklas Fiekas. Pieces: Colin M.L. Burnett.</p>
       <h3>Licenses</h3>
@@ -393,6 +396,20 @@ function about() {
     .then((r) => (r.ok ? r.text() : Promise.reject(r.status)))
     .then((text) => (box.textContent = text))
     .catch((error) => (box.textContent = `Could not load the licenses: ${error}`))
+}
+
+/** Games from chess.com and Lichess. They never join the saved games, so Stats stays about the bot. */
+function online() {
+  say('')
+  show('other')
+  mark('online')
+  leave = mountOnline(other, (game) => {
+    review(game)
+    const back = document.createElement('button')
+    back.textContent = '‹ Online games'
+    back.addEventListener('click', online)
+    other.querySelector('.report')!.prepend(back)
+  })
 }
 
 const keep = (game: GameRecord) => attempt('Could not save the game', () => saveGame(game))
@@ -462,6 +479,7 @@ slider.value = String(volume)
 slider.addEventListener('input', () => setVolume(Number(slider.value)))
 slider.addEventListener('change', () => playMove('e4')) // hear the new level
 el('about').addEventListener('click', () => (say(''), about()))
+el('online').addEventListener('click', online)
 
 /** The button of that name on whichever screen is showing. */
 const shown = (id: string) =>
