@@ -1,0 +1,19 @@
+ul.awards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.award { display: flex; gap: 12px; padding: 14px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); }
+.award div { flex: 1; min-width: 0; display: grid; gap: 4px; align-content: start; }
+.award p { font-size: 12.5px; color: var(--muted); line-height: 1.4; }
+.award small { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.award.done { background: var(--tint); border-color: var(--accent-line); }
+.award.done small { color: var(--gold-ink); font-weight: 600; }
+.award:not(.done) b { color: var(--muted); }
+.medal { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--raised); color: var(--muted); }
+.award.done .medal, .award-note .medal { background: var(--gold); color: var(--on-gold); }
+.medal svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.award progress { -webkit-appearance: none; appearance: none; width: 100%; height: 6px; border: 0; border-radius: 3px; overflow: hidden; background: var(--inset); }
+.award progress::-webkit-progress-bar { background: var(--inset); }
+.award progress::-webkit-progress-value { background: var(--gold); }
+.award-note { position: fixed; left: 50%; top: 18px; translate: -50% 0; z-index: 40; display: flex; align-items: center; gap: 12px; padding: 10px 20px 10px 12px; background: var(--card); border: 1px solid var(--accent-line); border-radius: 999px; box-shadow: 0 12px 34px #0006; pointer-events: none; }
+.award-note div { display: grid; }
+.award-note small { color: var(--gold-ink); font-weight: 600; }
+@media (prefers-reduced-motion: no-preference) { .award-note { animation: award-in 350ms cubic-bezier(.2, .9, .3, 1.25); } }
+@keyframes award-in { from { opacity: 0; transform: translateY(-24px); } }
