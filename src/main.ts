@@ -4,7 +4,7 @@ import { splitGames } from './import/split'
 import { mountPicker } from './import/view'
 import { fromPgn, toPgn } from './pgn/pgn'
 import { mountGame } from './game/view'
-import { adopt, deleteGame, exportGame, fileOf, listGames, marked, openPgn, saveGame, setMark, setSummary, settled, summaries, type Mark } from './library'
+import { adopt, deleteGame, exportGame, fileOf, listGames, marked, openGame, saveGame, setMark, setSummary, settled, summaries, type Mark } from './library'
 import { getPref } from './prefs'
 import { mySide, outcome, recent, summarise, timeLabel } from './saved'
 import { applySettings, renderSettings, renderStats, showExport, showGuide } from './screens'
@@ -110,7 +110,7 @@ function review(game: GameRecord, name = fileOf(game)) {
 const importPgn = () =>
   attempt('Could not open', async () => {
     const here = screen
-    const text = await openPgn()
+    const text = await openGame()
     if (text === undefined || here !== screen) return
     const games = splitGames(text)
     if (games.length > 1) choose(games)
