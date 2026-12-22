@@ -174,6 +174,9 @@ export function mountReview(
     return game.white === 'You' ? first : game.black === 'You' ? 1 - first : undefined
   }
 
+  /** Where move `i` captured something, if it did. */
+  const took = (i: number) => (game.moves[i]?.san.includes('x') ? game.moves[i].uci.slice(2, 4) : undefined)
+
   async function explainMove(i: number) {
     const [before, after] = await Promise.all([live.evaluate(positions[i]), live.evaluate(positions[i + 1])])
     if (closed || trying || retry || current !== i) return
@@ -181,7 +184,7 @@ export function mountReview(
     const side = mySide()
     bubble.show(
       comment({
-        fen: positions[i], uci: game.moves[i].uci, cls, opening, before, after, ply: i,
+        fen: positions[i], uci: game.moves[i].uci, cls, opening, before, after, ply: i, last: took(i - 1),
         yours: side === undefined || i % 2 === side,
       }),
     )

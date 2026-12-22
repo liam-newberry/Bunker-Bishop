@@ -37,7 +37,9 @@ describe('words', () => {
     expect(comment({ fen: START, uci: 'g1f3', cls: 'best', before: even, after: even, ply: 0 })).toContain('knight')
     const fen = '4k3/8/8/3n4/8/8/8/3QK3 w - - 0 1'
     const theirs = comment({ fen, uci: 'd1d5', cls: 'good', before: even, after: even, ply: 0, yours: false })
-    expect(theirs).toContain('They took a knight')
+    expect(theirs).toContain('It wins the knight on d5.')
+    const slip = comment({ fen, uci: 'e1f1', cls: 'miss', before: { cp: 10000, best: 'd1d5', mate: 2 }, after: { cp: -900, best: 'd5e3' }, ply: 0, yours: false })
+    expect(slip).toContain('They had a forced mate: Qxd5')
   })
   it('warns about a loose piece after the bot moves', () => {
     const fen = '4k3/4b3/8/8/8/8/8/R3K3 b - - 0 20'

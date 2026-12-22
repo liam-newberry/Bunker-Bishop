@@ -110,9 +110,10 @@ export function mountCoach(root: HTMLElement, ground: Api, takeBack: () => void,
     const move = game!.record.moves[index]
     const { reviewed, before, after: then } = await judge(index)
     if (judged !== key) return
+    const earlier = game!.record.moves[index - 1]
     verdict = comment({
       fen: move.fenBefore, uci: move.uci, cls: reviewed.cls, opening: reviewed.opening,
-      before, after: then, ply: index,
+      before, after: then, ply: index, last: earlier?.san.includes('x') ? earlier.uci.slice(2, 4) : undefined,
     })
     paint()
   }
