@@ -12,8 +12,8 @@ it('writes engine lines the normal way, castling included', () => {
 it('gives only reasons it can show', () => {
   // White's queen steps where a pawn takes it.
   const fen = 'rnbqkbnr/ppp1pppp/8/3p4/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2'
-  expect(explain(fen, 'd1g4', { cp: 30, best: 'e4d5' }, { cp: 800, best: 'c8g4' })).toMatch(/queen on g4 be taken/)
-  expect(explain(START, 'a2a3', { cp: 30, best: 'e2e4' }, { cp: 0, best: 'e7e5' })).toBe('e4 was stronger.')
+  expect(explain(fen, 'd1g4', { cp: 30, best: 'e4d5' }, { cp: 800, best: 'c8g4' })).toMatch(/allows Bxg4, which wins the queen on g4/)
+  expect(explain(START, 'a2a3', { cp: 30, best: 'e2e4' }, { cp: 0, best: 'e7e5' })).toBe('e4 was stronger: it takes space in the middle.')
   expect(explain(START, 'f2f3', { cp: 30, best: 'e2e4' }, { cp: 10000, best: 'e7e5', mate: 3 })).toMatch(/mate in 3/)
 })
 

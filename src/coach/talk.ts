@@ -3,7 +3,7 @@ import type { Color } from 'chessops/types'
 import { opposite } from 'chessops/util'
 import type { MoveClass, ReviewedMove } from '../types'
 import type { Evaluation } from '../review/engine'
-import { explain, lineSan } from '../review/explain'
+import { explain, lineSan, praise, sacrifice } from '../review/explain'
 import { facts, hanging, position, threatensMate, VALUE, type Facts } from './facts'
 
 const pick = (options: string[], turn: number) => options[turn % options.length]
@@ -47,29 +47,25 @@ export interface Said {
   after: Evaluation
   ply: number
   yours?: boolean // false when talking about the other player
+  last?: string // the square the move before captured on, if it did
 }
 
 /** A comment on one move, once it has been graded. */
-export function comment({ fen, uci, cls, opening, before, after, ply, yours = true }: Said): string {
+export function comment({ fen, uci, cls, opening, before, after, ply, yours = true, last }: Said): string {
   const f = facts(fen, uci)
   const turn = ply >> 1
   let text: string
+  const why = () => praise(fen, uci, after, last)
   if (f.mate) text = 'Checkmate!'
-  else if (cls === 'brilliant') text = `Brilliant! You offer material, and it works. ${reason(f)}`
-  else if (cls === 'great') text = `Great find. It was the one move that holds up. ${reason(f)}`
-  else if (cls === 'book') text = `A book move${opening ? `: ${opening}` : ''}. ${reason(f)}`
+  else if (cls === 'brilliant') text = `Brilliant! ${sacrifice(fen, uci, after) || `You offer material, and it works. ${why()}`}`
+  else if (cls === 'great') text = `Great find. Nothing else works as well. ${why()}`
+  else if (cls === 'book') text = `A book move${opening ? `: ${opening}` : ''}. ${why()}`
   else if (WEAK.includes(cls)) text = `${pick(WORRY[cls]!, turn)} ${explain(fen, uci, before, after)}`
-  else text = `${pick(PRAISE[cls]!, turn)} ${reason(f)}`
+  else if (why() === 'It is the only legal move.') text = 'Forced. It is the only legal move.'
+  else text = `${pick(PRAISE[cls]!, turn)} ${why()}`
   text = text.trim()
   if (yours) return text
-  return text
-    .replace(/\bYou missed\b/g, 'They missed')
-    .replace(/\bYou had\b/g, 'They had')
-    .replace(/\bYou could\b/g, 'They could')
-    .replace(/\bYou offer\b/g, 'They offer')
-    .replace(/\bYou took\b/g, 'They took')
-    .replace(/\bYour\b/g, 'Their')
-    .replace(/\byour\b/g, 'their')
+  return text.replace(/\bYou\b/g, 'They').replace(/\byou\b/g, 'they').replace(/\bYour\b/g, 'Their').replace(/\byour\b/g, 'their')
 }
 
 /** What to watch for after the bot's move, with the player to move. */
