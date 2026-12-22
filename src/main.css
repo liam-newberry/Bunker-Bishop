@@ -14,6 +14,8 @@ nav button[aria-current='page'], nav button[aria-current='page']:hover:enabled {
 }
 nav button[aria-current='page'] svg { color: inherit; }
 aside [data-id='message'] { color: var(--error); }
+/* Always in view, also when a small window makes the sidebar scroll. */
+aside [data-id='message']:not(:empty) { position: sticky; bottom: -16px; margin: 0 -10px -16px; padding: 10px 14px 14px; background: var(--card); border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 .screen { flex: 1; min-width: 0; overflow: auto; padding: 16px 16px 16px 0; }
 [hidden] { display: none !important; }
 [data-id='other'] > label, [data-id='other'] > p label { margin-right: 16px; }
