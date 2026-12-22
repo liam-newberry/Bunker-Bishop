@@ -11,7 +11,11 @@ export const ANY: Filter = { result: 'any', bot: 'any', sort: 'newest' }
 export const RESULTS = [['any', 'Any result'], ['win', 'Wins'], ['draw', 'Draws'], ['loss', 'Losses'], ['unfinished', 'Unfinished']]
 export const SORTS = [['newest', 'Newest first'], ['oldest', 'Oldest first'], ['best', 'Best accuracy'], ['worst', 'Worst accuracy'], ['longest', 'Longest'], ['shortest', 'Shortest']]
 
-const botOf = (game: GameRecord) => /^Bot \((\d+)\)$/.exec(mySide(game) === 'white' ? game.black : game.white)?.[1]
+/** The bot's rating to the nearest 100: rated games are played at any number. */
+const botOf = (game: GameRecord) => {
+  const elo = /^Bot \((\d+)\)$/.exec(mySide(game) === 'white' ? game.black : game.white)?.[1]
+  return elo && String(Math.round(Number(elo) / 100) * 100)
+}
 
 /** The bot ratings you have played, lowest first. */
 export const bots = (entries: Entry[]) =>

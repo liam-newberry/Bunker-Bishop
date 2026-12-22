@@ -22,6 +22,8 @@ import { mountOnline } from './online/view'
 import { mountImprove } from './improve/view'
 import { createReview } from './review/review'
 import { DEPTHS } from './review/store'
+import { createRated } from './rated/rated'
+import { readLedger, writeLedger } from './rated/store'
 import { mountReview } from './review/view'
 import { thinkTime } from './timing/timing'
 import type { GameRecord, ReviewedMove } from './types'
@@ -305,7 +307,8 @@ async function saved() {
         bin.textContent = 'Delete'
         bin.addEventListener('click', () =>
           attempt('Could not delete the game', async () => {
-            const sure = await ask('Delete this game? This cannot be undone.', { title: 'Delete game', kind: 'warning' })
+            const counts = rated.ledger?.pending?.file === entry.name ? ' It is an unfinished rated game, so it counts as a loss.' : ''
+            const sure = await ask(`Delete this game? This cannot be undone.${counts}`, { title: 'Delete game', kind: 'warning' })
             if (!sure) return
             await deleteGame(entry.name, entry.game)
             games.splice(games.indexOf(entry), 1)
@@ -357,8 +360,9 @@ async function stats() {
   const games = await listGames()
   const coached = await marks('coached') // hints and take-backs would flatter the rating
   const details = await summaries().catch(() => ({}) as Awaited<ReturnType<typeof summaries>>)
+  await rated.refresh().catch((error) => say(`Could not load your Elo: ${error}`))
   if (here !== screen) return
-  renderStats(other, games.flatMap((g) => (g.game && !coached.has(g.name) ? [{ game: g.game, summary: details[g.name] }] : [])))
+  renderStats(other, games.flatMap((g) => (g.game && !coached.has(g.name) ? [{ game: g.game, summary: details[g.name] }] : [])), rated.ledger)
 }
 
 /** The awards as the saved games stand now. */
@@ -468,7 +472,27 @@ async function judge(fen: string) {
   }
 }
 
+/** Your rating as the Stats screen estimates it, from the same games. */
+async function estimate() {
+  await settled()
+  const [games, coached] = [await listGames(), await marks('coached')]
+  return history(games.flatMap((g) => (g.game && !coached.has(g.name) ? [g.game] : []))).pop()?.rating
+}
+
+const rated = createRated({
+  read: readLedger,
+  write: writeLedger,
+  fileOf,
+  async find(file) {
+    await settled()
+    return (await listGames()).find((g) => g.name === file)
+  },
+  estimate,
+  problem: (error) => say(`Could not save your Elo: ${error}`),
+})
+
 const play = mountGame(el('game'), {
+  rated,
   judge,
   bot: createBot(),
   thinkTime,
@@ -500,12 +524,7 @@ other.addEventListener('playfrom', (event) => {
 mark('play')
 el('play').addEventListener('click', () => (say(''), show('game')))
 el('import').addEventListener('click', importPgn)
-const match = mountMatch(app.querySelector('[data-id="setup"]')!, async () => {
-  await settled()
-  const [games, coached] = [await listGames(), await marks('coached')]
-  // The same games, and so the same number, as on the Stats screen.
-  return history(games.flatMap((g) => (g.game && !coached.has(g.name) ? [g.game] : []))).pop()?.rating
-})
+const match = mountMatch(app.querySelector('[data-id="setup"]')!, estimate)
 const slider = el('volume') as HTMLInputElement
 slider.value = String(volume)
 slider.addEventListener('input', () => setVolume(Number(slider.value)))

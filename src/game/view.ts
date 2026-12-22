@@ -19,6 +19,9 @@ import { burst, confetti, effectFor, effectsOn, endConfetti } from '../effects/e
 import { playMove, playSound, unlockSound } from '../sound'
 import { winPercent } from '../review/analyse'
 import { icon } from '../review/icons'
+import { opponentElo, opponentName, playable } from '../rated/rating'
+import type { Rated } from '../rated/rated'
+import { changeText, record as tally } from '../rated/view'
 import { chosenControl, CUSTOM, CUSTOM_INCREMENTS, CUSTOM_SECONDS, TIME_CONTROLS, timeLabel } from './controls'
 import { botTakesDraw } from './draw'
 import { Game, resumeOptions, type GameOptions } from './game'
@@ -41,12 +44,14 @@ export interface GameDeps {
   coached?: (game: GameRecord) => Promise<boolean>
   /** The saved game that could be carried on, if any. */
   unfinished?: () => Promise<GameRecord | undefined>
+  /** Your Elo. Without it, every game is casual. */
+  rated?: Rated
   /** The engine's score for the side to move, to answer draw offers. */
   judge?: (fen: string) => Promise<number>
 }
 
 /** Form fields kept between launches. */
-const REMEMBERED = ['color', 'elo', 'time', 'seconds', 'increment']
+const REMEMBERED = ['mode', 'ratedtime', 'color', 'elo', 'time', 'seconds', 'increment']
 
 const chips = (name: string, values: string[], checked: string) =>
   values
@@ -68,13 +73,20 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     <div class="game">
       <div class="evalbar" data-id="evalbar" aria-hidden="true" hidden><div data-id="fill"></div><span data-id="score"></span></div>
       <div class="side" data-id="side">
-        <div class="player" data-id="top-row"><span class="avatar">B</span><span class="id"><span data-id="top-name">Bot</span><span class="material" data-id="top-material"></span></span><span class="clock" data-id="top"></span></div>
+        <div class="player" data-id="top-row"><span class="avatar" data-id="top-avatar">B</span><span class="id"><span data-id="top-name">Bot</span><span class="material" data-id="top-material"></span></span><span class="clock" data-id="top"></span></div>
         <div class="board" data-id="board"></div>
-        <div class="player" data-id="bottom-row"><span class="avatar">Y</span><span class="id"><span>You</span><span class="material" data-id="bottom-material"></span></span><span class="clock" data-id="bottom"></span></div>
+        <div class="player" data-id="bottom-row"><span class="avatar">Y</span><span class="id"><span data-id="bottom-name">You</span><span class="material" data-id="bottom-material"></span></span><span class="clock" data-id="bottom"></span></div>
       </div>
       <div class="panel">
         <p class="status" data-id="status" role="status">Loading bot…</p>
         <form class="card" data-id="setup">
+          <fieldset class="chips mode" aria-label="Kind of game"${deps.rated ? '' : ' hidden'}>${chips('mode', ['Casual', 'Rated'], 'Casual')}</fieldset>
+          <div class="fields" data-id="rated" hidden>
+            <div class="elo"><small>Your Elo</small><b data-id="my-elo">…</b><small data-id="my-record"></small></div>
+            <small class="about">You get an opponent near your Elo, played by the bot. Starting another game before you finish counts as a loss.</small>
+            <fieldset class="chips times"><legend>Time</legend>${chips('ratedtime', Object.keys(TIME_CONTROLS).filter((t) => TIME_CONTROLS[t].baseMs), '5+0')}</fieldset>
+          </div>
+          <div class="fields" data-id="casual">
           <fieldset class="chips"><legend>You play</legend>${chips('color', ['White', 'Random', 'Black'], 'Random')}</fieldset>
           <label class="rating">Bot rating <output data-id="elo">1500</output>
             <input type="range" name="elo" min="600" max="2600" step="100" value="1500" />
@@ -84,7 +96,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
             <small data-id="style-about"></small>
           </label>
           <label class="check"><input type="checkbox" name="coach" /> Coach me (no clock)</label>
-          <fieldset class="chips" data-id="times"><legend>Time</legend>${chips('time', [...Object.keys(TIME_CONTROLS), CUSTOM], '5+0')}</fieldset>
+          <fieldset class="chips times" data-id="times"><legend>Time</legend>${chips('time', [...Object.keys(TIME_CONTROLS), CUSTOM], '5+0')}</fieldset>
           <div class="custom" data-id="custom" hidden>
             <label class="rating">Clock <output data-id="custom-clock"></output>
               <input type="range" name="seconds" min="0" max="${CUSTOM_SECONDS.length - 1}" value="8" aria-label="Starting time" />
@@ -93,7 +105,9 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
               <input type="range" name="increment" min="0" max="${CUSTOM_INCREMENTS.length - 1}" value="0" aria-label="Extra time per move" />
             </label>
           </div>
+          </div>
           <button class="primary">New game</button>
+          <small class="about" data-id="warning" hidden></small>
           <button type="button" data-id="resume" hidden>Continue last game</button>
         </form>
         <div data-id="coach" hidden></div>
@@ -123,9 +137,11 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     <dialog data-id="over" class="over">
       <h2 data-id="over-title"></h2>
       <p data-id="over-why"></p>
+      <p class="change" data-id="change" hidden></p>
       <div class="scorecard" data-id="scorecard" aria-live="polite"></div>
       <form method="dialog">
-        <button class="primary" value="rematch">Rematch</button>
+        <button class="primary" value="next" data-id="next" hidden>New opponent</button>
+        <button value="rematch" data-id="rematch">Rematch</button>
         <button value="review">Review game</button>
         <button value="">Close</button>
       </form>
@@ -134,6 +150,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
   const el = <T extends HTMLElement = HTMLElement>(id: string) => root.querySelector<T>(`[data-id="${id}"]`)!
   const setup = el<HTMLFormElement>('setup')
   const resign = el<HTMLButtonElement>('resign')
+  const begin = setup.querySelector<HTMLButtonElement>('button.primary')!
   const promotion = el<HTMLDialogElement>('promotion')
   const ground = Chessground(el('board'), {
     movable: { free: false, events: { after: (from, to) => void boardMove(from, to) } },
@@ -185,6 +202,9 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     if (coachBox.checked) return TIME_CONTROLS['No clock']
     return chosenControl(String(data.get('time')), Number(data.get('seconds')), Number(data.get('increment')))
   }
+  const ratedMode = () => !!deps.rated && new FormData(setup).get('mode') === 'Rated'
+  const ratedControl = () => TIME_CONTROLS[String(new FormData(setup).get('ratedtime'))] ?? TIME_CONTROLS['5+0']
+  const opponent = () => game?.options.rated?.name
   const untimed = () => !!game && !game.options.timeControl.baseMs
 
   function render() {
@@ -222,7 +242,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     if (live && game.playersTurn) ground.playPremove()
     else if (game.over) ground.cancelPremove()
     setup.hidden = !game.over
-    pause.hidden = game.over || untimed()
+    pause.hidden = game.over || untimed() || !!game.options.rated
     pause.disabled = !game.playersTurn
     pause.title = game.playersTurn ? '' : 'You can pause on your turn'
     pause.textContent = game.paused ? 'Carry on' : 'Pause'
@@ -232,7 +252,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     el('live').hidden = false
     el('status').textContent = game.over
       ? `${record.result} by ${game.reason}`
-      : (game.paused && 'Paused') || note || (game.playersTurn ? 'Your move' : 'Bot is thinking…')
+      : (game.paused && 'Paused') || note || (game.playersTurn ? 'Your move' : `${opponent() ?? 'Bot'} is thinking…`)
     el<HTMLButtonElement>('back').disabled = shown === 0
     el<HTMLButtonElement>('forward').disabled = live
     resign.hidden = draw.hidden = game.over
@@ -252,12 +272,23 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     if (game.over && !reported) {
       reported = true
       if (promotion.open) promotion.close()
+      const counted = game.options.rated && deps.rated?.finished(record)
       deps.onGameEnd?.(record)
       if (game.options.coach) deps.onCoached?.(record)
       const mine = game.options.playerColor === 'white' ? '1-0' : '0-1'
       el('over-title').textContent = record.result === '1/2-1/2' ? 'Draw' : record.result === mine ? 'You won' : 'You lost'
       el('over-why').textContent = `by ${game.reason}`
       scorecard(record, 0)
+      const isRated = !!game.options.rated
+      el('next').hidden = !isRated
+      el('rematch').classList.toggle('primary', !isRated)
+      const change = el('change')
+      change.hidden = !isRated
+      change.className = `change ${!counted || !counted.change ? '' : counted.change > 0 ? 'up' : 'down'}`
+      change.innerHTML = counted
+        ? `Elo <b>${counted.rating}</b> <span>${changeText(counted.change)}</span>`
+        : 'You had not moved yet, so your Elo stays the same.'
+      if (isRated) showSetup()
       // Never open it on a hidden screen: it would block the page unseen.
       const ended = game
       const won = record.result === mine
@@ -335,6 +366,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
   function keepMove() {
     if (!game) return
     deps.onMove?.(game.record)
+    if (game.options.rated) deps.rated?.moved(game.record, game.options.rated.name, game.options.botElo)
     if (game.options.coach) deps.onCoached?.(game.record)
   }
 
@@ -408,7 +440,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
       if (current !== game || current.over || current.record.moves.length !== ply) return
       const botCp = current.playersTurn ? -cp : cp
       if (botTakesDraw(botCp, ply)) current.agreeDraw()
-      else note = 'The bot says no to a draw.'
+      else note = `${opponent() ?? 'The bot'} says no to a draw.`
     } catch {
       if (current === game) note = 'The bot could not answer.'
     } finally {
@@ -448,7 +480,22 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     if (!current.playerMove(uci)) render()
   }
 
+  /** A rated game against someone new, near your Elo. */
+  function newOpponent(timeControl: TimeControl) {
+    const rating = deps.rated?.ledger?.rating
+    if (rating === undefined) return
+    start({
+      playerColor: Math.random() < 0.5 ? 'white' : 'black',
+      playerElo: playable(rating),
+      botElo: opponentElo(rating),
+      timeControl,
+      style: 'Human', // the others play stronger or weaker than their number
+      rated: { name: opponentName(), rating },
+    })
+  }
+
   function newGame() {
+    if (ratedMode() && !from) return newOpponent(ratedControl())
     const data = new FormData(setup)
     const choice = data.get('color') as string
     const playerColor = (choice === 'Random' ? (Math.random() < 0.5 ? 'White' : 'Black') : choice).toLowerCase() as Color
@@ -465,6 +512,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
   function playFrom(fen: string): string | undefined {
     if (!ready) return 'The bot is still loading.'
     if (game && !game.over && !failed) return 'Finish or resign your current game first.'
+    if (deps.rated?.ledger?.pending) return 'Finish your rated game first.'
     from = fen
     newGame()
     from = undefined
@@ -473,6 +521,8 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
   function start(options: GameOptions, saved?: GameRecord) {
     if (from) options = { ...options, startFen: from, playerColor: from.split(' ')[1] === 'b' ? 'black' : 'white' }
     game?.close()
+    // Leaving an unfinished rated game for another one loses it.
+    if (!saved || !options.rated) deps.rated?.forfeit()
     // A rematch or a saved game brings its own; a new game takes the form's.
     options = { ...options, style: options.style ?? style() }
     if (promotion.open) promotion.close()
@@ -498,7 +548,11 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     ground.cancelPremove()
     ground.selectSquare(null)
     ground.set({ orientation: options.playerColor })
-    el('top-name').textContent = `${options.coach ? 'Coach' : 'Bot'} (${options.botElo})${options.style && options.style !== 'Human' ? ` · ${options.style}` : ''}`
+    const { rated } = options
+    el('top-avatar').textContent = (rated?.name[0] ?? 'B').toUpperCase()
+    el('bottom-name').textContent = rated ? `You (${rated.rating})` : 'You'
+    el('warning').hidden = true
+    el('top-name').textContent = `${rated?.name ?? (options.coach ? 'Coach' : 'Bot')} (${options.botElo})${options.style && options.style !== 'Human' ? ` · ${options.style}` : ''}`
     game = new Game(
       options,
       deps.bot,
@@ -506,7 +560,8 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
       render,
       (error) => {
         failed = String(error)
-        el('status').textContent = `Bot error: ${error}`
+        el('status').textContent = `Bot error: ${error}${options.rated ? '. Your Elo stays the same.' : ''}`
+        if (options.rated) deps.rated?.cancel()
         // The game is dead: offer a new one.
         setup.hidden = false
         el('resign').hidden = pause.hidden = true
@@ -522,18 +577,30 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
   /** Shows the Continue button when there is a game to carry on and none running. */
   async function refresh() {
     const mine = ++asked
+    // Not during a rated game: its result isn't in yet, even if its file was deleted.
+    if (deps.rated && !(game?.options.rated && !game.over && !failed)) {
+      await deps.rated.refresh().catch((error) => (el('my-record').textContent = `Could not load: ${error}`))
+      showSetup()
+    }
     const found = await deps.unfinished?.().catch(() => undefined)
     const wasCoached = !!found && !!(await deps.coached?.(found).catch(() => false))
     if (mine !== asked || (game && !game.over && !failed)) return
     waiting = found && resumeOptions(found) ? found : undefined
     waitingCoached = wasCoached
     resume.hidden = !ready || !waiting
+    const rival = waiting && deps.rated?.pendingFor(waiting)
+    resume.textContent = rival ? 'Continue rated game' : 'Continue last game'
+    el('warning').hidden = !rival
+    if (rival) el('warning').textContent = `Your game with ${rival.opponent} isn't over. A new game counts as a loss.`
   }
 
   resume.addEventListener('click', () => {
     const options = waiting && resumeOptions(waiting)
-    if (!options) return
+    if (!options || !waiting) return
     try {
+      const rival = deps.rated?.pendingFor(waiting)
+      const rating = deps.rated?.ledger?.rating
+      if (rival && rating !== undefined) return start({ ...options, playerElo: playable(rating), style: 'Human', rated: { name: rival.opponent, rating } }, waiting)
       const playing = getPref('playing-style')
       start({ ...options, coach: waitingCoached, style: isStyle(playing) ? playing : 'Human' }, waiting)
     } catch (error) {
@@ -545,15 +612,32 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     if (!game) return
     const { options, record } = game
     if (over.returnValue === 'review') deps.onReview?.(record)
-    else if (over.returnValue === 'rematch')
+    else if (over.returnValue === 'next') newOpponent(options.timeControl)
+    else if (over.returnValue === 'rematch') {
+      const rating = deps.rated?.ledger?.rating ?? 0
       // Same bot and clock, other colour.
-      start({ ...options, playerColor: options.playerColor === 'white' ? 'black' : 'white' })
+      start({
+        ...options,
+        playerColor: options.playerColor === 'white' ? 'black' : 'white',
+        ...(options.rated && { playerElo: playable(rating), rated: { ...options.rated, rating } }),
+      })
+    }
   })
 
   /** Matches the rest of the page to the form. */
   function showSetup() {
     const data = new FormData(setup)
-    const timeControl = formControl()
+    const isRated = ratedMode()
+    const ledger = deps.rated?.ledger
+    const timeControl = isRated ? ratedControl() : formControl()
+    el('rated').hidden = !isRated
+    el('casual').hidden = isRated
+    begin.textContent = isRated ? 'Find opponent' : 'New game'
+    begin.disabled = !ready || (isRated && !ledger)
+    if (ledger) {
+      el('my-elo').textContent = String(ledger.rating)
+      el('my-record').textContent = tally(ledger)
+    }
     el('elo').textContent = String(data.get('elo'))
     el('times').hidden = coachBox.checked
     el('custom').hidden = coachBox.checked || data.get('time') !== CUSTOM
@@ -574,13 +658,11 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
   const ticker = setInterval(renderClocks, 100)
 
   showSetup()
-  const begin = setup.querySelector('button')!
-  begin.disabled = true
   deps.bot.load().then(
     () => {
-      begin.disabled = false
-      el('status').textContent = 'Press New game'
       ready = true
+      showSetup()
+      el('status').textContent = 'Ready to play'
       resume.hidden = !waiting
     },
     (error) => (el('status').textContent = `Could not load the bot: ${error}`),
