@@ -2,7 +2,6 @@ import { ask } from '@tauri-apps/plugin-dialog'
 import { createBot } from './bot/bot'
 import { toPgn } from './pgn/pgn'
 import { mountGame } from './game/view'
-import { mountExplore } from './explore/view'
 import { adopt, deleteGame, exportGame, fileOf, listGames, marked, openGame, saveGame, setMark, setSummary, settled, summaries, type Mark } from './library'
 import { getPref } from './prefs'
 import { mySide, outcome, recent, summarise, timeLabel } from './saved'
@@ -16,6 +15,7 @@ import { thinkTime } from './timing/timing'
 import type { GameRecord, ReviewedMove } from './types'
 import './main.css'
 import { installMenu } from './menu'
+import { mountExplore } from './explore/view'
 
 const app = document.getElementById('app')!
 // Our own line icons for the sidebar.
