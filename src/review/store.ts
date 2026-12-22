@@ -14,7 +14,8 @@ const CLASSES: MoveClass[] = ['brilliant', 'great', 'best', 'excellent', 'good',
 /** Everything a review depends on: where the game began, its moves and how it was cut short. */
 const contents = (game: GameRecord) => [game.moves[0]?.fenBefore ?? '', ...game.moves.map((m) => m.uci)].join(' ')
 
-/** A short name for a game's moves. Two games could share one, so the moves are checked too. */
+/** A short name for a game's moves. Two games could share one, so the moves are checked too.
+ *  Adapted from cyrb53 by bryc (public domain), https://github.com/bryc/code. */
 export function reviewName(game: GameRecord) {
   let [a, b] = [0xdeadbeef, 0x41c6ce57]
   for (const char of contents(game)) {
