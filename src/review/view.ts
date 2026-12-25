@@ -20,7 +20,8 @@ import { mountLines } from './linesView'
 import { takenHtml } from '../game/material'
 import { playMove, playSound } from '../sound'
 import { icon, iconShapes } from './icons'
-import { gameRating } from './rating'
+import { createOdds } from './odds'
+import { gameRatings, type Ratings } from './rating'
 import { phaseGrades } from './phases'
 import { mountTimes } from './timesView'
 import { createReview } from './review'
@@ -39,6 +40,8 @@ export function mountReview(
   onDone?: (reviewed: ReviewedMove[], depth: number) => void,
   /** Finds the review kept from last time, if it looked this deep. */
   kept?: (depth: number) => Promise<ReviewedMove[] | undefined>,
+  /** Where the game ratings are kept: they take a few seconds to work out. */
+  ratings?: { saved(): Promise<Ratings | undefined>; keep(ratings: Ratings): void },
 ) {
   const depth = chosenDepth()
   root.innerHTML = `
@@ -87,6 +90,7 @@ export function mountReview(
   el('black-top').textContent = game.black
   const { review, cancel } = createReview(() => depth)
   const live = createLive()
+  const odds = createOdds()
   const bubble = mountBubble(el('coach'))
   const lines = mountLines(el('lines'), playLine)
   let followed = 0 // moves of the best line played out on the board
@@ -457,9 +461,6 @@ export function mountReview(
       const side = reviewed.filter((_, i) => i % 2 === parity)
       return side.length ? (side.reduce((s, m) => s + m.accuracy, 0) / side.length).toFixed(1) : '-'
     }
-    const custom = !game.moves[0]?.fenBefore.startsWith(INITIAL_BOARD_FEN)
-    const rating = (side: 'white' | 'black') => gameRating(reviewed, side, white === 1, custom) ?? '-'
-
     const opening = reviewed.map((m) => m.opening).filter(Boolean).pop()
     el('opening').textContent = opening ?? ''
     const count = (cls: MoveClass, parity: number) =>
@@ -477,8 +478,8 @@ export function mountReview(
         `<em>White</em>${w.slice(from, to).map(cell).join('')}<em>Black</em>${b.slice(from, to).map(cell).join('')}</div>`
       return `<tr class="phases"><td colspan="3">${block(0, 4)}${block(4, 7)}</td></tr>`
     }
-    const boxes = (label: string, w: unknown, b: unknown) =>
-      `<tr class="boxes"><td><b>${w}</b></td><th>${label}</th><td><b>${b}</b></td></tr>`
+    const boxes = (label: string, w: unknown, b: unknown, id = '') =>
+      `<tr class="boxes"${id}><td><b>${w}</b></td><th>${label}</th><td><b>${b}</b></td></tr>`
     // Our icons, class names and numbers only, so this is safe as HTML.
     el('counts').innerHTML =
       '<tr class="sides"><td>White</td><th></th><td>Black</td></tr>' +
@@ -490,7 +491,7 @@ export function mountReview(
         }
         return `<tr>${cell(white)}<th>${icon(cls)} ${cls}</th>${cell(1 - white)}</tr>`
       }).join('') +
-      boxes('Game rating (estimate)', rating('white'), rating('black')) +
+      boxes('Game rating (estimate)', '…', '…', ' data-id="ratings" title="The rating whose players would most likely have chosen these moves"') +
       phaseRows(white)
     ;(el('start') as HTMLButtonElement).disabled = !reviewed.length
     ;(el('retry') as HTMLButtonElement).disabled = !mistakes().length
@@ -514,6 +515,18 @@ export function mountReview(
     root.dispatchEvent(new CustomEvent('reviewed', { detail: reviewed, bubbles: true }))
     if (reviewed.length) show(-1)
     else el('status').textContent = 'No moves to review'
+  }
+
+  /** Fills in the game ratings, a little after the rest. */
+  async function rate(reviewed: ReviewedMove[]) {
+    let found = await ratings?.saved()
+    if (!found && !closed) {
+      found = gameRatings(game, reviewed, await odds.of(game).finally(odds.close))
+      ratings?.keep(found)
+    }
+    if (closed) return
+    const boxes = el('ratings').querySelectorAll('b')
+    for (const [i, side] of (['white', 'black'] as const).entries()) boxes[i].textContent = String(found?.[side] ?? '-')
   }
 
   el('prev').addEventListener('click', () => results.length && show(current - 1))
@@ -573,6 +586,7 @@ export function mountReview(
       if (closed) return
       draw(reviewed)
       if (fresh) onDone?.(reviewed, depth)
+      rate(reviewed).catch(() => closed || el('ratings').querySelectorAll('b').forEach((b) => (b.textContent = '-')))
     },
     (error) => void (closed || (el('status').textContent = String(error))),
   )
@@ -585,6 +599,7 @@ export function mountReview(
     document.removeEventListener('keydown', onKey)
     cancel()
     live.close()
+    odds.close()
     lines.close()
     ground.destroy()
   }

@@ -1,7 +1,7 @@
 import type { Bot } from '../types'
 import { decode, encode, sample } from './encode'
 
-export function createBot(): Bot {
+export function createBot(): Bot & { close(): void } {
   const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
   const waiting = new Map<number, { resolve: (v: Float32Array) => void; reject: (e: Error) => void }>()
   let nextId = 0
@@ -37,5 +37,6 @@ export function createBot(): Bot {
       const probabilities = decode(await ask({ tokens, botElo, playerElo }), moves)
       return { uci: sample(probabilities), probabilities }
     },
+    close: () => worker.terminate(),
   }
 }
