@@ -1,5 +1,6 @@
 // Saved games: PGN files in the app's own data folder, plus files the user picks.
 import { android } from './android'
+import { invoke } from '@tauri-apps/api/core'
 import { open, save } from '@tauri-apps/plugin-dialog'
 import { BaseDirectory, exists, mkdir, readDir, readTextFile, remove, rename, stat, writeTextFile } from '@tauri-apps/plugin-fs'
 import { onClosing } from './closing'
@@ -227,11 +228,10 @@ export async function openGame() {
   const path = await open({ filters: PGN, multiple: false, directory: false }).catch(cancelled)
   if (!path) return
   // Check the size before reading, so a huge file can't freeze the app. Room for thousands of games.
-  // On Android asking for the size can freeze the app (see src-tauri/src/lib.rs), so there it is checked after.
-  const most = 20 * 1024 * 1024
-  const text = android ? await readTextFile(path) : undefined
-  if ((text?.length ?? (await stat(path)).size) > most) throw new Error('PGN file is over 20 MB')
-  return text ?? readTextFile(path)
+  // Android can't tell the size safely, so there our own command reads no further than this.
+  if (android) return invoke<string>('read_picked', { uri: path })
+  if ((await stat(path)).size > 20 * 1024 * 1024) throw new Error('PGN file is over 20 MB')
+  return readTextFile(path)
 }
 
 export async function exportGame(game: GameRecord, text = toPgn(game)) {

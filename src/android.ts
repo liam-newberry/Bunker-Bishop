@@ -14,13 +14,33 @@ export function backTarget(page: ParentNode) {
   )
 }
 
+/** Saves, then ends the app. If something can't be saved, you decide. */
+export async function leave(end: () => unknown) {
+  if (await finishUp()) return end()
+  const box = document.createElement('dialog')
+  box.innerHTML = `
+    <h2>Not everything is saved</h2>
+    <p>Your latest progress could not be saved. The phone may be full.</p>
+    <form method="dialog"><button class="primary">Stay</button> <button value="leave">Leave anyway</button></form>`
+  box.addEventListener('close', () => {
+    box.remove()
+    if (box.returnValue === 'leave') end()
+  })
+  document.body.append(box)
+  box.showModal()
+}
+
 export async function installAndroid() {
+  let leaving = false
   // Android may end the app at any time once it is out of sight.
   document.addEventListener('visibilitychange', () => document.hidden && void finishUp())
   await onBackButtonPress(() => {
     const target = backTarget(document)
     if (target instanceof HTMLDialogElement) target.close('')
     else if (target) target.click()
-    else void finishUp().then(() => exit())
+    else if (!leaving) {
+      leaving = true
+      void leave(() => exit()).finally(() => (leaving = false))
+    }
   })
 }

@@ -36,3 +36,12 @@ it('writes a link at once', async () => {
   await files.write({ result: 0, link: true })
   expect(disk.data).toEqual({ result: 0, link: true })
 })
+it('tries a failed result again at once when the app closes', async () => {
+  const { disk, files } = setup()
+  disk.full = true
+  await expect(files.write({ result: 1 })).rejects.toThrow('full')
+  await expect(files.settled()).rejects.toThrow('full')
+  disk.full = false
+  await files.settled()
+  expect(disk).toMatchObject({ game: true, data: { result: 1 } })
+})

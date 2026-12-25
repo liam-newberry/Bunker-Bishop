@@ -15,15 +15,23 @@ export async function setAside(file: string) {
 /** `what` names it in messages. */
 export function jsonFile<T>(file: string, what: string, valid: (saved: any) => boolean) {
   let writes: Promise<void> = Promise.resolve()
-  onClosing(() => writes)
+  let text: string // the newest
+  const put = () =>
+    (writes = writes.catch(() => {}).then(async () => {
+      const newest = text
+      await mkdir('', { ...at, recursive: true })
+      await writeTextFile(`${file}.tmp`, newest, at)
+      await rename(`${file}.tmp`, file, { oldPathBaseDir: at.baseDir, newPathBaseDir: at.baseDir })
+    }))
+  onClosing(() => writes.catch(put))
   return {
     /** Nothing if there is none yet. A damaged file is set aside, never overwritten, so the next try starts fresh. */
     async read(): Promise<T | undefined> {
       await writes.catch(() => {})
       if (!(await exists(file, at))) return
-      const text = await readTextFile(file, at)
+      const found = await readTextFile(file, at)
       try {
-        const saved = JSON.parse(text)
+        const saved = JSON.parse(found)
         if (valid(saved)) return saved
       } catch {
         // Reported below.
@@ -32,13 +40,8 @@ export function jsonFile<T>(file: string, what: string, valid: (saved: any) => b
     },
     /** One write at a time, beside the file and then swapped in. */
     write(data: T) {
-      const text = JSON.stringify(data)
-      writes = writes.catch(() => {}).then(async () => {
-        await mkdir('', { ...at, recursive: true })
-        await writeTextFile(`${file}.tmp`, text, at)
-        await rename(`${file}.tmp`, file, { oldPathBaseDir: at.baseDir, newPathBaseDir: at.baseDir })
-      })
-      return writes
+      text = JSON.stringify(data)
+      return put()
     },
   }
 }

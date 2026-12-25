@@ -7,6 +7,11 @@ export function onClosing(job: () => unknown) {
   return () => void jobs.delete(job)
 }
 
-/** Runs them all. A disk that hangs can't keep the app open. */
-export const finishUp = (patience = 3000) =>
-  Promise.race([Promise.allSettled([...jobs].map(async (job) => job())), new Promise((done) => setTimeout(done, patience))])
+/**
+ * Runs them all, and once more if any failed. Says whether everything is on disk.
+ * A disk that hangs can't keep the app open.
+ */
+export function finishUp(patience = 3000): Promise<boolean> {
+  const all = async () => (await Promise.allSettled([...jobs].map(async (job) => job()))).every((done) => done.status === 'fulfilled')
+  return Promise.race([all().then((ok) => ok || all()), new Promise<false>((done) => setTimeout(done, patience, false))])
+}
