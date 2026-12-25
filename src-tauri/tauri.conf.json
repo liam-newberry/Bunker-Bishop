@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Bunker Bishop",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "identifier": "io.github.liam-newberry.chess-bot",
   "build": {
     "frontendDist": "../dist",
