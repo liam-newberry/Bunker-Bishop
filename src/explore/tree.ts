@@ -5,6 +5,7 @@ import { makeSanAndPlay } from 'chessops/san'
 import { parseUci } from 'chessops/util'
 import type { NormalMove } from 'chessops/types'
 import data from '../review/book.json'
+import type { Board } from './boards'
 
 const book = data as Record<string, string>
 const key = (fen: string) => fen.split(' ').slice(0, 4).join(' ')
@@ -48,6 +49,16 @@ export function createTree(start = INITIAL_FEN) {
     reset(fen = INITIAL_FEN) {
       steps = [{ fen }]
       at = 0
+    },
+    /** All of it, to be kept. */
+    get board(): Board {
+      return { start: steps[0].fen, moves: steps.slice(1).map((s) => s.uci!), at }
+    },
+    /** Puts a kept board back. Stops at a move that doesn't fit, and throws if the start doesn't. */
+    open({ start, moves, at: shown }: Board) {
+      this.reset(readFen(start))
+      for (const uci of moves) if (!this.play(uci)) break
+      this.go(shown)
     },
     /** The last named opening reached on the way here. */
     get opening() {

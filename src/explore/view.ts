@@ -14,6 +14,7 @@ import { winPercent } from '../review/analyse'
 import { lineSan } from '../review/explain'
 import { createLive } from '../review/live'
 import '../review/review.css'
+import { boardsFile, put, type Boards } from './boards'
 import { games, share, type Mine, type Side } from './mine'
 import { createTree, position, readFen } from './tree'
 import { getPref, setPref } from '../prefs'
@@ -21,6 +22,8 @@ import './explore.css'
 
 /** Kept while the app is open, so a look at another screen loses nothing. */
 const tree = createTree()
+/** What is on disk, once it has been read. */
+let kept: Boards | undefined
 
 /** `importPgn` asks for a file and reviews it. Call the returned function before removing it. */
 export function mountExplore(root: HTMLElement, importPgn: () => void, mine: Mine) {
@@ -49,6 +52,7 @@ export function mountExplore(root: HTMLElement, importPgn: () => void, mine: Min
           <ul data-id="mine-moves"></ul>
         </section>
         <div class="tools">
+          <button data-id="boards" disabled>Save or open…</button>
           <button data-id="flip">Flip board</button>
           <button data-id="reset">Start position</button>
         </div>
@@ -58,7 +62,14 @@ export function mountExplore(root: HTMLElement, importPgn: () => void, mine: Min
           <p class="problem" data-id="problem" role="alert"></p>
         </form>
       </div>
-    </div>`
+    </div>
+    <dialog class="boards" data-id="shelf">
+      <h2>Saved boards</h2>
+      <form data-id="save"><label>Name for this board<input data-id="title" maxlength="60" autocomplete="off" required /></label><button class="primary" data-id="keep">Save</button></form>
+      <p class="problem" data-id="trouble" role="alert"></p>
+      <ul data-id="list"></ul>
+      <form method="dialog"><button>Close</button></form>
+    </dialog>`
   const el = <T extends HTMLElement = HTMLElement>(id: string) => root.querySelector<T>(`[data-id="${id}"]`)!
   const ground = Chessground(el('board'), { movable: { free: false, events: { after: (from, to) => void moved(from, to) } } })
   const live = createLive()
@@ -116,8 +127,106 @@ export function mountExplore(root: HTMLElement, importPgn: () => void, mine: Min
     el('moves').replaceChildren(...nodes)
     el('moves').querySelector('.shown')?.scrollIntoView({ block: 'nearest' })
     drawMine()
+    keepLast()
     void look(fen)
   }
+
+  let timer: ReturnType<typeof setTimeout> | undefined
+  /** Remembers the board as it is, once you stop for a moment. */
+  function keepLast(now = false) {
+    clearTimeout(timer)
+    if (!kept) return
+    const write = () => {
+      const last = tree.board
+      if (!kept || JSON.stringify(last) === JSON.stringify(kept.last)) return
+      kept = { ...kept, last }
+      // Saving by name says so when it fails; this one tries again at the next move.
+      boardsFile.write(kept).catch(() => {})
+    }
+    if (now) write()
+    else timer = setTimeout(write, 600)
+  }
+
+  const shelf = el<HTMLDialogElement>('shelf')
+  const title = el<HTMLInputElement>('title')
+  const named = () => (el('keep').textContent = kept?.boards.some((b) => b.name === title.value.trim()) ? 'Replace' : 'Save')
+  async function store(boards: Boards['boards']) {
+    const before = kept
+    kept = { last: tree.board, boards }
+    el('trouble').textContent = ''
+    try {
+      await boardsFile.write(kept)
+    } catch (error) {
+      kept = before
+      el('trouble').textContent = `Could not save: ${error instanceof Error ? error.message : error}`
+    }
+    drawShelf()
+  }
+  function drawShelf() {
+    named()
+    const boards = kept?.boards ?? []
+    el('list').replaceChildren(
+      ...boards.map((board) => {
+        const item = document.createElement('li')
+        const [open, bin] = [document.createElement('button'), document.createElement('button')]
+        const [name, about] = [document.createElement('b'), document.createElement('small')]
+        name.textContent = board.name // as text: you typed it
+        about.textContent = `${board.moves.length} ${board.moves.length === 1 ? 'move' : 'moves'} · ${board.date}`
+        open.append(name, about)
+        open.addEventListener('click', () => {
+          try {
+            tree.open(board)
+          } catch (error) {
+            return void (el('trouble').textContent = (error as Error).message)
+          }
+          title.value = board.name
+          shelf.close()
+          draw()
+        })
+        bin.textContent = 'Delete'
+        bin.addEventListener('click', () => {
+          if (bin.textContent === 'Delete') return void (bin.textContent = 'Sure?')
+          void store(kept!.boards.filter((b) => b !== board))
+        })
+        item.append(open, bin)
+        return item
+      }),
+    )
+    if (!boards.length) el('list').textContent = 'Nothing saved yet.'
+  }
+  title.addEventListener('input', named)
+  el('boards').addEventListener('click', () => {
+    title.value ||= tree.opening || 'My analysis'
+    el('trouble').textContent = ''
+    drawShelf()
+    shelf.showModal()
+    title.select()
+  })
+  el('save').addEventListener('submit', (event) => {
+    event.preventDefault()
+    const name = title.value.trim()
+    if (name && kept) void store(put(kept.boards, { name, date: new Date().toLocaleDateString('sv').replaceAll('-', '.'), ...tree.board }))
+  })
+  const ready = () => (el<HTMLButtonElement>('boards').disabled = false)
+  if (kept) ready()
+  else
+    boardsFile.read().then(
+      (found) => {
+        kept ??= found ?? { boards: [] }
+        if (closed) return
+        ready()
+        // Back to where you left off, unless you have begun something already.
+        if (found?.last && tree.steps.length === 1 && tree.now.fen === createTree().now.fen) {
+          try {
+            tree.open(found.last)
+          } catch {
+            tree.reset()
+          }
+          draw()
+        }
+      },
+      (error) => closed || (el('problem').textContent = `Could not open your boards: ${error instanceof Error ? error.message : error}`),
+    )
 
   let side: Side = getPref('explorer-side') === 'black' ? 'black' : 'white'
   let reading = '' // how far the counting is, or what went wrong
@@ -232,6 +341,7 @@ export function mountExplore(root: HTMLElement, importPgn: () => void, mine: Min
 
   return () => {
     closed = true
+    keepLast(true)
     document.removeEventListener('keydown', onKey)
     live.close()
     ground.destroy()
