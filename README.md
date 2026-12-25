@@ -32,6 +32,6 @@ npm run assets   # downloads the model once
 npm run tauri dev
 ```
 
-`npm test` and `npm run build` check the code. `CI=true npm run tauri build` makes the installer, in `src-tauri/target/release/bundle/dmg/`. See `PLAN.md` for how it is put together.
+`npm test` and `npm run build` check the code. `npm run tauri build` makes the installer, in `src-tauri/target/release/bundle/dmg/`. Say yes if macOS asks to control Finder, and don't set `CI`: either way the installer window loses its picture and layout. See `PLAN.md` for how it is put together.
 
 License: GPL-3.0-or-later. Credits: `THIRD_PARTY_LICENSES.md`.

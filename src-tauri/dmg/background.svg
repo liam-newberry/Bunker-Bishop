@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="660" viewBox="0 0 760 660">
+<!-- The installer window: the app sits at 285,460 and Applications at 665,80 (see tauri.conf.json).
+     Finder writes their names in black, so the squares under them stay light. background.tiff is this
+     picture at normal and Retina size, joined with tiffutil -cathidpicheck. -->
+<defs>
+<linearGradient id="path" x1="385" y1="375" x2="530" y2="230" gradientUnits="userSpaceOnUse"><stop stop-color="#f5bd63" stop-opacity=".35"/><stop offset=".6" stop-color="#f5bd63"/></linearGradient>
+<radialGradient id="shade" cx="40" cy="40" r="560" gradientUnits="userSpaceOnUse"><stop stop-color="#1b241c" stop-opacity=".94"/><stop offset=".5" stop-color="#1b241c" stop-opacity=".78"/><stop offset="1" stop-color="#1b241c" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="760" height="660" fill="#34422f"/>
+<g fill="#65775a"><rect x="190" y="0" width="190" height="190"/><rect x="570" y="0" width="190" height="190"/><rect x="0" y="190" width="190" height="190"/><rect x="380" y="190" width="190" height="190"/><rect x="190" y="380" width="190" height="190"/><rect x="570" y="380" width="190" height="190"/><rect x="0" y="570" width="190" height="190"/><rect x="380" y="570" width="190" height="190"/></g>
+<rect width="760" height="660" fill="url(#shade)"/>
+<rect x="190" y="380" width="190" height="190" fill="#7f9269"/><rect x="192.5" y="382.5" width="185" height="185" fill="none" stroke="#f5bd63" stroke-width="5"/>
+<rect x="570" y="0" width="190" height="190" fill="#7f9269"/><rect x="572.5" y="2.5" width="185" height="185" fill="none" stroke="#f5bd63" stroke-width="5"/>
+<path d="M398 362 514 246" stroke="url(#path)" stroke-width="18" stroke-linecap="round" fill="none"/>
+<path d="M554 206 541 262 498 219Z" fill="#f5bd63" stroke="#f5bd63" stroke-width="8" stroke-linejoin="round"/>
+<g font-family="-apple-system, 'SF Pro Display', Helvetica, sans-serif">
+<text x="38" y="82" font-size="50" font-weight="800" letter-spacing="-1.6" fill="#fbebd0">Bunker Bishop</text>
+<text x="40" y="122" font-size="22" font-weight="650" letter-spacing="-.2" fill="#f5bd63">One move to install.</text>
+<text x="40" y="152" font-size="16" font-weight="500" fill="#e3e6d8">Drag the bishop to Applications.</text>
+</g>
+</svg>
