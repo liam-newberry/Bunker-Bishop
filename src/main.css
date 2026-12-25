@@ -64,6 +64,7 @@ button.open .grade { width: 18px; height: 18px; vertical-align: -4px; margin-lef
 .page .chips span { min-width: 72px; padding: 7px 11px; font-size: 13px; }
 .page fieldset { padding-bottom: 3px; }
 .page legend { margin-bottom: 8px; }
+.page .backup .quiet { margin-bottom: 10px; }
 .tiles { display: grid; grid-template-columns: 1.35fr repeat(4, 1fr); gap: 10px; }
 .tile { min-width: 0; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 13px; color: var(--muted); font-size: 12px; font-weight: 500; box-shadow: var(--shadow); }
 .tile b { display: block; margin-bottom: 3px; font-size: 26px; font-weight: 650; letter-spacing: -.6px; color: var(--text); font-variant-numeric: tabular-nums; }
