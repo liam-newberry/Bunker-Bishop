@@ -44,6 +44,14 @@ describe('styles', () => {
     expect(taste(castle, 'e1g1', 'Solid')).toBeGreaterThan(taste(castle, 'e1f1', 'Solid'))
   })
 
+  it('attackers do not give the queen away for a check, but still sacrifice a bishop', () => {
+    // From a real game: Qxe1+ took a knight and lost the queen to the rook.
+    const queen = position('5rk1/pp4pp/8/Q7/1P2Rp2/P2P4/2r2PPP/q3N1K1 b - - 1 20')
+    expect(taste(queen, 'a1e1', 'Attacker')).toBeLessThanOrEqual(0)
+    const bishop = position('r1bq1rk1/pppn1ppp/4pn2/8/3P4/3B1N2/PPP2PPP/R1BQ1RK1 w - - 0 9')
+    expect(taste(bishop, 'd3h7', 'Attacker')).toBeGreaterThan(0.9)
+  })
+
   it('knows its own names only', () => {
     expect([isStyle('Solid'), isStyle('toString'), isStyle(undefined)]).toEqual([true, false, false])
   })

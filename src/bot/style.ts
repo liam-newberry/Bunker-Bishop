@@ -7,7 +7,7 @@ import { parseFen } from 'chessops/fen'
 import { parseUci, squareFile, squareRank } from 'chessops/util'
 import type { NormalMove, Square } from 'chessops/types'
 import type { BotMove } from '../types'
-import { sample } from './encode'
+import { considered, sample } from './encode'
 
 export const STYLES = {
   Human: 'Plays like a typical person.',
@@ -20,8 +20,8 @@ export type Style = keyof typeof STYLES
 
 export const isStyle = (name: unknown): name is Style => typeof name === 'string' && Object.hasOwn(STYLES, name)
 
-/** Moves people pick less often than this are left alone, whatever the style. */
-const CONSIDERED = 0.02
+/** A Trickster also plays moves this rare. */
+const ODD = 0.02
 /** Over 1 favors the likeliest moves, under 1 evens them out. */
 const SHARPNESS: Record<Style, number> = { Human: 1, Attacker: 1, Solid: 1.3, Trickster: 0.55, Focused: 2 }
 const VALUE = { pawn: 1, knight: 3, bishop: 3, rook: 5, queen: 9, king: 0 }
@@ -55,6 +55,12 @@ export function taste(pos: Chess, uci: string, style: Style): number {
     }
     // Pawns run at the king's side of the board, once there is something to run at.
     if (role === 'pawn' && pos.fullmoves > 8 && Math.abs(squareFile(move.from) - squareFile(theirKing)) <= 1) score += 0.6
+    // Sacrifices are welcome, but a check is no reason to give the queen away.
+    if (role === 'queen' && !trade) {
+      const takers = [...next.kingAttackers(move.to, next.turn, next.board.occupied)]
+      const guarded = next.kingAttackers(move.to, pos.turn, next.board.occupied).nonEmpty()
+      if (takers.some((square) => !guarded || next.board.getRole(square) !== 'king')) score = Math.min(0, score)
+    }
   } else {
     if (castles) score += 1.2
     if (trade) score += 0.6
@@ -71,12 +77,10 @@ export function taste(pos: Chess, uci: string, style: Style): number {
 export function restyle(fen: string, probabilities: Record<string, number>, style: Style): Record<string, number> {
   if (style === 'Human') return probabilities
   const pos = Chess.fromSetup(parseFen(fen).unwrap()).unwrap()
-  const all = Object.entries(probabilities)
-  const kept = all.filter(([, p]) => p >= CONSIDERED)
-  const pool = kept.length ? kept : all
+  const pool = considered(probabilities, style === 'Trickster' ? ODD : undefined)
   const weights = pool.map(([uci, p]) => p ** SHARPNESS[style] * Math.exp(taste(pos, uci, style)))
   const total = weights.reduce((a, b) => a + b, 0)
-  const styled = Object.fromEntries(all.map(([uci]) => [uci, 0]))
+  const styled = Object.fromEntries(Object.keys(probabilities).map((uci) => [uci, 0]))
   pool.forEach(([uci], i) => (styled[uci] = weights[i] / total))
   return styled
 }

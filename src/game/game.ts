@@ -6,7 +6,7 @@ import { kingCastlesTo, makeSquare, makeUci, opposite, parseUci } from 'chessops
 import type { Color, NormalMove } from 'chessops/types'
 import { characterNamed } from '../characters/characters'
 import { botOf, mySide } from '../saved'
-import { handSpeed, pressureElo, reflex } from './human'
+import { handSpeed, modelElo, pressureElo, reflex } from './human'
 import type { Bot, GameRecord, ThinkTime, TimeControl } from '../types'
 
 export interface GameOptions {
@@ -21,8 +21,9 @@ export interface GameOptions {
   coach?: boolean // comments, hints and take-backs; never timed
 }
 
-/** Long enough to see your own move land. */
-const NO_CLOCK_MS = 400
+/** Without a clock the bot paces itself as in a five-minute game, but never keeps you waiting. */
+const NO_CLOCK = { baseMs: 300_000, incrementMs: 0 }
+const PATIENCE_MS = 2500
 
 /** The clock is looked at many times a second, so a gap this long means the computer was asleep. */
 const ASLEEP_MS = 20_000
@@ -251,19 +252,17 @@ export class Game {
     const stale = () => this.closed || this.over || this.era !== era || this.record.moves.length !== ply
     try {
       // Short of time, it plays like someone weaker.
-      const elo = pressureElo(botElo, this.timeLeft(color), timeControl)
+      const elo = modelElo(pressureElo(botElo, this.timeLeft(color), timeControl))
       const fen = makeFen(this.pos.toSetup())
       const { uci, probabilities } = inStyle(fen, await this.bot.move(fen, elo, playerElo), this.options.style)
       if (stale()) return
-      // Without a clock there is nothing to pace: answer after a short beat.
-      let wait = NO_CLOCK_MS - (Date.now() - this.turnStart)
-      if (timeControl.baseMs) {
-        const clockMs = this.timeLeft(color)
-        const share = reflex(uci, Object.keys(probabilities).length, this.record.moves[ply - 1])
-        // Even a move with nothing to decide takes a moment to make.
-        const wanted = Math.max(handSpeed(clockMs), share * this.thinkTime({ elo: botElo, timeControl, clockMs, ply, probabilities }))
-        wait = Math.min(wanted - (Date.now() - this.turnStart), clockMs - 100)
-      }
+      const timed = !!timeControl.baseMs
+      const pace = timed ? timeControl : NO_CLOCK
+      const clockMs = timed ? this.timeLeft(color) : pace.baseMs
+      const share = reflex(uci, Object.keys(probabilities).length, this.record.moves[ply - 1])
+      // Even a move with nothing to decide takes a moment to make.
+      const wanted = Math.max(handSpeed(clockMs), share * this.thinkTime({ elo: botElo, timeControl: pace, clockMs, ply, probabilities }))
+      const wait = Math.min((timed ? wanted : Math.min(PATIENCE_MS, wanted)) - (Date.now() - this.turnStart), clockMs - 100)
       this.botTimer = setTimeout(() => {
         if (stale() || this.checkFlag()) return
         if (!this.apply(uci)) this.fail(new Error(`Bot chose an illegal move: ${uci}`))
