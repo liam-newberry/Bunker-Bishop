@@ -40,7 +40,7 @@ const noQueen = (f: Finished) => {
   return pos.board.pieces(mySide(f.game)!, 'queen').isEmpty()
 }
 
-const KIND = {
+export const KIND = {
   star: 'M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8 6.6 19.7l1.1-6.1L3.2 9.4l6.1-.8z',
   flag: 'M6 21V4h12l-3 4 3 4H6',
   bolt: 'M13 3L5 14h6l-1 7 8-11h-6z',

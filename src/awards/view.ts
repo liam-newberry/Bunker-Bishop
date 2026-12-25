@@ -33,26 +33,24 @@ export function renderAwards(root: HTMLElement, all: Award[]) {
   root.append(page)
 }
 
-const KEY = 'awards'
-
-/** The ones earned since the last look. The very first look counts as old news. */
-export function fresh(all: Award[]): Award[] {
+/** The ones earned since the last look, remembered under `key`. The very first look counts as old news. */
+export function fresh(all: Award[], key = 'awards'): Award[] {
   const now = all.filter(earned).map((a) => a.name)
-  const before = getPref(KEY)
+  const before = getPref(key)
   // Deleting a game can take an award away; it is not announced twice.
   const known = new Set(before?.split('|') ?? [])
-  setPref(KEY, [...new Set([...known, ...now])].filter(Boolean).join('|'))
+  setPref(key, [...new Set([...known, ...now])].filter(Boolean).join('|'))
   return before === undefined ? [] : all.filter((a) => earned(a) && !known.has(a.name))
 }
 
-export function announce(list: Award[]) {
+export function announce(list: Award[], what = 'award') {
   if (!list.length) return
   document.querySelector('.award-note')?.remove()
   const names = list.slice(0, 3).map((a) => a.name).join(', ') + (list.length > 3 ? ` and ${list.length - 3} more` : '')
   const note = document.createElement('div')
   note.className = 'award-note'
   note.setAttribute('role', 'status')
-  note.innerHTML = `<span class="medal">${badge(list[0])}</span><div><small>${list.length > 1 ? `${list.length} new awards` : 'New award'}</small><b>${names}</b></div>`
+  note.innerHTML = `<span class="medal">${badge(list[0])}</span><div><small>${list.length > 1 ? `${list.length} new ${what}s` : `New ${what}`}</small><b>${names}</b></div>`
   // As a popover it shows above the game-over pop-up. Older systems draw it behind.
   if ('popover' in note) note.popover = 'manual'
   document.body.append(note)

@@ -1,6 +1,7 @@
 import { ask } from '@tauri-apps/plugin-dialog'
-import { awards } from './awards/awards'
+import { awards, type Finished } from './awards/awards'
 import { announce, fresh, renderAwards } from './awards/view'
+import { stars } from './characters/stars'
 import { createBot } from './bot/bot'
 import { splitGames } from './import/split'
 import { mountPicker } from './import/view'
@@ -106,7 +107,20 @@ function check(game: GameRecord, name = fileOf(game)) {
     .finally(() => (busy = undefined))
 }
 /** Some awards depend on a review, so look once it is done. */
-const checkAwards = () => (checking = checking.then(async () => announce(fresh(await currentAwards()))).catch(() => {}))
+const checkAwards = () =>
+  (checking = checking
+    .then(async () => {
+      const games = await finishedGames()
+      const won = fresh(awards(games))
+      announce([...won, ...freshStars(games)], won.length ? 'award' : 'star')
+    })
+    .catch(() => {}))
+/** Shows the stars on the bots, and returns those just earned. */
+function freshStars(games: Finished[]) {
+  const all = stars(games)
+  play.stars(all)
+  return fresh(Object.values(all).flat(), 'stars')
+}
 
 const say = (text: string) => (el('message').textContent = text)
 
@@ -386,16 +400,14 @@ async function stats() {
   renderPuzzleStats(other.querySelector('.page')!, solved)
 }
 
-/** The awards as the saved games stand now. */
-async function currentAwards() {
+/** Your saved games against the bot, oldest first, without coached ones. */
+async function finishedGames(): Promise<Finished[]> {
   await settled()
   const games = await listGames()
   const [coached, brilliant] = [await marks('coached'), await marks('brilliant')]
   const details = await summaries().catch(() => ({}) as Awaited<ReturnType<typeof summaries>>)
-  return awards(
-    games.reverse().flatMap(({ name, game }) =>
-      game && !coached.has(name) ? [{ game, summary: details[name], brilliant: brilliant.has(name) }] : [],
-    ),
+  return games.reverse().flatMap(({ name, game }) =>
+    game && !coached.has(name) ? [{ game, summary: details[name], brilliant: brilliant.has(name) }] : [],
   )
 }
 
@@ -403,14 +415,14 @@ async function showAwards() {
   show('other')
   mark('awards')
   const here = screen
-  const all = await currentAwards()
+  const all = awards(await finishedGames())
   if (here !== screen) return
   fresh(all) // seen now
   renderAwards(other, all)
 }
 el('awards').addEventListener('click', () => attempt('Could not list awards', showAwards))
-// So awards earned before this feature arrived are not announced as new.
-void currentAwards().then(fresh, () => {})
+// So awards and stars earned before these features arrived are not announced as new.
+void finishedGames().then((games) => (fresh(awards(games)), freshStars(games)), () => {})
 
 function settings() {
   show('other')
