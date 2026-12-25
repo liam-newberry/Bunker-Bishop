@@ -54,6 +54,7 @@ import './main.css'
 import { installMenu } from './menu'
 import { createMine } from './explore/mine'
 import { mountExplore } from './explore/view'
+import './phone.css'
 
 const app = document.getElementById('app')!
 // Our own line icons for the sidebar.
@@ -80,6 +81,7 @@ app.innerHTML = `
       <button data-id="awards">${glyph('M8 4h8v5a4 4 0 01-8 0zM8 5H4c0 4 2 5 4 5M16 5h4c0 4-2 5-4 5M12 13v4M8 20h8M10 17h4')} Awards</button>
       <button data-id="settings">${glyph('M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4')} Settings</button>
       <button data-id="about">${glyph('M12 3a9 9 0 100 18 9 9 0 000-18zM12 11v6M12 7.5v.5')} About</button>
+      <button data-id="more" aria-expanded="false">${glyph('M4 7h16M4 12h16M4 17h16')} More</button>
     </nav>
     <label class="volume">Sound <input data-id="volume" type="range" min="0" max="1" step="0.05" /></label>
     <span data-id="message" role="alert"></span>
@@ -90,6 +92,16 @@ app.innerHTML = `
   </div>`
 const el = (id: string) => app.querySelector<HTMLElement>(`[data-id="${id}"]`)!
 const other = el('other')
+// On a phone the menu is a bar at the bottom. More opens the rest of it; choosing anything, or tapping beside it, closes it.
+document.addEventListener('click', (event) => {
+  const [aside, target] = [app.querySelector('aside')!, event.target as Element]
+  if (!target.closest('nav button') && aside.contains(target)) return // the sound slider
+  const open = !!target.closest('[data-id="more"]') && !aside.classList.contains('open')
+  aside.classList.toggle('open', open)
+  el('more').setAttribute('aria-expanded', String(open))
+  // These change the board, which is further up the page there.
+  if (matchMedia('(max-width: 1000px)').matches && target.closest('.opening-card, [data-id="start"], .report .tools button:not([data-id^="copy"], [data-id="boards"])')) app.querySelector('.screen')!.scrollTo(0, 0)
+})
 let leave: (() => void) | undefined
 let lastGame: GameRecord | undefined
 let screen = 0
