@@ -1,6 +1,7 @@
 // Saved games: PGN files in the app's own data folder, plus files the user picks.
 import { open, save } from '@tauri-apps/plugin-dialog'
 import { BaseDirectory, exists, mkdir, readDir, readTextFile, remove, rename, stat, writeTextFile } from '@tauri-apps/plugin-fs'
+import { onClosing } from './closing'
 import { setAside } from './jsonFile'
 import { fromPgn, toPgn } from './pgn/pgn'
 import type { Ratings } from './review/rating'
@@ -14,6 +15,8 @@ const PGN = [{ name: 'Chess game', extensions: ['pgn'] }]
 
 const names = new WeakMap<GameRecord, string>() // so each game keeps one file
 const deleted = new Set<string>() // a game deleted mid-play stays deleted
+const unsaved = new Map<string, string>() // the newest text of each game, until it is on disk
+const ended = new Map<string, GameRecord>() // finished games already read: they don't change any more
 let writes: Promise<void> = Promise.resolve()
 
 /** Writes run one at a time, so an older copy of a game can't land last. */
@@ -28,17 +31,30 @@ async function replace(path: string, text: string) {
 /** Resolves once everything asked for so far is on disk (errors go to the caller of the write). */
 export const settled = () => writes.catch(() => {})
 
+const write = (name: string) =>
+  queue(async () => {
+    const text = unsaved.get(name)
+    if (text === undefined || deleted.has(name)) return // a newer save already took it along
+    await mkdir(DIR, { ...inAppData, recursive: true })
+    await replace(`${DIR}/${name}`, text)
+    ended.delete(name)
+    if (unsaved.get(name) === text) unsaved.delete(name)
+  })
+
+/** Gets every game onto the disk, trying again those that failed. Throws if one still can't be saved. */
+export async function flush() {
+  await settled()
+  for (const name of [...unsaved.keys()]) await write(name)
+}
+onClosing(flush)
+
 /** Call after every move: it rewrites the same file. */
 export function saveGame(game: GameRecord) {
   // Sorts by time, and is a legal file name everywhere.
   const name = names.get(game) ?? `${new Date().toISOString().replace(/[:.]/g, '-')}.pgn`
   names.set(game, name)
-  const text = toPgn(game) // copied now; the game keeps changing
-  return queue(async () => {
-    if (deleted.has(name)) return
-    await mkdir(DIR, { ...inAppData, recursive: true })
-    await replace(`${DIR}/${name}`, text)
-  })
+  unsaved.set(name, toPgn(game)) // copied now; the game keeps changing
+  return write(name)
 }
 
 /** Lists of saved file names: favorites, and games with a brilliant move, and coached games. */
@@ -131,8 +147,8 @@ export function keepRatings(game: GameRecord, reviewed: ReviewedMove[], ratings:
   })
 }
 
-/** Deletes a saved game for good, with its marks and its review. */
-export async function deleteGame(name: string, game?: GameRecord) {
+/** Deletes a saved game for good, with its marks and its review. `gone` is called as soon as the game itself is. */
+export async function deleteGame(name: string, game?: GameRecord, gone = () => {}) {
   deleted.add(name)
   try {
     await queue(() => remove(`${DIR}/${name}`, inAppData))
@@ -140,6 +156,9 @@ export async function deleteGame(name: string, game?: GameRecord) {
     deleted.delete(name) // still there, so keep saving it
     throw error
   }
+  unsaved.delete(name)
+  ended.delete(name)
+  gone()
   // Marks or a review left behind do no harm: the game is gone, and that is what counts.
   for (const mark of ['favorites', 'brilliant', 'coached'] as const) await setMark(mark, name, false).catch(() => {})
   await setSummary(name, undefined).catch(() => {})
@@ -165,14 +184,30 @@ export async function readGame(name: string): Promise<{ game?: GameRecord } | un
   }
 }
 
+/** File names, newest first. */
+async function gameFiles() {
+  if (!(await exists(DIR, inAppData))) return []
+  return (await readDir(DIR, inAppData)).map((e) => e.name).filter((n) => n.endsWith('.pgn')).sort().reverse()
+}
+
+/** The newest saved game. No game if it is damaged. */
+export async function newestGame(): Promise<{ name: string; game?: GameRecord } | undefined> {
+  const [name] = await gameFiles()
+  const found = name && (await readGame(name))
+  return found ? { name, ...found } : undefined
+}
+
 /** Newest first. A file that can't be read is listed with its error. */
 export async function listGames() {
-  if (!(await exists(DIR, inAppData))) return []
-  const names = (await readDir(DIR, inAppData)).map((e) => e.name).filter((n) => n.endsWith('.pgn'))
+  const names = await gameFiles()
   return Promise.all(
-    names.sort().reverse().map(async (name) => {
+    names.map(async (name) => {
       try {
-        return { name, game: fromPgn(await readTextFile(`${DIR}/${name}`, inAppData)) }
+        const known = ended.get(name)
+        if (known) return { name, game: known }
+        const game = fromPgn(await readTextFile(`${DIR}/${name}`, inAppData))
+        if (game.result !== '*') ended.set(name, game)
+        return { name, game }
       } catch (error) {
         return { name, error: String(error) }
       }

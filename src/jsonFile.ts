@@ -1,5 +1,6 @@
 // One small file of the app's own, kept as JSON.
 import { BaseDirectory, exists, mkdir, readTextFile, rename, writeTextFile } from '@tauri-apps/plugin-fs'
+import { onClosing } from './closing'
 
 const at = { baseDir: BaseDirectory.AppData }
 
@@ -14,6 +15,7 @@ export async function setAside(file: string) {
 /** `what` names it in messages. */
 export function jsonFile<T>(file: string, what: string, valid: (saved: any) => boolean) {
   let writes: Promise<void> = Promise.resolve()
+  onClosing(() => writes)
   return {
     /** Nothing if there is none yet. A damaged file is set aside, never overwritten, so the next try starts fresh. */
     async read(): Promise<T | undefined> {

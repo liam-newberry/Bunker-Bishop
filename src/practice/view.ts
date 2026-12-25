@@ -17,14 +17,14 @@ import { solves } from '../review/retry'
 import '../review/review.css'
 import { playMove } from '../sound'
 import { trained } from '../today/store'
-import { record, today, type Progress, type Puzzle } from './puzzles'
-import { writeProgress } from './store'
+import { today, type Puzzle } from './puzzles'
+import { keepAnswer } from './store'
 import './practice.css'
 
 const ROUND = 10
 
 /** `list` is what to practice, in order. Call the returned function before removing it. */
-export function mountPractice(root: HTMLElement, list: Puzzle[], progress: Progress, done: () => void) {
+export function mountPractice(root: HTMLElement, list: Puzzle[], done: () => void) {
   const round = list.slice(0, ROUND)
   root.innerHTML = `
     <div class="review practice">
@@ -88,8 +88,7 @@ export function mountPractice(root: HTMLElement, list: Puzzle[], progress: Progr
     const p = round[at]
     if (!helped) solved++
     void trained().catch(() => {})
-    progress = record(progress, p.id, !helped, today())
-    writeProgress(progress).catch((error) => closed || verdict(`${el('verdict').textContent} (Could not save: ${error})`))
+    keepAnswer(p.id, !helped, today()).catch((error) => closed || verdict(`${el('verdict').textContent} (Could not save: ${error})`))
     for (const id of ['hint', 'answer']) el<HTMLButtonElement>(id).disabled = true
     el('next').hidden = false
     el('next').textContent = at + 1 < round.length ? 'Next' : 'Finish'

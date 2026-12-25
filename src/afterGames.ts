@@ -1,0 +1,34 @@
+// Results may only be written once the game itself is on disk. If the app closes in between, the next launch finds
+// the finished game and counts it then. The other way round, it could be played on after it was counted.
+
+/**
+ * `flush` gets every game onto the disk, or throws. `linking` says that data only ties a game to its file, which
+ * doesn't have to wait: a link to a file that never came is simply dropped. After a failure it tries again by itself.
+ */
+export function afterGames<T>(flush: () => Promise<void>, write: (data: T) => Promise<void>, linking: (data: T) => boolean, again = 5000) {
+  let latest: T
+  let owed = false // a result is not on disk yet, so nothing goes before the games
+  let chain: Promise<void> = Promise.resolve()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const attempt = () =>
+    (chain = chain.catch(() => {}).then(async () => {
+      const [data, due] = [latest, owed]
+      clearTimeout(timer)
+      try {
+        if (due) await flush()
+        await write(data)
+        if (data === latest) owed = false
+      } catch (error) {
+        timer = setTimeout(() => attempt().catch(() => {}), again)
+        throw error
+      }
+    }))
+  return {
+    write(data: T) {
+      latest = data
+      owed ||= !linking(data)
+      return attempt()
+    },
+    settled: () => chain,
+  }
+}

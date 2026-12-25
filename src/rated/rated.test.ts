@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { GameRecord } from '../types'
 import { createRated } from './rated'
+import { isLedger } from './store'
 import { CLOCKS, ratingOf, type Ledger } from './rating'
 
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
@@ -82,6 +83,46 @@ describe('keeping your Elo', () => {
     ;(await open()).moved(game('*'), 'QuietRook', 1200)
     saved['a.pgn'] = game('1-0')
     expect(ratingOf((await open()).ledger!, 'Blitz')).toBe(1232)
+  })
+  it('counts a deletion the app did not live to finish, and undoes one that failed', async () => {
+    const { disk, open, saved } = setup({ 'a.pgn': game('*') })
+    const rated = await open()
+    rated.moved(game('*'), 'QuietRook', 1200)
+    await rated.deleting('a.pgn')
+    expect((await open()).ledger!.pending!.deleted).toBeUndefined() // the file is still there
+    await (await open()).deleting('a.pgn')
+    delete saved['a.pgn']
+    expect(ratingOf((await open()).ledger!, 'Blitz')).toBe(1168)
+    expect(disk.ledger!.games).toHaveLength(1)
+  })
+  it('is unsure about a game it could not look at', async () => {
+    const { open, saved } = setup({ 'a.pgn': game('*') })
+    const first = await open()
+    first.moved(game('*'), 'QuietRook', 1200)
+    expect(first.unsure).toBe(false)
+    const again = await open()
+    expect(again.unsure).toBe(false)
+    Object.defineProperty(saved, 'a.pgn', { get: () => { throw new Error('busy') }, configurable: true })
+    await expect(again.refresh()).rejects.toThrow('busy')
+    expect(again.unsure).toBe(false) // seen unfinished by this very launch
+  })
+  it('remembers a rated game before your first move, at no cost', async () => {
+    const asBlack = game('*', 'Bot (1200)')
+    const { open } = setup({ 'a.pgn': asBlack })
+    ;(await open()).moved(asBlack, 'QuietRook', 1200)
+    const again = await open()
+    expect(again.pendingFor(asBlack)).toMatchObject({ opponent: 'QuietRook', idle: true })
+    again.moved({ ...asBlack, moves: [...asBlack.moves, { ...asBlack.moves[0], fenBefore: START_FEN.replace(' w ', ' b ') }] }, 'QuietRook', 1200)
+    expect(again.pendingFor(asBlack)!.idle).toBeUndefined()
+    expect(again.forfeit()).toMatchObject({ change: -32 })
+    again.moved(asBlack, 'QuietRook', 1200)
+    expect(again.forfeit()).toBeUndefined()
+    expect(again.ledger!.games).toHaveLength(1)
+  })
+  it('knows a usable file from a damaged one', () => {
+    const entry = { date: '', botElo: 1380, opponent: 'QuietRook', score: 1, change: 30, rating: 1400 }
+    expect(isLedger({ rating: 1200, games: [entry], pending: { file: 'a', opponent: 'b', botElo: 1 } })).toBe(true)
+    for (const bad of [null, { rating: 1200 }, { rating: 1200, games: [null] }, { rating: 1200, games: [{ ...entry, rating: null }] }, { rating: 1200, games: [], pending: {} }]) expect(isLedger(bad)).toBe(false)
   })
   it('changes nothing when the bot breaks', async () => {
     const { open } = setup({ 'a.pgn': game('*') })

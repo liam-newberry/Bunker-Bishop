@@ -23,12 +23,13 @@ import { characterNamed, CHARACTERS, createTalk, momentOf } from '../characters/
 import { STARS, type Stars } from '../characters/stars'
 import { face } from '../characters/faces'
 import '../characters/characters.css'
+import { onClosing } from '../closing'
 import { CLOCKS, clockOf, gamesOf, opponentElo, opponentName, playable, ratingOf } from '../rated/rating'
 import type { Rated } from '../rated/rated'
 import { changeText, record as tally } from '../rated/view'
 import { chosenControl, CUSTOM, CUSTOM_INCREMENTS, CUSTOM_SECONDS, TIME_CONTROLS, timeLabel } from './controls'
 import { botTakesDraw } from './draw'
-import { clockNote, Game, notedClock, resumeOptions, type GameOptions } from './game'
+import { Game, noteClock, notedClock, resumeOptions, type GameOptions } from './game'
 import { takenHtml } from './material'
 import { openingName } from './opening'
 import './opening.css'
@@ -50,6 +51,8 @@ export interface GameDeps {
   unfinished?: () => Promise<GameRecord | undefined>
   /** Your Elo. Without it, every game is casual. */
   rated?: Rated
+  /** The file a game is saved in. */
+  fileOf?: (game: GameRecord) => string | undefined
   /** Whether this game belongs to a tournament. */
   inEvent?: (game: GameRecord) => boolean
   onEvent?: () => void
@@ -309,6 +312,8 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     renderGrades()
     if (game.over && !reported) {
       reported = true
+      asked++ // a look for a game to carry on may still have found this one
+      noteTime()
       if (promotion.open) promotion.close()
       const counted = game.options.rated && deps.rated?.finished(record)
       const inEvent = !!deps.inEvent?.(record) // asked first: the end settles it
@@ -633,7 +638,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
         coach.update(undefined)
       },
       saved,
-      saved && notedClock(getPref('clock'), saved),
+      saved && notedClock(getPref('clocks'), deps.fileOf?.(saved) ?? '', saved),
     )
     render()
   }
@@ -657,18 +662,22 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     const rival = waiting && deps.rated?.pendingFor(waiting)
     resume.textContent = rival ? 'Continue rated game' : 'Continue last game'
     el('warning').hidden = !rival
-    if (rival) el('warning').textContent = `Your game with ${rival.opponent} isn't over. A new game counts as a loss.`
+    if (rival) el('warning').textContent = `Your game with ${rival.opponent} isn't over.${rival.idle ? '' : ' A new game counts as a loss.'}`
   }
 
-  resume.addEventListener('click', () => {
-    const options = waiting && resumeOptions(waiting)
-    if (!options || !waiting) return
+  resume.addEventListener('click', async () => {
+    // It may have ended or been deleted since it was found.
+    waiting = undefined
+    await refresh()
+    const saved = waiting as GameRecord | undefined
+    const options = saved && resumeOptions(saved)
+    if (!options || (game && !game.over && !failed)) return
     try {
-      const rival = deps.rated?.pendingFor(waiting)
+      const rival = deps.rated?.pendingFor(saved)
       const rating = myElo(options.timeControl)
-      if (rival && rating !== undefined) return start({ ...options, playerElo: playable(rating), style: 'Human', rated: { name: rival.opponent, rating } }, waiting)
+      if (rival && rating !== undefined) return start({ ...options, playerElo: playable(rating), style: 'Human', rated: { name: rival.opponent, rating } }, saved)
       const playing = getPref('playing-style')
-      start({ ...options, coach: waitingCoached, style: options.style ?? (isStyle(playing) ? playing : 'Human') }, waiting)
+      start({ ...options, coach: waitingCoached, style: options.style ?? (isStyle(playing) ? playing : 'Human') }, saved)
     } catch (error) {
       el('status').textContent = String(error)
     }
@@ -738,12 +747,24 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     const data = new FormData(setup)
     for (const name of REMEMBERED) setPref(`setup-${name}`, String(data.get(name)))
   })
-  setup.addEventListener('submit', (e) => (e.preventDefault(), newGame()))
+  setup.addEventListener('submit', async (e) => {
+    e.preventDefault()
+    if (deps.rated?.unsure) {
+      // A new game would give up a rated one that may have ended already, even with a win.
+      await refresh()
+      if (deps.rated.unsure) return void (el('status').textContent = 'Your last rated game could not be read just now. Try again in a moment.')
+      if (deps.rated.ledger?.pending || (game && !game.over && !failed)) return // now the warning shows
+    }
+    newGame()
+  })
   resign.addEventListener('click', () => game?.resign())
   const ticker = setInterval(renderClocks, 100)
-  const noter = setInterval(() => {
-    if (game && !game.over && !failed && !untimed()) setPref('clock', clockNote(game.record, game.timeLeft(game.pos.turn)))
-  }, 1000)
+  function noteTime() {
+    const file = game && deps.fileOf?.(game.record)
+    if (game && file && !failed && !untimed()) setPref('clocks', noteClock(getPref('clocks'), file, game.record, game.over ? undefined : game.timeLeft(game.pos.turn)))
+  }
+  const noter = setInterval(noteTime, 1000)
+  const noLongerClosing = onClosing(noteTime)
 
   showSetup()
   deps.bot.load().then(
@@ -789,6 +810,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     close() {
       clearInterval(ticker)
       clearInterval(noter)
+      noLongerClosing()
       document.removeEventListener('keydown', onKey)
       game?.close()
       coach.close()
