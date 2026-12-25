@@ -41,6 +41,13 @@ describe('words', () => {
     const slip = comment({ fen, uci: 'e1f1', cls: 'miss', before: { cp: 10000, best: 'd1d5', mate: 2 }, after: { cp: -900, best: 'd5e3' }, ply: 0, yours: false })
     expect(slip).toContain('They had a forced mate: Qxd5')
   })
+  it('does not praise a move that lets in mate, however lost the game was', () => {
+    // The Blackburne Shilling trap: 7. Be2 allows Nf3#.
+    const fen = 'r1b1kbnr/pppp1Npp/8/8/2BnqP2/8/PPPP1P1P/RNBQKR2 w Qkq - 0 7'
+    const said = (mate?: number) => comment({ fen, uci: 'c4e2', cls: 'good', ply: 12, before: { cp: -700, best: 'd1e2', mate }, after: { cp: 10000, mate: 1, best: 'd4f3', pv: ['d4f3'] } })
+    expect(said()).toMatch(/^Careful\. This allows Nf3#?, which is checkmate\. Qe2 was stronger\.$/)
+    expect(said(-2)).not.toContain('Careful') // nothing helped any more
+  })
   it('warns about a loose piece after the bot moves', () => {
     const fen = '4k3/4b3/8/8/8/8/8/R3K3 b - - 0 20'
     expect(headsUp(fen, 'e7b4', '4k3/8/8/8/1b6/8/8/R3K3 w - - 1 21')).toContain('check')

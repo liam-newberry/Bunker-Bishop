@@ -11,6 +11,9 @@ describe('puzzles', () => {
   it('makes one puzzle of a chance missed twice', () => {
     expect(puzzles({ a: game(lesson(20, 30, true, 'd3g6'), lesson(22, 50, true, 'e4g6'), lesson(24, 50, true, 'd3g6')) }).map((p) => p.id)).toEqual(['a#22'])
   })
+  it('keeps two chances on the same square far apart', () => {
+    expect(puzzles({ a: game(lesson(12, 30, true, 'e4d5'), lesson(48, 50, true, 'c3d5')) }).map((p) => p.id)).toEqual(['a#12', 'a#48'])
+  })
   it('puts what is due first, then new ones by cost', () => {
     const progress: Progress = { 'a#4': { level: 1, due: 9 } }
     expect(due(all, progress, 10).map((p) => p.id)).toEqual(['a#4', 'a#8', 'b#4'])

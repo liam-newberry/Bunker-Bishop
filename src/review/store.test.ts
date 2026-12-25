@@ -13,6 +13,13 @@ const text = packReview(game, moves, 14)
 describe('kept reviews', () => {
   it('come back as they were', () => expect(unpackReview(text, game, 14)).toEqual(moves))
 
+  it('keep what each grade was based on, and drop it if it was tampered with', () => {
+    const look = { cp: 20, best: 'e2e4', second: 10, pv: ['e2e4', 'e7e5'] }
+    const seen = (before: object) => unpackReview(packReview(game, [{ ...moves[0], before }, moves[1]] as ReviewedMove[], 14), game)
+    expect(seen(look)?.[0]).toEqual({ ...moves[0], before: look })
+    for (const bad of [{ cp: 'x', best: '' }, { ...look, best: '<b>' }, { ...look, pv: [1] }]) expect(seen(bad)).toBeUndefined()
+  })
+
   it('count only for the same moves, at that depth or deeper', () => {
     expect(unpackReview(text, fromUci(['e2e4', 'c7c5']))).toBeUndefined()
     expect(unpackReview(text, fromUci(['e2e4']))).toBeUndefined()

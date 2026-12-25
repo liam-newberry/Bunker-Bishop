@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { fromUci } from '../review/fixtures'
 import type { Evaluation } from '../review/engine'
 import type { GameRecord, MoveClass, ReviewedMove } from '../types'
-import { byPhase, clockTrouble, mine, study, themeOf, weaknesses, type Studied } from './lessons'
+import { byPhase, clockTrouble, mine, outdated, study, themeOf, weaknesses, type Studied } from './lessons'
 
 const move = (cls: MoveClass, winDrop = 0): ReviewedMove => ({ cls, winDrop, accuracy: 90, cpWhite: 0, bestUci: 'e4d5' })
 // 1. e4 d5 2. Qg4 Bxg4: White gives the queen away.
@@ -31,6 +31,29 @@ describe('one game', () => {
   it('copes with a mistake on the last move', async () => {
     const short = game({ moves: game().moves.slice(0, 3) })
     expect((await study(short, reviewed.slice(0, 3), look)).lessons).toHaveLength(1)
+  })
+  it('sees the mate a last move lets in, whether or not it was played', async () => {
+    const mate = async (fen: string): Promise<Evaluation> =>
+      fen.startsWith('rnb1kbnr') ? { cp: -10_000, best: '' } : fen.includes(' b ') ? { cp: 10_000, mate: 1, best: 'd8h4', pv: ['d8h4'] } : { cp: -80, best: 'e2e3', pv: ['e2e3'] }
+    const fools = { ...fromUci(['f2f3', 'e7e5', 'g2g4', 'd8h4']), white: 'You', black: 'Bot (1500)' }
+    const grades = [move('good'), move('best'), move('blunder', 45), move('best')]
+    const played = await study(fools, grades, mate)
+    const resigned = await study({ ...fools, moves: fools.moves.slice(0, 3) }, grades.slice(0, 3), mate)
+    expect(played.lessons[0].theme).toBe('mate')
+    expect(resigned.lessons).toEqual(played.lessons)
+  })
+  it('goes by what the review saw, not by a second look', async () => {
+    const graded = reviewed.map((m) => ({ ...m, before: { cp: 40, best: 'b1c3', second: 30 }, after: { cp: 700, best: 'c8g4', pv: ['c8g4'] } }))
+    const [found] = (await study(game(), graded, async () => { throw new Error('asked again') })).lessons
+    expect(found).toMatchObject({ best: 'b1c3', clear: false })
+  })
+  it('checks an old lesson about a last move again', async () => {
+    const short = game({ moves: game().moves.slice(0, 3) })
+    const { whole, ...old } = await study(short, reviewed.slice(0, 3), look)
+    expect(whole).toBe(true)
+    expect(outdated(old, () => short)).toBe(true)
+    expect(outdated(old, game)).toBe(false) // that lesson was not the last move
+    expect(outdated({ ...old, whole }, () => short)).toBe(false)
   })
   it('notices time trouble', async () => {
     const timed = game({ timeControl: { baseMs: 100_000, incrementMs: 0 } })

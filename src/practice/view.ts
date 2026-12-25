@@ -11,9 +11,9 @@ import { normalizeMove } from 'chessops/chess'
 import { parseSquare, parseUci } from 'chessops/util'
 import { position } from '../coach/facts'
 import '../game/game.css'
-import { winPercent } from '../review/analyse'
 import { lineSan, praise } from '../review/explain'
 import { createLive } from '../review/live'
+import { solves } from '../review/retry'
 import '../review/review.css'
 import { playMove } from '../sound'
 import { record, today, type Progress, type Puzzle } from './puzzles'
@@ -109,8 +109,7 @@ export function mountPractice(root: HTMLElement, list: Puzzle[], progress: Progr
     try {
       const [was, now] = await Promise.all([live.evaluate(p.fen), live.evaluate(after)])
       if (closed || mine !== turn) return
-      // As good as the engine's choice, or within a whisker of it.
-      if (uci === p.best || winPercent(was.cp) - winPercent(-now.cp) < 5) {
+      if (solves(uci, p.uci, p.best, was, now)) {
         verdict(`${san} is right. ${praise(p.fen, uci, now)}`.trim(), 'good')
         return finish()
       }

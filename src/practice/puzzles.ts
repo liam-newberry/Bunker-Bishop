@@ -12,12 +12,13 @@ export const today = (now = new Date()) => Math.floor((now.getTime() - now.getTi
 
 /**
  * Only positions where one move stood out: with several good moves there is nothing to find. A chance
- * missed several moves running makes one puzzle, the one that cost the most.
+ * missed several moves running makes one puzzle, the one that cost the most. The same square much
+ * later in the game is another chance.
  */
 export const puzzles = (book: Record<string, Studied>): Puzzle[] =>
   Object.entries(book).flatMap(([key, { lessons, against, at }]) => {
     const clear = lessons.filter((l) => l.clear && l.best)
-    const same = (a: Lesson, b: Lesson) => a.best.slice(2) === b.best.slice(2)
+    const same = (a: Lesson, b: Lesson) => a.best.slice(2) === b.best.slice(2) && Math.abs(a.ply - b.ply) <= 4
     return clear.filter((l) => !clear.some((o) => o !== l && same(o, l) && (o.lost > l.lost || (o.lost === l.lost && o.ply < l.ply)))).map((l) => ({ ...l, id: `${key}#${l.ply}`, against, at }))
   })
 

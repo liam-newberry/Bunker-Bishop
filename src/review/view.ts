@@ -6,7 +6,7 @@ import 'chessground/assets/chessground.base.css'
 import 'chessground/assets/chessground.brown.css'
 import 'chessground/assets/chessground.cburnett.css'
 import type { GameRecord, MoveClass, ReviewedMove } from '../types'
-import { winPercent } from './analyse'
+import { winPercent, type Evidenced } from './analyse'
 import { Chess, normalizeMove } from 'chessops/chess'
 import { chessgroundDests } from 'chessops/compat'
 import { INITIAL_BOARD_FEN, makeFen, parseFen } from 'chessops/fen'
@@ -24,6 +24,7 @@ import { createOdds } from './odds'
 import { gameRatings, type Ratings } from './rating'
 import { phaseGrades } from './phases'
 import { mountTimes } from './timesView'
+import { solves } from './retry'
 import { createReview } from './review'
 import { chosenDepth } from './store'
 import './review.css'
@@ -108,7 +109,7 @@ export function mountReview(
     positions.push(makeFen(pos.toSetup()))
   }
   const square = (uci: string, at: number) => uci.slice(at, at + 2) as Key
-  let results: ReviewedMove[] = []
+  let results: Evidenced[] = []
   let current = -1 // the move on the board; -1 is the starting position
   const times = mountTimes(el('graph'), game, (index) => results.length && show(index))
 
@@ -160,10 +161,13 @@ export function mountReview(
 
   const blackToMove = (at: string) => at.split(' ')[1] === 'b'
 
+  /** What the review saw in position number `i`, so the line agrees with the arrow and the grades. */
+  const lookAt = async (i: number) => results[i]?.before ?? (i ? results[i - 1]?.after : undefined) ?? live.evaluate(positions[i])
+
   /** Shows the line Stockfish expects from here, if the board hasn't moved on. */
   async function showLine() {
     const at = fen
-    const found = await live.evaluate(at)
+    const found = await (trying ? live.evaluate(at) : lookAt(current + 1))
     if (closed || at !== fen || retry) return
     const line = lineSan(at, found.pv ?? [])
     el('line').textContent = line.length && !lines.on ? `Best line: ${line.join(' ')}` : ''
@@ -182,9 +186,9 @@ export function mountReview(
   const took = (i: number) => (game.moves[i]?.san.includes('x') ? game.moves[i].uci.slice(2, 4) : undefined)
 
   async function explainMove(i: number) {
-    const [before, after] = await Promise.all([live.evaluate(positions[i]), live.evaluate(positions[i + 1])])
+    const { cls, opening, ...seen } = results[i]
+    const [before, after] = await Promise.all([seen.before ?? live.evaluate(positions[i]), seen.after ?? live.evaluate(positions[i + 1])])
     if (closed || trying || retry || current !== i) return
-    const { cls, opening } = results[i]
     const side = mySide()
     bubble.show(
       comment({
@@ -199,7 +203,7 @@ export function mountReview(
     if (retry || trying && !followed) return
     const i = current
     const from = positions[i + 1]
-    const found = await live.evaluate(from)
+    const found = await lookAt(i + 1)
     if (closed || retry || current !== i) return
     const line = (found.pv ?? []).slice(0, 6)
     const sans = lineSan(from, line)
@@ -275,12 +279,11 @@ export function mountReview(
     el('status').textContent = 'Checking…'
     const [was, now] = await Promise.all([live.evaluate(before), live.evaluate(after)])
     if (closed || !retry || mine !== tries) return
-    // As good as the engine's choice, or within a whisker of it.
-    if (uci === results[i].bestUci || winPercent(was.cp) - winPercent(-now.cp) < 5) {
+    if (solves(uci, game.moves[i].uci, results[i].bestUci, was, now)) {
       el('status').textContent = 'Good move!'
       return
     }
-    el('status').textContent = 'Not quite. Try again.'
+    el('status').textContent = uci === game.moves[i].uci ? 'That is the move you played. Try again.' : 'Not quite. Try again.'
     setTimeout(() => {
       if (!closed && retry && mine === tries) place(before, game.moves[i - 1]?.uci)
     }, 900)
@@ -376,8 +379,9 @@ export function mountReview(
         : []),
     ])
     // Before the first move White is a touch ahead (about +0.2).
-    // A custom start position has no known score before its first move.
-    const start = game.moves[0]?.fenBefore.startsWith(INITIAL_BOARD_FEN) ? 20 : 0
+    // A custom start position has the score the review gave it.
+    const first = results[0]?.before?.cp ?? 0
+    const start = game.moves[0]?.fenBefore.startsWith(INITIAL_BOARD_FEN) ? 20 : blackToMove(positions[0] ?? INITIAL_BOARD_FEN) ? -first : first
     const cp = current < 0 ? start : results[current].cpWhite
     setBar(cp)
     const at = String(current < 0 ? 0 : (current / Math.max(1, results.length - 1)) * 100)
@@ -577,7 +581,7 @@ export function mountReview(
     const found = await kept?.(depth)
     if (found || closed) return { reviewed: found ?? [], fresh: false }
     const reviewed = await review(game, (done, total) => {
-      if (!closed) el('status').textContent = `Reviewing ${done} of ${total}…`
+      if (!closed) el('status').textContent = done < total ? `Reviewing ${done} of ${total}…` : 'Looking again at the moves that matter…'
     })
     return { reviewed, fresh: true }
   }

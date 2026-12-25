@@ -1,5 +1,7 @@
 // Finished reviews, kept so a game opens at once the next time. No files here: see library.ts.
 import { getPref } from '../prefs'
+import type { Evidenced } from './analyse'
+import type { Evaluation } from './engine'
 import type { Ratings } from './rating'
 import type { GameRecord, MoveClass, ReviewedMove } from '../types'
 
@@ -48,9 +50,14 @@ export function unpackRatings(text: string, game: GameRecord): Ratings | undefin
 }
 
 const isNumber = (n: unknown) => typeof n === 'number' && Number.isFinite(n)
-const isMove = (m: ReviewedMove) =>
+const MOVE = /^([a-h][1-8][a-h][1-8][qrbn]?)?$/
+const isLook = (e: Evaluation | undefined) =>
+  e === undefined ||
+  (!!e && isNumber(e.cp) && MOVE.test(e.best) && [e.second, e.mate].every((n) => n === undefined || isNumber(n)) &&
+    (e.pv === undefined || (Array.isArray(e.pv) && e.pv.every((uci) => MOVE.test(uci)))))
+const isMove = (m: Evidenced) =>
   !!m && CLASSES.includes(m.cls) && [m.cpWhite, m.winDrop, m.accuracy].every(isNumber) &&
-  /^([a-h][1-8][a-h][1-8][qrbn]?)?$/.test(m.bestUci) && (m.opening === undefined || typeof m.opening === 'string')
+  MOVE.test(m.bestUci) && isLook(m.before) && isLook(m.after) && (m.opening === undefined || typeof m.opening === 'string')
 
 /** The saved review, or nothing if it is damaged, old, too shallow or about another game. */
 export function unpackReview(text: string, game: GameRecord, depth = 0): ReviewedMove[] | undefined {
