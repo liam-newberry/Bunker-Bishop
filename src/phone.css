@@ -1,0 +1,58 @@
+/* Phones and small tablets. The Mac window is never narrower than 1100px, so nothing here reaches it. */
+nav [data-id='more'] { display: none; }
+@media (max-width: 1000px) {
+  :root { --bar: calc(58px + env(safe-area-inset-bottom)); --edge: 10px; --board: min(calc(100vw - 2 * var(--edge)), calc(100dvh - 250px)); }
+  body { -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+  #app { display: block; }
+  .screen { height: 100%; box-sizing: border-box; padding: calc(10px + env(safe-area-inset-top)) var(--edge) calc(var(--bar) + 18px); }
+
+  /* The menu */
+  aside, nav button, aside nav button { padding: 0; }
+  aside { position: fixed; z-index: 10; inset: auto 0 0; width: auto; max-height: 85dvh; gap: 0; padding-bottom: env(safe-area-inset-bottom); border: 0; border-top: 1px solid var(--line); }
+  aside.open { border-radius: 18px 18px 0 0; box-shadow: 0 0 0 100vmax #0009; }
+  .brand, aside:not(.open) .volume { display: none; }
+  nav { display: grid; grid-template-columns: repeat(20, 1fr); gap: 0; } /* 5 in the bar, 4 to a row above it */
+  nav button, aside nav button { flex-direction: column; justify-content: center; gap: 3px; height: 58px; grid-column: span 5; font-size: 11px; line-height: 1.2; text-align: center; border: 0; border-radius: 12px; }
+  nav button svg { width: 21px; height: 21px; }
+  nav button[aria-current='page'], nav button[aria-current='page']:hover:enabled { background: none; box-shadow: none; }
+  nav [data-id='more'] { display: flex; }
+  nav button:is([data-id='today'], [data-id='play'], [data-id='puzzles'], [data-id='explore'], [data-id='more']) { order: 1; grid-column: span 4; }
+  nav button[data-id='today'] { grid-column: 1 / span 4; }
+  aside:not(.open) nav button:not([data-id='today'], [data-id='play'], [data-id='puzzles'], [data-id='explore'], [data-id='more']) { display: none; }
+  aside.open nav { padding-top: 10px; row-gap: 4px; }
+  aside:not(.open):has(button[aria-current='page']:not([data-id='today'], [data-id='play'], [data-id='puzzles'], [data-id='explore'])) [data-id='more'],
+  aside:not(.open):has(button[aria-current='page']:not([data-id='today'], [data-id='play'], [data-id='puzzles'], [data-id='explore'])) [data-id='more'] svg { color: var(--gold-ink); }
+  .volume { order: -1; margin: 0; padding: 16px 20px 4px; border: 0; }
+  aside [data-id='message']:not(:empty) { position: static; order: -2; margin: 0; padding: 10px 14px; border: 0; }
+
+  /* Board on top, everything else under it. The whole page scrolls, not the panel. */
+  .game, .review { flex-wrap: wrap; gap: 8px 4px; }
+  .panel, .report { width: 100%; max-width: 560px; }
+  .report { max-height: none; overflow: visible; -webkit-mask-image: none; mask-image: none; padding-bottom: 14px; }
+  .review.puzzles { --board: min(calc(100vw - 2 * var(--edge)), calc(100dvh - 250px)); }
+  .review:not(.puzzles), .game:has(.evalbar:not([hidden])) { gap: 8px 4px; --board: min(calc(100vw - 2 * var(--edge) - 24px), calc(100dvh - 250px)); }
+  .status { min-height: 34px; }
+  /* Setting up a game needs the room more than an empty board does. */
+  .game:has([data-id='setup']:not([hidden])) .side { display: none; }
+  .report .coach, .report [data-id='start'] { order: -1; }
+  /* The buttons of a running game stay in view; its moves come after them. */
+  .card[data-id='live'] { padding: 10px; gap: 8px; }
+  .card[data-id='live'] .moves { order: 1; }
+  .opening:empty { display: none; }
+
+  .tiles:not(.week, .habits) { grid-template-columns: repeat(4, 1fr); }
+  .tiles:not(.week, .habits) .tile:first-child { grid-column: 1 / -1; }
+  .tile { padding: 11px 9px; }
+  .explore .import { order: 1; }
+  .tournament .next { flex-wrap: wrap; }
+  .tournament .next button { width: 100%; }
+  .tournament .bracket { grid-template-columns: repeat(3, minmax(150px, 1fr)); overflow-x: auto; }
+
+  /* Fingers need bigger targets. */
+  button { min-height: 44px; }
+  .chips span { padding-block: 12px; }
+  .tools button { font-size: 13px; }
+  .strip li button { min-height: 40px; }
+  label.check { min-height: 40px; }
+  dialog { box-sizing: border-box; max-width: calc(100vw - 20px); max-height: calc(100dvh - 40px); }
+}

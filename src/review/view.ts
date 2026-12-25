@@ -392,7 +392,7 @@ export function mountReview(
     el('graph').querySelector('.cursor')?.setAttribute('x1', at)
     el('graph').querySelector('.cursor')?.setAttribute('x2', at)
     times.show(current)
-    if (!move) el('status').textContent = 'Start. Use the arrow keys.'
+    if (!move) el('status').textContent = 'Start. Use the arrows.'
     else {
       const { cls } = results[current]
       const hint = best && best !== move.uci && cls !== 'book' ? `. Best was ${lineSan(positions[current], [best])[0] ?? best}` : ''
