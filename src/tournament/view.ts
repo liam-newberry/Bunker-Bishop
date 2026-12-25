@@ -25,7 +25,7 @@ const ROUND: Record<number, string> = { 4: 'Quarter-finals', 2: 'Semi-finals', 1
 
 function line(m: Match) {
   const side = (name: string, score?: number) => `<span class="${score === 1 ? 'won' : ''}${name === YOU ? ' me' : ''}">${picture(name)}${label(name)}<b>${written(score)}</b></span>`
-  return `<li class="match">${side(m.white, m.score)}${side(m.black, m.score === undefined ? undefined : 1 - m.score)}</li>`
+  return `<li class="tie">${side(m.white, m.score)}${side(m.black, m.score === undefined ? undefined : 1 - m.score)}</li>`
 }
 
 function standings(event: Event) {
@@ -36,7 +36,7 @@ function standings(event: Event) {
 
 const bracket = (event: Event) =>
   `<div class="bracket">${[4, 2, 1]
-    .map((size, i) => `<div><h4>${ROUND[size]}</h4><ul>${event.rounds[i]?.map(line).join('') ?? '<li class="match empty"></li>'.repeat(size)}</ul></div>`)
+    .map((size, i) => `<div><h4>${ROUND[size]}</h4><ul>${event.rounds[i]?.map(line).join('') ?? '<li class="tie empty"></li>'.repeat(size)}</ul></div>`)
     .join('')}</div>`
 
 function next(event: Event, waiting: boolean) {
