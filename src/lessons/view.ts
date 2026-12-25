@@ -1,20 +1,22 @@
 // The Lessons screen: pick one, and go through it a move at a time.
 import { jsonFile } from '../jsonFile'
 import '../openings/openings.css'
+import { did } from '../plan/store'
 import '../practice/practice.css'
 import { createSolver } from '../puzzles/solver'
 import '../puzzles/puzzles.css'
 import '../review/review.css'
+import { trained } from '../today/store'
 import { LESSONS, read, type Lesson } from './lessons'
 import './lessons.css'
 
 /** How many steps of each lesson you have done. */
 type Done = Record<string, number>
-const file = jsonFile<Done>('lessons.json', 'lessons', (saved) =>
+export const lessonsFile = jsonFile<Done>('lessons.json', 'lessons', (saved) =>
   saved && typeof saved === 'object' && !Array.isArray(saved) && Object.values(saved).every((n) => Number.isInteger(n) && Number(n) >= 0))
 
-/** `practice` opens puzzles of a theme. Call the returned function before removing it. */
-export function mountLessons(root: HTMLElement, practice: (theme: string) => void) {
+/** `practice` opens puzzles of a theme. `first` is a lesson to open right away. Call the returned function before removing it. */
+export function mountLessons(root: HTMLElement, practice: (theme: string) => void, first?: string) {
   let done: Done = {}
   let closed = false
   let closeLesson: (() => void) | undefined
@@ -90,7 +92,11 @@ export function mountLessons(root: HTMLElement, practice: (theme: string) => voi
         const last = at === lesson.steps.length - 1
         if (at + 1 > (done[lesson.id] ?? 0)) {
           done = { ...done, [lesson.id]: at + 1 }
-          file.write(done).catch((error) => closed || (el('ask').textContent = `Could not save: ${error}`))
+          lessonsFile.write(done).catch((error) => closed || (el('ask').textContent = `Could not save: ${error}`))
+        }
+        if (last) {
+          void trained().catch(() => {})
+          did({ lesson: lesson.id }).catch((error) => closed || (el('ask').textContent = `Could not save your plan: ${error}`))
         }
         el<HTMLProgressElement>('bar').value = at + 1
         verdict(lesson.steps[at].after, 'good')
@@ -133,11 +139,13 @@ export function mountLessons(root: HTMLElement, practice: (theme: string) => voi
   }
 
   root.innerHTML = '<p>Loading…</p>'
-  file.read().then(
+  lessonsFile.read().then(
     (saved) => {
       if (closed) return
       done = saved ?? {}
-      list()
+      const wanted = LESSONS.find((l) => l.id === first)
+      if (wanted) open(wanted)
+      else list()
     },
     (error) => closed || (root.firstElementChild!.textContent = `Could not open your lessons: ${error instanceof Error ? error.message : error}`),
   )

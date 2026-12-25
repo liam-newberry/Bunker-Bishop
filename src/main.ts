@@ -42,8 +42,11 @@ import { createKeeper } from './tournament/keeper'
 import { isSaved, over as eventOver, YOU, yourMatch, type Saved as Tournaments } from './tournament/tournament'
 import { renderTournament } from './tournament/view'
 import { jsonFile } from './jsonFile'
-import { mountEndgames } from './endgames/view'
-import { mountLessons } from './lessons/view'
+import { endgamesFile, mountEndgames } from './endgames/view'
+import { lessonsFile, mountLessons } from './lessons/view'
+import { make } from './plan/plan'
+import { weekPlan } from './plan/store'
+import { renderPlan } from './plan/view'
 import { mountOpenings, openingsFile } from './openings/view'
 import { mountPuzzles, renderPuzzleStats } from './puzzles/view'
 import { readPuzzles } from './puzzles/store'
@@ -518,7 +521,14 @@ async function daily() {
   const day = today()
   const newest = games[0]?.game
   const rival = newest?.result === '*' && newest.moves.length ? rated.pendingIn(games[0].name)?.opponent ?? botOf(newest)?.name ?? (botOf(newest) && 'the bot') : undefined
-  const mistakes = puzzles(known(mine, book))
+  const checked = known(mine, book)
+  const studied = mine.flatMap(({ key }) => checked[key] ?? []) // newest first
+  // If what you have done can't be read, no plan is made now, so that a poor one isn't kept all week.
+  const plan = await Promise.all([lessonsFile.read(), endgamesFile.read()])
+    .then(([taught, drilled]) => weekPlan(() => make(studied, taught ?? {}, drilled ?? {}, day)))
+    .catch((error) => (say(`Could not open your plan: ${error instanceof Error ? error.message : error}`), null))
+  if (here !== screen) return
+  const mistakes = puzzles(checked)
   const states = LINES.map((line) => lineState(line, lines ?? {}, day))
   renderToday(
     other,
@@ -534,6 +544,13 @@ async function daily() {
       el(id === 'daily' ? 'puzzles' : id).click()
     },
   )
+  if (plan === null) return
+  renderPlan(other, plan, studied.length, (step) => {
+    say('')
+    if (step === 'lesson') lessons(plan!.lesson)
+    else if (step === 'drill') endgames(plan!.drill)
+    else practiceTheme(plan!.puzzles)
+  })
 }
 /** The day on the Today screen, which moves on while the app is left open. */
 let dayShown: number | undefined
@@ -549,16 +566,18 @@ function settings() {
   if (!android) mountBackup(other.querySelector('.page')!)
 }
 
-function lessons() {
+function practiceTheme(theme: string) {
+  setPref('puzzles', 'Themes')
+  setPref('puzzle-theme', theme)
+  el('puzzles').click()
+}
+
+function lessons(first?: string) {
   show('other')
   mark('lessons')
   const body = document.createElement('div')
   other.append(body)
-  leave = mountLessons(body, (theme) => {
-    setPref('puzzles', 'Themes')
-    setPref('puzzle-theme', theme)
-    el('puzzles').click()
-  })
+  leave = mountLessons(body, practiceTheme, first)
 }
 el('lessons').addEventListener('click', () => (say(''), lessons()))
 
@@ -571,12 +590,12 @@ function openings() {
 }
 el('openings').addEventListener('click', () => (say(''), openings()))
 
-function endgames() {
+function endgames(first?: string) {
   show('other')
   mark('endgames')
   const body = document.createElement('div')
   other.append(body)
-  leave = mountEndgames(body)
+  leave = mountEndgames(body, first)
 }
 el('endgames').addEventListener('click', () => (say(''), endgames()))
 
