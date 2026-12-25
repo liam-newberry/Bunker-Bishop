@@ -59,6 +59,7 @@ export function createKeeper(files: Files) {
     },
     /** Leaves the tournament. It is not kept. */
     quit() {
+      live = undefined // a game still on the board counts for nothing now
       if (saved) keep({ past: saved.past })
     },
     /** Your game of this round is on the board. */

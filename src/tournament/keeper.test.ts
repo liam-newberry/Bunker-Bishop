@@ -61,6 +61,16 @@ describe('keeping a tournament', () => {
     expect(yourMatch(again.saved!.event!)).toBeDefined()
     expect(again.saved!.event!.file).toBeUndefined()
   })
+  it('does not count a game from a tournament you left', async () => {
+    const { keeper, disk } = await start()
+    const mine = game()
+    keeper.started(mine)
+    keeper.quit()
+    keeper.begin('Cup', 1200, clock, '2026.12.25')
+    mine.result = '1-0'
+    expect(keeper.finished(mine)).toBe(false)
+    expect(done(disk.saved!)).toBe(0)
+  })
   it('remembers how it ended', async () => {
     const { keeper, disk } = await start()
     while (yourMatch(keeper.saved!.event!)) {
