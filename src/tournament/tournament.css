@@ -1,0 +1,46 @@
+.tournament form { display: grid; gap: 18px; justify-items: start; }
+.tournament form fieldset { width: 100%; }
+.tournament form .primary { min-width: 180px; }
+.page .tournament .chips, .tournament .chips { max-width: none; }
+.tournament .kinds { grid-template-columns: repeat(3, 1fr); }
+.tournament .kinds span { display: grid; gap: 5px; align-content: start; height: 100%; box-sizing: border-box; padding: 14px; text-align: left; white-space: normal; }
+.tournament .kinds b { font-size: 15px; }
+.tournament .kinds small { font-size: 12.5px; font-weight: 400; line-height: 1.4; }
+.tournament .pic { display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; overflow: hidden; vertical-align: middle; margin-right: 8px; }
+.tournament .pic svg { width: 100%; height: 100%; }
+.tournament .pic.you { background: var(--gold); color: var(--on-gold); font-size: 12px; font-weight: 700; }
+.tournament .next { display: flex; align-items: center; gap: 16px; padding: 16px 18px; background: var(--tint); border: 1px solid var(--accent-line); border-radius: 14px; }
+.tournament .next .pic { width: 60px; height: 60px; margin: 0; }
+.tournament .next div { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.tournament .next small { color: var(--gold-ink); font-weight: 650; }
+.tournament .next b { font-size: 18px; }
+.tournament .next p { color: var(--muted); font-size: 13px; }
+.tournament .next button { min-width: 120px; }
+.tournament .medal.place-1 { background: #e3b341; color: #2b1f00; }
+.tournament .medal.place-2 { background: #aeb6bf; color: #1d2125; }
+.tournament .medal.place-3 { background: #b9774a; color: #21130a; }
+.tournament .end .medal { width: 60px; height: 60px; }
+.tournament .end .medal svg { width: 32px; height: 32px; }
+.tournament .standings { width: 100%; background: var(--card); border: 1px solid var(--line); border-radius: 12px; border-collapse: separate; border-spacing: 0; overflow: hidden; }
+.tournament .standings th:nth-child(2) { text-align: left; width: 50%; }
+.tournament .standings td:first-child { text-align: center; color: var(--muted); }
+.tournament .standings tr:last-child > * { border-bottom: 0; }
+.tournament .standings small { color: var(--muted); font-weight: 400; }
+.tournament .standings .me > * { background: var(--tint); }
+.tournament .bracket { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.tournament .bracket > div { display: flex; flex-direction: column; gap: 8px; }
+.tournament .bracket h4 { margin: 0; font-size: 12px; color: var(--muted); }
+.tournament .bracket ul { flex: 1; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; justify-content: space-around; gap: 10px; }
+.tournament .tie { display: grid; background: var(--card); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.tournament .tie.empty { height: 74px; background: none; border-style: dashed; }
+.tournament .tie span:not(.pic) { display: flex; align-items: center; padding: 6px 10px; font-size: 13px; color: var(--muted); }
+.tournament .tie .won { color: var(--text) !important; font-weight: 650; }
+.tournament .tie .me { background: var(--tint); }
+.tournament .tie b { margin-left: auto; }
+.tournament .leave { align-self: flex-start; color: var(--muted); font-size: 13px; }
+.tournament .past { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
+.tournament .past li { display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+.tournament .past .medal { width: 30px; height: 30px; }
+.tournament .past .medal svg { width: 17px; height: 17px; }
+.tournament .past span:not(.medal) { flex: 1; color: var(--muted); font-size: 13px; }
+.tournament .past small { color: var(--muted); }

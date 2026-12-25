@@ -50,6 +50,9 @@ export interface GameDeps {
   unfinished?: () => Promise<GameRecord | undefined>
   /** Your Elo. Without it, every game is casual. */
   rated?: Rated
+  /** Whether this game belongs to a tournament. */
+  inEvent?: (game: GameRecord) => boolean
+  onEvent?: () => void
   /** The engine's score for the side to move, to answer draw offers. */
   judge?: (fen: string) => Promise<number>
 }
@@ -151,6 +154,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
       <div class="scorecard" data-id="scorecard" aria-live="polite"></div>
       <form method="dialog">
         <button class="primary" value="next" data-id="next" hidden>New opponent</button>
+        <button class="primary" value="event" data-id="event" hidden>Back to the tournament</button>
         <button value="rematch" data-id="rematch">Rematch</button>
         <button value="review">Review game</button>
         <button value="">Close</button>
@@ -307,6 +311,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
       reported = true
       if (promotion.open) promotion.close()
       const counted = game.options.rated && deps.rated?.finished(record)
+      const inEvent = !!deps.inEvent?.(record) // asked first: the end settles it
       deps.onGameEnd?.(record)
       if (game.options.coach) deps.onCoached?.(record)
       const mine = game.options.playerColor === 'white' ? '1-0' : '0-1'
@@ -320,6 +325,8 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
       scorecard(record, 0)
       const isRated = !!game.options.rated
       el('next').hidden = !isRated
+      el('event').hidden = !inEvent
+      el('rematch').hidden = inEvent
       el('rematch').classList.toggle('primary', !isRated)
       const change = el('change')
       change.hidden = !isRated
@@ -549,12 +556,26 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
 
   /** Starts a game from this position with the form's bot and clock. You take the side to move. */
   function playFrom(fen: string): string | undefined {
-    if (!ready) return 'The bot is still loading.'
-    if (game && !game.over && !failed) return 'Finish or resign your current game first.'
-    if (deps.rated?.ledger?.pending) return 'Finish your rated game first.'
+    const problem = busy()
+    if (problem) return problem
     from = fen
     newGame()
     from = undefined
+  }
+
+  /** Why another game can't start now, if it can't. */
+  function busy(): string | undefined {
+    if (!ready) return 'The bot is still loading.'
+    if (game && !game.over && !failed) return 'Finish or resign your current game first.'
+    if (deps.rated?.ledger?.pending) return 'Finish your rated game first.'
+  }
+
+  /** A game with a named bot, new or carried on. Check `busy` first. */
+  function playNamed(name: string, playerColor: Color, timeControl: TimeControl, saved?: GameRecord): GameRecord | undefined {
+    const character = characterNamed(name)
+    if (!character) return
+    start({ playerColor, playerElo: character.elo, botElo: character.elo, timeControl, character: character.name, style: character.style }, saved)
+    return game?.record
   }
 
   function start(options: GameOptions, saved?: GameRecord) {
@@ -656,6 +677,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     if (!game) return
     const { options, record } = game
     if (over.returnValue === 'review') deps.onReview?.(record)
+    else if (over.returnValue === 'event') deps.onEvent?.()
     else if (over.returnValue === 'next') newOpponent(options.timeControl)
     else if (over.returnValue === 'rematch') {
       const rating = myElo(options.timeControl) ?? 0
@@ -755,6 +777,10 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     stars: showStars,
     /** Returns why it can't, if it can't. */
     playFrom,
+    busy,
+    playNamed,
+    /** The game on the board, if it is not over. */
+    current: () => (game && !game.over && !failed ? game.record : undefined),
     /** Call before removing the view. */
     close() {
       clearInterval(ticker)

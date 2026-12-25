@@ -139,3 +139,6 @@ label > input[type='checkbox']::after, label > input[type='checkbox']:checked::a
 label > input[type='checkbox']:checked { background-color: var(--gold); border-color: var(--gold); background-image: radial-gradient(circle closest-side, #fff 96%, transparent 100%); background-size: 15px 15px; background-repeat: no-repeat; background-position: 17px center; }
 label > input[type='checkbox']:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { label > input[type='checkbox'] { transition: none; } }
+/* A long menu in a low window. */
+@media (max-height: 860px) { aside { gap: 14px; padding-block: 14px 10px; } nav { gap: 1px; } nav button { padding-block: 7px; } }
+@media (max-height: 740px) { nav button { padding-block: 5px; } }

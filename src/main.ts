@@ -34,6 +34,11 @@ import { LINES, state as lineState } from './openings/lines'
 import { dayOf } from './today/today'
 import { readDays, trained } from './today/store'
 import { renderToday } from './today/view'
+import { confetti } from './effects/effects'
+import { createKeeper } from './tournament/keeper'
+import { over as eventOver, YOU, yourMatch, type Saved as Tournaments } from './tournament/tournament'
+import { renderTournament } from './tournament/view'
+import { jsonFile } from './jsonFile'
 import { mountEndgames } from './endgames/view'
 import { mountLessons } from './lessons/view'
 import { mountOpenings, openingsFile } from './openings/view'
@@ -57,6 +62,7 @@ app.innerHTML = `
     <nav>
       <button data-id="today">${glyph('M5 5h14v15H5zM5 10h14M9 3v4M15 3v4M9 15l2 2 4-4')} Today</button>
       <button data-id="play">${glyph('M7 5l12 7-12 7z')} Play</button>
+      <button data-id="tournaments">${glyph('M4 4v5h6V4M4 15v5h6v-5M10 6.5h4v11h-4M14 12h6')} Tournaments</button>
       <button data-id="puzzles">${glyph('M9 5a2.5 2.5 0 015 0h5v5a2.5 2.5 0 010 5v5H5v-5a2.5 2.5 0 000-5V5z')} Puzzles</button>
       <button data-id="lessons">${glyph('M3 9l9-4 9 4-9 4zM7 11v5c3 2 7 2 10 0v-5M21 9v6')} Lessons</button>
       <button data-id="openings">${glyph('M12 6c-2-2-5-2-8-1v13c3-1 6-1 8 1 2-2 5-2 8-1V5c-3-1-6-1-8 1zM12 6v13')} Openings</button>
@@ -345,6 +351,7 @@ async function saved() {
           button.className = 'open'
           button.addEventListener('click', () => {
             // The review would show the best moves.
+            if (cups.saved?.event?.file === entry.name && entry.game.result === '*') return say('This tournament game is not over. Finish it first, then review it.')
             if (rated.ledger?.pending?.file === entry.name) return say('This rated game is not over. Finish it first, then review it.')
             review(entry.game, entry.name)
           })
@@ -613,15 +620,73 @@ const rated = createRated({
   read: readLedger,
   write: writeLedger,
   fileOf,
-  async find(file) {
-    await settled()
-    return (await listGames()).find((g) => g.name === file)
-  },
+  find: (file) => inFile(file),
   estimate,
   problem: (error) => say(`Could not save your Elo: ${error}`),
 })
 
+/** The saved game in this file. */
+const inFile = async (file: string) => {
+  await settled()
+  return (await listGames()).find((g) => g.name === file)
+}
+const cups = createKeeper({
+  ...jsonFile<Tournaments>('tournament.json', 'tournament', (saved) => Array.isArray(saved?.past) && (!saved.event || (Array.isArray(saved.event.rounds) && !!saved.event.elos))),
+  fileOf,
+  find: inFile,
+  problem: (error) => say(`Could not save the tournament: ${error}`),
+})
+
+async function tournaments() {
+  show('other')
+  mark('tournaments')
+  const here = screen
+  const waiting = await cups.refresh()
+  if (here !== screen) return
+  const { event } = cups.saved!
+  renderTournament(other, cups.saved!, !!waiting, {
+    begin: (kind, control) =>
+      void attempt('Could not start the tournament', async () => {
+        const elo = Math.round((await estimate()) ?? 1000)
+        cups.begin(kind, elo, control, new Date().toLocaleDateString('sv').replaceAll('-', '.'))
+        if (here === screen) await tournaments()
+      }),
+    quit: () =>
+      void attempt('Could not leave the tournament', async () => {
+        if (event && !eventOver(event)) {
+          const sure = await ask('Leave this tournament? Its results so far are lost. Your games stay saved.', { title: 'Leave tournament', kind: 'warning' })
+          if (!sure) return
+        }
+        cups.quit()
+        if (here === screen) await tournaments()
+      }),
+    play() {
+      const match = event && yourMatch(event)
+      if (!match) return
+      const current = play.current()
+      if (current && cups.ours(current)) return show('game')
+      const problem = play.busy()
+      if (problem) return say(problem)
+      if (waiting) adopt(waiting, event.file!)
+      const white = match.white === YOU
+      const game = play.playNamed(white ? match.black : match.white, white ? 'white' : 'black', event.control, waiting)
+      if (!game) return
+      cups.started(game)
+      say('')
+      show('game')
+    },
+  })
+}
+void cups.refresh().catch(() => {}) // so a game carried on from the Play screen is known as its own
+el('tournaments').addEventListener('click', () => attempt('Could not open tournaments', tournaments))
+
 const play = mountGame(el('game'), {
+  inEvent: cups.ours,
+  onEvent() {
+    el('tournaments').click()
+    const { event, past } = cups.saved ?? {}
+    if (event && eventOver(event) && past?.[0].place === 1) confetti()
+  },
   rated,
   judge,
   bot: createBot(),
@@ -629,7 +694,10 @@ const play = mountGame(el('game'), {
   unfinished,
   onReview: (game) => review(game),
   coached,
-  onMove: keep,
+  onMove(game) {
+    void keep(game)
+    cups.kept(game)
+  },
   onCoached: (game) =>
     attempt('Could not mark the coached game', async () => {
       const name = fileOf(game)
@@ -640,6 +708,7 @@ const play = mountGame(el('game'), {
     el('last').hidden = false
     setTimeout(match.refresh) // once this game is on its way to disk
     keep(game)
+    cups.finished(game)
     if (game.moves.length) void trained().catch(() => {})
     check(game)
     void checkAwards()
