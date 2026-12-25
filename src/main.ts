@@ -49,6 +49,7 @@ import { thinkTime } from './timing/timing'
 import type { GameRecord, ReviewedMove } from './types'
 import './main.css'
 import { installMenu } from './menu'
+import { createMine } from './explore/mine'
 import { mountExplore } from './explore/view'
 
 const app = document.getElementById('app')!
@@ -525,12 +526,14 @@ function endgames() {
 }
 el('endgames').addEventListener('click', () => (say(''), endgames()))
 
+const ownMoves = createMine(sources)
+
 function explore() {
   show('other')
   mark('explore')
   const body = document.createElement('div')
   other.append(body)
-  leave = mountExplore(body, importPgn)
+  leave = mountExplore(body, importPgn, ownMoves)
 }
 el('explore').addEventListener('click', () => (say(''), explore()))
 
