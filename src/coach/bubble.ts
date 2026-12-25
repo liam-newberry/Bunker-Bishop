@@ -10,7 +10,7 @@ export const bubbleHtml = `
     <span class="coach-face">${FACE}</span>
     <div class="bubble" role="status"></div>
   </div>
-  <label class="check"><input type="checkbox" data-id="speak" /> Read aloud</label>`
+  <label class="check"${globalThis.speechSynthesis ? '' : ' hidden'}><input type="checkbox" data-id="speak" /> Read aloud</label>`
 
 /** The computer's own voices only: online ones would break the offline promise. */
 function say(text: string) {

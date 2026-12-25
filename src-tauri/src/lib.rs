@@ -1,5 +1,23 @@
+/// Tells Tauri where this app's own folder is. Otherwise it asks Android before every file command, on the main thread
+/// and while holding a lock that the main thread may be waiting for: then the app freezes, now and then, for good.
+#[cfg(target_os = "android")]
+fn know_folder<R: tauri::Runtime>(context: &mut tauri::Context<R>) {
+    // The process is named after the installed app, also in a test build with its own name.
+    let name = std::fs::read_to_string("/proc/self/cmdline").unwrap_or_default();
+    let name = name.trim_matches('\0');
+    let folder = std::path::Path::new("/data/data").join(name);
+    if !name.is_empty() && folder.is_dir() {
+        context.config_mut().app.app_directories_override =
+            Some(tauri::utils::config::AppDirectoriesOverride::Root(folder));
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[allow(unused_mut)]
+    let mut context = tauri::generate_context!();
+    #[cfg(target_os = "android")]
+    know_folder(&mut context);
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
@@ -13,6 +31,6 @@ pub fn run() {
             }
             Ok(())
         })
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("error while building tauri application");
 }

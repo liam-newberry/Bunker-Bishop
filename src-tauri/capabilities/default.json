@@ -8,6 +8,7 @@
   "permissions": [
     "core:default",
     "core:window:allow-destroy",
+    "core:app:allow-exit",
     { "identifier": "fs:allow-remove", "allow": [{ "path": "$APPDATA/online/*.json" }] },
     "fs:default",
     "fs:allow-appdata-read-recursive",
