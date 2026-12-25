@@ -16,6 +16,7 @@ import { createLive } from '../review/live'
 import { solves } from '../review/retry'
 import '../review/review.css'
 import { playMove } from '../sound'
+import { trained } from '../today/store'
 import { record, today, type Progress, type Puzzle } from './puzzles'
 import { writeProgress } from './store'
 import './practice.css'
@@ -86,6 +87,7 @@ export function mountPractice(root: HTMLElement, list: Puzzle[], progress: Progr
   function finish() {
     const p = round[at]
     if (!helped) solved++
+    void trained().catch(() => {})
     progress = record(progress, p.id, !helped, today())
     writeProgress(progress).catch((error) => closed || verdict(`${el('verdict').textContent} (Could not save: ${error})`))
     for (const id of ['hint', 'answer']) el<HTMLButtonElement>(id).disabled = true
