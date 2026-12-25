@@ -19,19 +19,27 @@ const SCORE = { win: 1, draw: 0.5, loss: 0 } as const
 
 export function createRated(files: Files) {
   let ledger: Ledger | undefined
+  let sure: Pending | undefined // the unfinished game, once it is known to be unfinished still
   const keep = (next: Ledger) => {
     ledger = next
     files.write(next).catch(files.problem)
   }
   function end(score: Entry['score']): Entry | undefined {
     if (!ledger?.pending) return
+    if (ledger.pending.idle) return cancel()
     keep(settle(ledger, score))
     return ledger.games[ledger.games.length - 1]
   }
 
   /** Nobody wins or loses. */
-  function cancel() {
+  function cancel(): undefined {
     if (ledger?.pending) keep({ rating: ledger.rating, games: ledger.games })
+  }
+  /** Changes the unfinished game's entry, which stays the same game. */
+  function mark(change: Partial<Pending>) {
+    sure = { ...ledger!.pending!, ...change }
+    ledger = { ...ledger!, pending: sure }
+    return files.write(ledger)
   }
   const fresh = () => !ledger?.games.length && !ledger?.pending
 
@@ -57,18 +65,39 @@ export function createRated(files: Files) {
       if (ledger?.pending !== pending) return // settled meanwhile
       const game = found?.game
       // Never saved, or damaged: that is the disk's fault, not a loss. See `deleted`.
-      if (!game) cancel()
+      if (!game) pending.deleted ? end(0) : cancel()
       else if (game.result !== '*') end(SCORE[outcome(game) ?? 'loss'])
+      else if (pending.deleted) await mark({ deleted: undefined }) // it was not deleted after all
+      else sure = pending
     },
-    /** From your first move on, the game counts. */
+    /** There is an unfinished game, and it is not known whether it ended. Then it can't be given up either. */
+    get unsure() {
+      return !!ledger?.pending && ledger.pending !== sure
+    },
+    /** Call after every move. From your first one on, the game counts. */
     moved(game: GameRecord, opponent: string, botElo: number) {
       const file = files.fileOf(game)
       const mine = game.white === 'You' ? 'w' : 'b'
-      if (!ledger || ledger.pending || !file || !game.moves.some((m) => m.fenBefore.split(' ')[1] === mine)) return
-      keep({ ...ledger, pending: { file, opponent, botElo, date: game.date, clock: clockOf(game.timeControl) } })
+      if (!ledger || !file || (ledger.pending && !(ledger.pending.idle && ledger.pending.file === file))) return
+      const idle = !game.moves.some((m) => m.fenBefore.split(' ')[1] === mine)
+      if (idle && ledger.pending) return
+      sure = { file, opponent, botElo, date: game.date, clock: clockOf(game.timeControl), ...(idle && { idle }) }
+      keep({ ...ledger, pending: sure })
     },
     /** The rating change, or nothing if you never moved. */
     finished: (game: GameRecord) => end(SCORE[outcome(game) ?? 'loss']),
+    /** Call before deleting a saved game. If it throws, don't. */
+    async deleting(file: string) {
+      if (ledger?.pending?.file !== file) return
+      await mark({ deleted: true }).catch((error) => {
+        if (ledger?.pending?.file === file) void mark({ deleted: undefined }).catch(() => {})
+        throw error
+      })
+    },
+    /** It could not be deleted. */
+    async kept(file: string) {
+      if (ledger?.pending?.file === file) await mark({ deleted: undefined })
+    },
     /** You deleted this saved game. If it was the unfinished rated one, that is a loss. */
     deleted: (file: string) => (ledger?.pending?.file === file ? end(0) : undefined),
     /** You began something else instead. */

@@ -85,6 +85,7 @@ export function renderTournament(root: HTMLElement, { event, past }: Saved, wait
   root.querySelector('form')?.addEventListener('submit', (submitted) => {
     submitted.preventDefault()
     const data = new FormData(submitted.target as HTMLFormElement)
+    root.querySelector<HTMLButtonElement>('form button')!.disabled = true // once is enough
     const [kind, time] = [String(data.get('kind')) as Kind, String(data.get('time'))]
     setPref('cup-kind', kind)
     setPref('cup-time', time)

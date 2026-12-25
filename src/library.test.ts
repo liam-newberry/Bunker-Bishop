@@ -2,18 +2,22 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fromPgn } from './pgn/pgn'
 
 const disk = new Map<string, string>()
+let full = false // nothing can be written
 const locked = new Set<string>() // files that can't be read just now
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: vi.fn(), save: vi.fn() }))
 vi.mock('@tauri-apps/plugin-fs', () => ({
   BaseDirectory: { AppData: 0 },
   mkdir: async () => {},
-  exists: async (path: string) => disk.has(path),
+  exists: async (path: string) => disk.has(path) || [...disk.keys()].some((k) => k.startsWith(`${path}/`)),
   readTextFile: async (path: string) => {
     if (locked.has(path)) throw new Error('locked')
     return disk.get(path)!
   },
-  writeTextFile: async (path: string, text: string) => void disk.set(path, text),
-  readDir: async () => [],
+  writeTextFile: async (path: string, text: string) => {
+    if (full) throw new Error('full')
+    disk.set(path, text)
+  },
+  readDir: async (dir: string) => [...disk.keys()].filter((k) => k.startsWith(`${dir}/`)).map((k) => ({ name: k.slice(dir.length + 1) })),
   stat: async () => ({ size: 0 }),
   remove: async (path: string) => void disk.delete(path),
   rename: async (from: string, to: string) => {
@@ -22,7 +26,7 @@ vi.mock('@tauri-apps/plugin-fs', () => ({
   },
 }))
 
-const { deleteGame, keepReview, marked, readGame, saveGame, savedReview, setMark, setSummary, summaries } = await import('./library')
+const { deleteGame, flush, keepReview, listGames, marked, newestGame, readGame, saveGame, savedReview, setMark, setSummary, summaries } = await import('./library')
 
 describe('library', () => {
   beforeEach(() => disk.clear())
@@ -34,6 +38,30 @@ describe('library', () => {
     await Promise.all([first, saveGame(game)])
     expect(disk.size).toBe(1)
     expect(fromPgn([...disk.values()][0]).moves).toHaveLength(2)
+  })
+
+  it('tries a failed save again before anything is counted', async () => {
+    const game = fromPgn('1. e4 *')
+    await saveGame(game)
+    game.result = '0-1'
+    full = true
+    await expect(saveGame(game)).rejects.toThrow('full')
+    await expect(flush()).rejects.toThrow('full')
+    expect((await newestGame())!.game!.result).toBe('*')
+    full = false
+    await flush()
+    expect((await newestGame())!.game!.result).toBe('0-1')
+    expect((await listGames())[0].game!.result).toBe('0-1')
+  })
+
+  it('says a game is gone before the tidying up', async () => {
+    disk.set('games/gone.pgn', '1. e4 1-0')
+    expect(await listGames()).toHaveLength(1)
+    await setMark('favorites', 'gone.pgn', true)
+    let marks = 0
+    await deleteGame('gone.pgn', undefined, () => void (marks = JSON.parse(disk.get('favorites.json')!).length))
+    expect(marks).toBe(1)
+    expect(await listGames()).toEqual([])
   })
 
   it('remembers favorites', async () => {

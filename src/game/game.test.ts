@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Bot, BotMove } from '../types'
-import { clockNote, Game, notedClock, type GameOptions } from './game'
+import { Game, noteClock, notedClock, type GameOptions } from './game'
 
 const options: GameOptions = {
   playerColor: 'white',
@@ -38,16 +38,36 @@ describe('Game', () => {
     const game = start(scripted(['e7e5']))
     await play(game, ['e2e4'])
     await vi.advanceTimersByTimeAsync(30_000)
-    const note = clockNote(game.record, game.timeLeft('white'))
+    const note = noteClock(undefined, 'a.pgn', game.record, game.timeLeft('white'))
     game.close()
     await vi.advanceTimersByTimeAsync(3_600_000) // time away does not count
-    const again = new Game(options, scripted([]), () => 1000, () => {}, (e) => { throw e }, game.record, notedClock(note, game.record))
+    const again = new Game(options, scripted([]), () => 1000, () => {}, (e) => { throw e }, game.record, notedClock(note, 'a.pgn', game.record))
     expect(again.timeLeft('white')).toBe(32_000)
     again.playerMove('g1f3')
     expect(again.record.moves[2]).toMatchObject({ elapsedMs: 30_000, clockMs: 34_000 })
-    expect(notedClock(note, again.record)).toBeUndefined() // another position now
-    expect([undefined, 'x', '{}'].map((n) => notedClock(n, game.record))).toEqual([undefined, undefined, undefined])
+    expect(notedClock(note, 'a.pgn', again.record)).toBeUndefined() // another position now
+    expect([undefined, 'x', '{}', 'null'].map((n) => notedClock(n, 'a.pgn', game.record))).toEqual([undefined, undefined, undefined, undefined])
     again.close()
+  })
+
+  it('keeps a clock for each unfinished game', () => {
+    const { record } = start(scripted([]))
+    let notes = noteClock(undefined, 'a.pgn', record, 4000)
+    notes = noteClock(notes, 'b.pgn', record, 9000) // the same moves on another clock
+    expect(['a.pgn', 'b.pgn', 'c.pgn'].map((f) => notedClock(notes, f, record))).toEqual([4000, 9000, undefined])
+    notes = noteClock(notes, 'b.pgn', record) // over
+    expect(['a.pgn', 'b.pgn'].map((f) => notedClock(notes, f, record))).toEqual([4000, undefined])
+    for (let i = 0; i < 30; i++) notes = noteClock(notes, `${i}.pgn`, record, i)
+    expect(Object.keys(JSON.parse(notes))).toHaveLength(20)
+  })
+
+  it('gives no time back when the clock of the computer is set back', async () => {
+    const game = start(scripted([]))
+    await vi.advanceTimersByTimeAsync(10_000)
+    vi.setSystemTime(Date.now() - 30_000)
+    await vi.advanceTimersByTimeAsync(100)
+    expect(game.timeLeft('white')).toBeLessThanOrEqual(50_000)
+    game.close()
   })
 
   it('loses on time', async () => {

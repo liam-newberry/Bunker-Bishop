@@ -105,6 +105,17 @@ describe('keeping a tournament', () => {
     for (const bad of [{ ...event, rounds: [] }, { ...event, elos: {} }, { ...event, kind: 'x' }, { ...event, rounds: [[{ white: YOU }]] }]) expect(isSaved({ past: [], event: bad })).toBe(false)
     expect(isSaved({ past: [{}] })).toBe(false)
   })
+  it('is not replaced by a second click on Start', async () => {
+    const { keeper } = await start()
+    const { event } = keeper.saved!
+    keeper.begin('Cup', 1200, clock, '2026.12.25')
+    expect(keeper.saved!.event).toBe(event)
+  })
+  it('refuses a round that is open with no game for you in it', () => {
+    const elos = { [YOU]: 1200, Pip: 600, Vex: 700 }
+    const rounds = [[{ white: YOU, black: 'Pip', score: 1 }, { white: 'Pip', black: 'Vex' }]]
+    expect(isSaved({ past: [], event: { kind: 'Cup', date: '', control: clock, elos, rounds } })).toBe(false)
+  })
   it('remembers how it ended', async () => {
     const { keeper, disk } = await start()
     while (yourMatch(keeper.saved!.event!)) {

@@ -1,0 +1,38 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterGames } from './afterGames'
+
+beforeEach(() => void vi.useFakeTimers())
+afterEach(() => void vi.useRealTimers())
+
+type Data = { result: number; link?: boolean }
+function setup() {
+  const disk: { game: boolean; full: boolean; data?: Data } = { game: false, full: false }
+  const files = afterGames<Data>(
+    async () => {
+      if (disk.full) throw new Error('full')
+      disk.game = true
+    },
+    async (data) => void (disk.data = data),
+    (data) => !!data.link,
+  )
+  return { disk, files }
+}
+
+it('writes a result only once the game is saved, and tries again by itself', async () => {
+  const { disk, files } = setup()
+  disk.full = true
+  await expect(files.write({ result: 1 })).rejects.toThrow('full')
+  expect(disk.data).toBeUndefined()
+  // The next game's link holds the unsaved result too, so it has to wait as well.
+  await expect(files.write({ result: 1, link: true })).rejects.toThrow('full')
+  expect(disk.data).toBeUndefined()
+  disk.full = false
+  await vi.advanceTimersByTimeAsync(5000)
+  expect(disk).toMatchObject({ game: true, data: { result: 1, link: true } })
+})
+it('writes a link at once', async () => {
+  const { disk, files } = setup()
+  disk.full = true
+  await files.write({ result: 0, link: true })
+  expect(disk.data).toEqual({ result: 0, link: true })
+})

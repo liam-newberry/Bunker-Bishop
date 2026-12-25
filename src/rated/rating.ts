@@ -10,8 +10,9 @@ export type Clock = (typeof CLOCKS)[number]
 export const clockOf = (control: TimeControl): Clock => CLOCKS.find((c) => c === clockKind(control)) ?? 'Rapid'
 
 export interface Entry extends Played { opponent: string; change: number; clock?: Clock } // no clock in files from before each had its own Elo
-/** A rated game you have moved in and not finished. `file` is where it is saved. */
-export interface Pending { file: string; opponent: string; botElo: number; date: string; clock?: Clock }
+/** The rated game you have not finished. `file` is where it is saved. It costs nothing to leave while `idle`: you have
+ *  not moved yet. `deleted` is noted just before you delete it, so that it counts even if the app closes right then. */
+export interface Pending { file: string; opponent: string; botElo: number; date: string; clock?: Clock; idle?: boolean; deleted?: boolean }
 /** `rating` is where a clock you haven't played yet starts. */
 export interface Ledger { rating: number; games: Entry[]; pending?: Pending }
 

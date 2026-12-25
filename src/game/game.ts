@@ -37,20 +37,31 @@ export function lastMoveBy(moves: GameRecord['moves'], color: Color) {
 
 const positionKey = (pos: Chess) => makeFen(pos.toSetup()).split(' ').slice(0, 4).join(' ')
 
-/** How to carry on a saved game, or nothing if it isn't an unfinished game against the bot. */
-/** The running clock, noted while you think, so closing the app doesn't give the time back. */
-const whereIn = (record: GameRecord) => [record.date, record.white, record.black, ...record.moves.map((m) => m.uci)].join(' ')
-export const clockNote = (record: GameRecord, left: number) => JSON.stringify({ game: whereIn(record), left })
-/** What the note says was left, if it is about this very position. */
-export function notedClock(note: string | undefined, record: GameRecord): number | undefined {
+const NOTES = 20 // unfinished games to remember a clock for
+type Notes = Record<string, { at: string; left: number }>
+const readNotes = (text: string | undefined): Notes => {
   try {
-    const { game, left } = JSON.parse(note ?? '')
-    if (game === whereIn(record) && Number.isFinite(left)) return left
+    const notes = JSON.parse(text ?? '')
+    if (notes && typeof notes === 'object') return notes
   } catch {
-    // No note, or a damaged one.
+    // None, or damaged.
   }
+  return {}
+}
+const whereIn = ({ moves }: GameRecord) => `${moves.length} ${moves[moves.length - 1]?.uci}`
+/** The running clock of each unfinished game, by its file, noted while you think so that closing the app doesn't give
+ *  the time back. Without `left`, the game is over and its note goes. */
+export function noteClock(notes: string | undefined, file: string, record: GameRecord, left?: number): string {
+  const { [file]: _, ...others } = readNotes(notes)
+  return JSON.stringify(Object.fromEntries([...Object.entries(others), ...(left === undefined ? [] : [[file, { at: whereIn(record), left }]])].slice(-NOTES)))
+}
+/** What was left when this game was closed, if the note is about this very position. */
+export function notedClock(notes: string | undefined, file: string, record: GameRecord): number | undefined {
+  const note = readNotes(notes)[file]
+  if (note?.at === whereIn(record) && Number.isFinite(note.left) && note.left >= 0) return note.left
 }
 
+/** How to carry on a saved game, or nothing if it isn't an unfinished game against the bot. */
 export function resumeOptions(record: GameRecord): GameOptions | undefined {
   const playerColor = mySide(record)
   if (!playerColor || record.result !== '*' || !record.moves.length) return
@@ -240,7 +251,8 @@ export class Game {
   private checkFlag(): boolean {
     const away = Date.now() - this.looked
     this.looked += away
-    if (away > ASLEEP_MS && !this.paused) this.turnStart += away // nobody loses on time while asleep
+    // Nobody loses on time while asleep, or gains any when the computer's clock is set back.
+    if ((away > ASLEEP_MS || away < 0) && !this.paused) this.turnStart += away
     const untimed = !this.options.timeControl.baseMs
     if (untimed || this.over || this.closed || this.timeLeft(this.pos.turn) > 0) return this.over
     const loser = this.pos.turn

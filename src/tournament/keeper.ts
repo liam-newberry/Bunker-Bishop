@@ -61,7 +61,8 @@ export function createKeeper(files: Files) {
       else settle(SCORE[outcome(game) ?? 'loss'])
     },
     begin(kind: Kind, elo: number, control: TimeControl, date: string) {
-      if (saved) keep({ ...saved, event: advance(create(kind, elo, control, date)) })
+      // A second click, or a slow first one, must not replace a tournament already begun.
+      if (saved && !saved.event) keep({ ...saved, event: advance(create(kind, elo, control, date)) })
     },
     /** Leaves the tournament. It is not kept. */
     quit() {

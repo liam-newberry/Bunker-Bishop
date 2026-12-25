@@ -30,7 +30,7 @@ export const isSaved = (saved: any): saved is Saved => {
   const isEvent = (e: any) =>
     e?.kind in KINDS && Number.isFinite(e.control?.baseMs) && Number.isFinite(e.control.incrementMs) && Number.isFinite(e.elos?.[YOU]) &&
     Array.isArray(e.rounds) && !!e.rounds.length && e.rounds.every((r: any) => Array.isArray(r) && !!r.length && r.every((m: any) => isMatch(m) && m.white in e.elos && m.black in e.elos)) &&
-    e.rounds.flat().some(mine)
+    e.rounds.flat().some(mine) && (over(e) || !!yourMatch(e)) // the bots never wait for each other
   return Array.isArray(saved?.past) && saved.past.every(isPast) && (saved.event === undefined || isEvent(saved.event))
 }
 

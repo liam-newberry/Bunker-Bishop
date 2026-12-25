@@ -142,7 +142,7 @@ export function mountImprove(root: HTMLElement): () => void {
   function practise(theme?: Theme) {
     const list = ready(theme)
     if (!list.length) return
-    closePractice = mountPractice(root, list, progress, () => {
+    closePractice = mountPractice(root, list, () => {
       closePractice?.()
       left = true
       inner = mountImprove(root)

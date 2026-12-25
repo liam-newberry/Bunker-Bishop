@@ -7,6 +7,7 @@ import 'chessground/assets/chessground.cburnett.css'
 import { chessgroundDests } from 'chessops/compat'
 import { parseSquare } from 'chessops/util'
 import { copyText } from '../clipboard'
+import { onClosing } from '../closing'
 import { takenHtml } from '../game/material'
 import '../game/game.css'
 import { playMove } from '../sound'
@@ -22,8 +23,9 @@ import './explore.css'
 
 /** Kept while the app is open, so a look at another screen loses nothing. */
 const tree = createTree()
-/** What is on disk, once it has been read. */
+/** The saved boards, once they have been read. */
 let kept: Boards | undefined
+let lastOnDisk = '' // the board as last written, for sure
 let saving = false // one change to the list at a time
 const written = () => new Date().toLocaleDateString('sv').replaceAll('-', '.')
 
@@ -135,18 +137,22 @@ export function mountExplore(root: HTMLElement, importPgn: () => void, mine: Min
 
   let timer: ReturnType<typeof setTimeout> | undefined
   /** Remembers the board as it is, once you stop for a moment. */
-  function keepLast(now = false) {
+  function keepLast() {
     clearTimeout(timer)
-    if (!kept || saving) return // looked at again after saving
-    const write = () => {
-      const last = tree.board
-      if (!kept || saving || JSON.stringify(last) === JSON.stringify(kept.last)) return
-      kept = { ...kept, last }
-      // Saving by name says so when it fails; this one tries again at the next move.
-      boardsFile.write(kept).catch(() => {})
+    timer = setTimeout(() => void writeLast(), 600)
+  }
+  async function writeLast() {
+    clearTimeout(timer)
+    const last = tree.board
+    const text = JSON.stringify(last)
+    if (!kept || saving || text === lastOnDisk) return // looked at again after saving
+    try {
+      await boardsFile.write({ ...kept, last })
+      lastOnDisk = text
+    } catch (error) {
+      // Tried again at the next move, on leaving, and on closing the app.
+      if (!closed) el('problem').textContent = `Could not keep this board: ${error instanceof Error ? error.message : error}`
     }
-    if (now) write()
-    else timer = setTimeout(write, 600)
   }
 
   const shelf = el<HTMLDialogElement>('shelf')
@@ -154,13 +160,17 @@ export function mountExplore(root: HTMLElement, importPgn: () => void, mine: Min
   let editing: string | undefined // the saved board being worked on
   const named = () => (el('keep').textContent = kept?.boards.some((b) => b.name === title.value.trim()) ? 'Replace' : 'Save')
   async function store(boards: Boards['boards']) {
-    if (saving) return false
+    if (saving) {
+      el('trouble').textContent = 'Still saving the last change. Try again in a moment.'
+      return false
+    }
     saving = true
     const next = { last: tree.board, boards }
     el('trouble').textContent = ''
     try {
       await boardsFile.write(next)
       kept = next // only now: what is shown is what is on disk
+      lastOnDisk = JSON.stringify(next.last)
       return true
     } catch (error) {
       el('trouble').textContent = `Could not save: ${error instanceof Error ? error.message : error}`
@@ -170,7 +180,7 @@ export function mountExplore(root: HTMLElement, importPgn: () => void, mine: Min
       if (!closed) {
         drawShelf()
         keepLast()
-      }
+      } else void writeLast()
     }
   }
   function drawShelf() {
@@ -230,8 +240,9 @@ export function mountExplore(root: HTMLElement, importPgn: () => void, mine: Min
   else
     boardsFile.read().then(
       (found) => {
-        kept ??= found ?? { boards: [] }
-        if (closed) return
+        if (closed) return // the next visit reads it again, and puts the board back
+        kept = found ?? { boards: [] }
+        lastOnDisk = JSON.stringify(found?.last) ?? ''
         ready()
         // Back to where you left off, unless you have begun something already.
         if (found?.last && tree.steps.length === 1 && tree.now.fen === createTree().now.fen) {
@@ -365,10 +376,12 @@ export function mountExplore(root: HTMLElement, importPgn: () => void, mine: Min
   )
   flip(side === 'black')
   draw()
+  const noLongerClosing = onClosing(writeLast)
 
   return () => {
     closed = true
-    keepLast(true)
+    noLongerClosing()
+    void writeLast()
     document.removeEventListener('keydown', onKey)
     live.close()
     ground.destroy()

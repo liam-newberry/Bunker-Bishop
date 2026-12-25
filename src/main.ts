@@ -7,7 +7,10 @@ import { splitGames } from './import/split'
 import { mountPicker } from './import/view'
 import { fromPgn, toPgn } from './pgn/pgn'
 import { mountGame } from './game/view'
-import { adopt, deleteGame, exportGame, fileOf, keepRatings, keepReview, listGames, marked, openGame, readGame, savedRatings, savedReview, saveGame, setMark, setSummary, settled, summaries, type Mark } from './library'
+import { adopt, deleteGame, exportGame, fileOf, flush, keepRatings, keepReview, listGames, marked, newestGame, openGame, readGame, savedRatings, savedReview, saveGame, setMark, setSummary, settled, summaries, type Mark } from './library'
+import { afterGames } from './afterGames'
+import { finishUp, onClosing } from './closing'
+import { getCurrentWindow } from '@tauri-apps/api/window'
 import { getPref, setPref } from './prefs'
 import { version } from '../package.json'
 import { ANY, pick } from './filters/filters'
@@ -363,15 +366,21 @@ async function saved() {
         bin.textContent = 'Delete'
         bin.addEventListener('click', () =>
           attempt('Could not delete the game', async () => {
+            if (!rated.ledger || rated.unsure) await rated.refresh() // it may have ended meanwhile
             const pending = rated.ledger?.pending?.file === entry.name
             if (pending && play.playingRated()) throw new Error('you are playing it. Finish it or resign first.')
             const current = play.current()
             if (current && fileOf(current) === entry.name && cups.ours(current)) throw new Error('you are playing it in your tournament. Finish it or resign first.')
-            const counts = pending ? ' It is an unfinished rated game, so it counts as a loss.' : ''
+            const counts = pending && !rated.ledger?.pending?.idle ? ' It is an unfinished rated game, so it counts as a loss.' : ''
             const sure = await ask(`Delete this game? This cannot be undone.${counts}`, { title: 'Delete game', kind: 'warning' })
             if (!sure) return
-            await deleteGame(entry.name, entry.game)
-            rated.deleted(entry.name)
+            await rated.deleting(entry.name)
+            try {
+              await deleteGame(entry.name, entry.game, () => rated.deleted(entry.name))
+            } catch (error) {
+              await rated.kept(entry.name).catch(() => {})
+              throw error
+            }
             games.splice(games.indexOf(entry), 1)
             if (here === screen) draw()
           }),
@@ -604,8 +613,8 @@ const keep = (game: GameRecord) => attempt('Could not save the game', () => save
 
 /** Only the newest saved game is offered, so an old one never resurfaces. */
 async function unfinished() {
-  await settled()
-  const [newest] = await listGames()
+  await flush() // a finished game that isn't saved as finished yet must not come back
+  const newest = await newestGame()
   if (!newest?.game) return
   adopt(newest.game, newest.name)
   return newest.game
@@ -630,17 +639,11 @@ async function estimate() {
   return history(games.flatMap((g) => (g.game && !coached.has(g.name) ? [g.game] : []))).pop()?.rating
 }
 
-/** Results are written once the game itself is on disk. If the app closes in between, the next launch finds the
- *  finished game and counts it then. The other way round, it could be played on after it was counted. */
-const afterGames = <T>(write: (data: T) => Promise<void>) => async (data: T) => {
-  await Promise.resolve() // the save of the last move is asked for in this same step
-  await settled()
-  await write(data)
-}
-
+const ledgers = afterGames(flush, writeLedger, (ledger) => !!ledger.pending)
+onClosing(ledgers.settled)
 const rated = createRated({
   read: readLedger,
-  write: afterGames(writeLedger),
+  write: ledgers.write,
   fileOf,
   find: (file) => inFile(file),
   estimate,
@@ -653,9 +656,11 @@ const inFile = async (file: string) => {
   return readGame(file)
 }
 const cupFile = jsonFile<Tournaments>('tournament.json', 'tournament', isSaved)
+const events = afterGames(flush, cupFile.write, ({ event }) => !!event?.file)
+onClosing(events.settled)
 const cups = createKeeper({
   read: cupFile.read,
-  write: afterGames(cupFile.write),
+  write: events.write,
   fileOf,
   find: inFile,
   problem: (error) => say(`Could not save the tournament: ${error}`),
@@ -672,8 +677,9 @@ async function tournaments() {
     begin: (kind, control) =>
       void attempt('Could not start the tournament', async () => {
         const elo = Math.round((await estimate()) ?? 1000)
+        if (here !== screen) return
         cups.begin(kind, elo, control, new Date().toLocaleDateString('sv').replaceAll('-', '.'))
-        if (here === screen) await tournaments()
+        await tournaments()
       }),
     quit: () =>
       void attempt('Could not leave the tournament', async () => {
@@ -708,6 +714,7 @@ el('tournaments').addEventListener('click', () => attempt('Could not open tourna
 
 const play = mountGame(el('game'), {
   inEvent: cups.ours,
+  fileOf,
   onEvent() {
     el('tournaments').click()
     const { event, past } = cups.saved ?? {}
@@ -755,6 +762,8 @@ el('play').addEventListener('click', () => (say(''), show('game')))
 // Empty screens offer a way on.
 other.addEventListener('click', (event) => (event.target as HTMLElement).closest('[data-go]') && el('play').click())
 const match = mountMatch(app.querySelector('[data-id="setup"]')!, estimate)
+// The last moves, results and clocks get to the disk before the window goes.
+void (async () => getCurrentWindow().onCloseRequested(async () => void (await finishUp())))().catch(() => {}) // no window outside the app
 const slider = el('volume') as HTMLInputElement
 slider.value = String(volume)
 slider.addEventListener('input', () => setVolume(Number(slider.value)))
