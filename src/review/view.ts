@@ -379,8 +379,9 @@ export function mountReview(
         : []),
     ])
     // Before the first move White is a touch ahead (about +0.2).
-    // A custom start position has no known score before its first move.
-    const start = game.moves[0]?.fenBefore.startsWith(INITIAL_BOARD_FEN) ? 20 : 0
+    // A custom start position has the score the review gave it.
+    const first = results[0]?.before?.cp ?? 0
+    const start = game.moves[0]?.fenBefore.startsWith(INITIAL_BOARD_FEN) ? 20 : blackToMove(positions[0] ?? INITIAL_BOARD_FEN) ? -first : first
     const cp = current < 0 ? start : results[current].cpWhite
     setBar(cp)
     const at = String(current < 0 ? 0 : (current / Math.max(1, results.length - 1)) * 100)
