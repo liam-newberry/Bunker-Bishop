@@ -111,7 +111,7 @@ export function mountPractice(root: HTMLElement, list: Puzzle[], progress: Progr
     try {
       const [was, now] = await Promise.all([live.evaluate(p.fen), live.evaluate(after)])
       if (closed || mine !== turn) return
-      if (solves(uci, p.uci, p.best, was, now)) {
+      if (solves(uci, p.uci, p.best, { ...was, mate: p.mate ?? was.mate }, now)) {
         verdict(`${san} is right. ${praise(p.fen, uci, now)}`.trim(), 'good')
         return finish()
       }

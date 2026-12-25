@@ -28,10 +28,11 @@ import { createRated } from './rated/rated'
 import { readLedger, writeLedger } from './rated/store'
 import { due, puzzles, today } from './practice/puzzles'
 import { readProgress } from './practice/store'
+import { known } from './improve/lessons'
 import { sources } from './improve/study'
 import { readBook } from './improve/store'
 import { LINES, state as lineState } from './openings/lines'
-import { dayOf } from './today/today'
+import { daysWith } from './today/today'
 import { readDays, trained } from './today/store'
 import { renderToday } from './today/view'
 import { confetti } from './effects/effects'
@@ -192,7 +193,7 @@ function review(game: GameRecord, name = fileOf(game)) {
       }),
     (depth) => savedReview(game, depth),
     // Kept only to save time, so a failure doesn't matter.
-    { saved: () => savedRatings(game), keep: (found) => void keepRatings(game, found).catch(() => {}) },
+    { saved: (reviewed) => savedRatings(game, reviewed), keep: (reviewed, found) => void keepRatings(game, reviewed, found).catch(() => {}) },
   )
   leave = () => {
     close()
@@ -456,11 +457,13 @@ void finishedGames().then((games) => (fresh(awards(games)), freshStars(games)), 
 async function daily() {
   show('other')
   mark('today')
+  dayShown = today()
   const here = screen
   const or = <T>(what: Promise<T>, instead: T) => what.catch(() => instead)
   await settled()
+  const listing = listGames()
   const [games, days, solved, book, went, lines, mine] = await Promise.all([
-    listGames(), or(readDays(), new Set<number>()), or(readPuzzles(), undefined), or(readBook(), {}), or(readProgress(), {}), or(openingsFile.read(), undefined), or(sources(), []),
+    listing, or(readDays(), new Set<number>()), or(readPuzzles(), undefined), or(readBook(), {}), or(readProgress(), {}), or(openingsFile.read(), undefined), or(sources(listing), []),
   ])
   if (here !== screen) return
   if (!play.playingRated()) await rated.refresh().catch(() => {}) // it says who is waiting
@@ -469,15 +472,15 @@ async function daily() {
   const finished = played.filter((g) => g.result !== '*')
   const day = today()
   // Days before this screen existed still count, as far as the files say.
-  const all = new Set([...days, ...[...finished, ...(solved?.tries.filter((t) => t.score) ?? [])].flatMap(({ date }) => dayOf(date) ?? [])])
+  const all = daysWith(days, [...finished, ...(solved?.tries.filter((t) => t.score) ?? [])].map((x) => x.date))
   const newest = games[0]?.game
   const rival = newest?.result === '*' && newest.moves.length ? rated.pendingIn(games[0].name)?.opponent ?? botOf(newest)?.name ?? (botOf(newest) && 'the bot') : undefined
-  const mistakes = puzzles(Object.fromEntries(mine.flatMap((s) => (book[s.key] ? [[s.key, book[s.key]]] : []))))
+  const mistakes = puzzles(known(mine, book))
   const states = LINES.map((line) => lineState(line, lines ?? {}, day))
   renderToday(
     other,
     {
-      games: finished, unfinished: rival, days: all, tries: solved?.tries ?? [],
+      games: finished, playedToday: getPref('played') === String(day), unfinished: rival, days: all, tries: solved?.tries ?? [],
       dailyDone: solved?.daily?.day === day,
       mistakes: { due: due(mistakes, went, day).length, all: mistakes.length },
       lines: { due: states.filter((s) => s === 'due').length, started: states.filter((s) => s !== 'new').length },
@@ -489,6 +492,11 @@ async function daily() {
     },
   )
 }
+/** The day on the Today screen, which moves on while the app is left open. */
+let dayShown: number | undefined
+addEventListener('focus', () => {
+  if (dayShown !== today() && app.querySelector('nav [data-id="today"][aria-current]')) el('today').click()
+})
 el('today').addEventListener('click', () => attempt('Could not open Today', daily))
 
 function settings() {
@@ -528,7 +536,8 @@ function endgames() {
 }
 el('endgames').addEventListener('click', () => (say(''), endgames()))
 
-const ownMoves = createMine(sources)
+// Named by the opponent too: with both players' accounts here, a game counts once for each.
+const ownMoves = createMine(async () => (await sources()).map((s) => ({ ...s, key: `${s.key} ${s.against}` })))
 
 function explore() {
   show('other')
@@ -726,7 +735,10 @@ const play = mountGame(el('game'), {
     setTimeout(match.refresh) // once this game is on its way to disk
     keep(game)
     if (cups.finished(game) && app.querySelector('nav [data-id="tournaments"][aria-current]')) el('tournaments').click()
-    if (game.moves.length) void trained().catch(() => {})
+    if (game.moves.length) {
+      setPref('played', String(today()))
+      void trained().catch(() => {})
+    }
     check(game)
     void checkAwards()
   },

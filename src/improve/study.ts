@@ -1,27 +1,36 @@
 // Goes through your games in the background: reviews each one, then works out what went wrong.
 import { keepReview, listGames, marked, savedReview } from '../library'
 import { listAccounts, readGames } from '../online/store'
-import { toRecord } from '../online/sites'
+import { playedBy, rated, toRecord } from '../online/sites'
 import { createLive } from '../review/live'
 import { createReview } from '../review/review'
 import { DEPTHS } from '../review/store'
 import { mySide } from '../saved'
 import type { GameRecord } from '../types'
-import { study } from './lessons'
+import { rival, study } from './lessons'
 import { readBook, writeBook } from './store'
 
-export interface Source { key: string; at: string; game: () => GameRecord }
+export interface Source { key: string; against: string; at: string; game: () => GameRecord }
 
 /** Your finished games, newest first: those against the bot, and those downloaded. */
-export async function sources(): Promise<Source[]> {
+export async function sources(saved = listGames()): Promise<Source[]> {
   const coached = await marked('coached') // hints would hide your mistakes
-  const here = (await listGames()).flatMap(({ name, game }) =>
-    game && game.result !== '*' && mySide(game) && !coached.has(name) ? [{ key: `bot:${name}`, at: game.date, game: () => game }] : [],
+  const here = (await saved).flatMap(({ name, game }) =>
+    game && game.result !== '*' && mySide(game) && !coached.has(name) ? [{ key: `bot:${name}`, against: rival(game), at: game.date, game: () => game }] : [],
   )
   const online: Source[] = []
+  const taken = new Set<string>()
   for (const account of await listAccounts())
-    for (const g of await readGames(account))
-      online.push({ key: `${account.site}:${g.id}`, at: new Date(g.at).toISOString().slice(0, 10).replaceAll('-', '.'), game: () => toRecord(g, account.user) })
+    for (const g of await readGames(account)) {
+      const side = playedBy(g, account.user)
+      if (!side) continue
+      // With both players' accounts here, one game has two sides to learn from.
+      const id = `${account.site}:${g.id}`
+      const key = taken.has(id) ? `${id}:${side}` : id
+      taken.add(id)
+      const [name, elo] = side === 'white' ? [g.black, g.blackElo] : [g.white, g.whiteElo]
+      online.push({ key, against: rated(name, elo), at: new Date(g.at).toISOString().slice(0, 10).replaceAll('-', '.'), game: () => toRecord(g, account.user) })
+    }
   return [...here, ...online].sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0))
 }
 

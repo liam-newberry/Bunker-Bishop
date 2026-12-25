@@ -11,12 +11,18 @@ describe('move times', () => {
 
   it('are worked out from the clocks when only those are kept', () => {
     const clocks = '1. e4 { [%clk 0:01:00] } e5 { [%clk 0:00:59] } 2. Nf3 { [%clk 0:00:51] } Nc6 { [%clk 0:01:00] }'
-    expect(moveTimes(game(clocks))).toEqual([1000, 2000, 10000, 0])
+    expect(moveTimes(game(clocks))).toEqual([0, 1000, 10000, 0])
   })
 
   it('are filled in from the clocks when only some moves say', () => {
     const mixed = '1. e4 { [%clk 0:02:59] [%emt 0:00:03] } e5 { [%clk 0:02:57] } 2. Nf3 { [%clk 0:02:56] }'
-    expect(moveTimes(game(mixed, '180+2'))).toEqual([3000, 0, 5000])
+    expect(moveTimes(game(mixed, '180+2'))).toEqual([3000, 3000, 5000])
+  })
+
+  it('do not change because another move says more', () => {
+    const clocks = (third: string) => `1. e4 { [%clk 0:03:00] } e5 { [%clk 0:03:00] } 2. Nf3 { [%clk 0:02:58]${third} }`
+    expect(moveTimes(game(clocks(''), '180+2'))).toEqual([0, 0, 4000])
+    expect(moveTimes(game(clocks(' [%emt 0:00:04]'), '180+2'))).toEqual([0, 0, 4000])
   })
 
   it('are left out when the game does not have them', () => {

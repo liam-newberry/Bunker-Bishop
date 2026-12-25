@@ -157,12 +157,17 @@ export async function download(
 
 export const sideOf = (game: OnlineGame, user: string) => (game.white.toLowerCase() === user.toLowerCase() ? 'white' : 'black')
 
+/** Which side they played, or nothing if neither name is theirs. */
+export const playedBy = (game: OnlineGame, user: string) =>
+  [game.white, game.black].some((name) => name.toLowerCase() === user.toLowerCase()) ? sideOf(game, user) : undefined
+/** A name as it stands in our records. */
+export const rated = (name: string, elo: string) => (elo ? `${name} (${elo})` : name)
+
 /** For the review, which finds your side by the name "You". */
 export function toRecord(online: OnlineGame, user: string): GameRecord {
   const game = fromPgn(online.pgn)
   const { baseMs, incrementMs } = game.timeControl
   const mine = sideOf(online, user) === 'white'
-  const rated = (name: string, elo: string) => (elo ? `${name} (${elo})` : name)
   return {
     ...game,
     white: mine ? 'You' : rated(game.white, online.whiteElo),

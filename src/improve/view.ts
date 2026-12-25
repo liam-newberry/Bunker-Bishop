@@ -1,6 +1,6 @@
 // The Improve screen: what costs you games, and the button that finds out.
 import { PLAY_BUTTON } from '../screens'
-import { byPhase, clockTrouble, outdated, THEMES, TIPS, weaknesses, type Studied, type Theme } from './lessons'
+import { known, byPhase, clockTrouble, outdated, THEMES, TIPS, weaknesses, type Studied, type Theme } from './lessons'
 import { readBook, type Book } from './store'
 import { run, sources, type Source } from './study'
 import { due, learned, puzzles, today, type Progress } from '../practice/puzzles'
@@ -113,7 +113,7 @@ export function mountImprove(root: HTMLElement): () => void {
     if (left || closePractice) return
     progress = went
     all = found
-    book = kept
+    book = known(all, kept)
     for (const { key, game } of all) if (book[key] && outdated(book[key], game)) delete book[key] // checked again
     loaded = true
     const done = all.flatMap((s) => (book[s.key] ? [book[s.key]] : []))

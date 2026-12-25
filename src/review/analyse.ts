@@ -44,9 +44,10 @@ export async function analyse(
   last.play(parseUci(game.moves[game.moves.length - 1].uci)!)
   fens.push(makeFen(last.toSetup()))
 
-  // A FEN has no history, so spot a threefold or fifty-move draw at the end here.
+  // A FEN has no history, so spot a threefold or fifty-move draw at the end here. Elsewhere a player
+  // has to claim one, so it counts only if the game was drawn.
   const final = fens[fens.length - 1]
-  const drawn = fens.filter((f) => key(f) === key(final)).length >= 3 || last.halfmoves >= 100
+  const drawn = game.result === '1/2-1/2' && (fens.filter((f) => key(f) === key(final)).length >= 3 || last.halfmoves >= 100)
 
   const engines = [engine].flat()
   /**
@@ -172,6 +173,7 @@ export function grade(g: Graded) {
     fresh: newlyOffered(pos, played),
     mateBefore: g.before.mate !== undefined && g.before.mate > 0 ? g.before.mate : undefined,
     mateAfter: g.after.mate !== undefined ? -g.after.mate : undefined,
+    letsMate: (g.after.mate ?? 0) > 0 && !((g.before.mate ?? 0) < 0),
     unverified: g.unverified,
   })
   // Counting pieces also catches en passant, where the landing square was empty.

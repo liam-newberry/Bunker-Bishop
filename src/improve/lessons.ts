@@ -44,6 +44,7 @@ export interface Lesson {
   lost: number // winning chance given away, 0..100
   clear: boolean // one move stood out, so it makes a fair puzzle
   low: boolean // with under a tenth of the clock left
+  mate?: number // moves to the forced mate there was
 }
 
 /** Everything kept about one game. */
@@ -93,7 +94,7 @@ export async function study(game: GameRecord, reviewed: Evidenced[], look: (fen:
     const bad = BAD.includes(graded.cls)
     moves[phase][0]++
     moves[phase][1] += graded.winDrop
-    if (timed) {
+    if (timed && move.clockMs > 0) { // a move without a clock says nothing
       const bucket = lowOn(game, i) ? low : calm
       bucket[0]++
       if (bad) bucket[1]++
@@ -107,11 +108,13 @@ export async function study(game: GameRecord, reviewed: Evidenced[], look: (fen:
       ply: i, fen: move.fenBefore, uci: move.uci, best: before.best || graded.bestUci,
       theme: themeOf(cause(move.fenBefore, move.uci, before, after)),
       phase, lost: graded.winDrop, clear: gap >= 5 && before.best !== move.uci, low: timed && lowOn(game, i),
+      ...(before.mate !== undefined && before.mate > 0 && { mate: before.mate }),
     })
   }
-  const them = mySide(game) === 'white' ? game.black : game.white
-  return { at: game.date, against: them, lessons, moves, low, calm, whole: true }
+  return { at: game.date, against: rival(game), lessons, moves, low, calm, whole: true }
 }
+
+export const rival = (game: GameRecord) => (mySide(game) === 'white' ? game.black : game.white)
 
 /** The position after the last move. */
 function ending({ moves }: GameRecord) {
@@ -124,6 +127,10 @@ function ending({ moves }: GameRecord) {
 /** Studied before last moves were looked at properly, and with a lesson about one. */
 export const outdated = (found: Studied, game: () => GameRecord) =>
   !found.whole && !!found.lessons.length && found.lessons[found.lessons.length - 1].ply === game().moves.length - 1
+
+/** What was learned from these games. Not from the other side of one, seen through an account since removed. */
+export const known = (all: { key: string; against: string }[], book: Record<string, Studied>) =>
+  Object.fromEntries(all.flatMap(({ key, against }) => (book[key]?.against === against ? [[key, book[key]]] : [])))
 
 export interface Weakness { theme: Theme; count: number; lost: number }
 

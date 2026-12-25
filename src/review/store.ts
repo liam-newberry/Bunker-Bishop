@@ -34,14 +34,15 @@ export function reviewName(game: GameRecord) {
 export const packReview = (game: GameRecord, moves: ReviewedMove[], depth: number) =>
   JSON.stringify({ version: VERSION, depth, game: contents(game), moves })
 
-export const packRatings = (game: GameRecord, ratings: Ratings) =>
-  JSON.stringify({ version: RATINGS_VERSION, game: contents(game), clock: game.timeControl, ...ratings })
+/** The rating leans on what the review found, so a deeper one makes a new rating. */
+export const packRatings = (game: GameRecord, reviewed: ReviewedMove[], ratings: Ratings) =>
+  JSON.stringify({ version: RATINGS_VERSION, game: contents(game), clock: game.timeControl, drops: reviewed.map((m) => (m.cls === 'book' ? -1 : Math.round(m.winDrop * 10))), ...ratings })
 
 /** The saved ratings, or nothing if they are damaged, old or about another game. */
-export function unpackRatings(text: string, game: GameRecord): Ratings | undefined {
+export function unpackRatings(text: string, game: GameRecord, reviewed: ReviewedMove[]): Ratings | undefined {
   try {
     const { white, black, ...about } = JSON.parse(text)
-    const { white: _w, black: _b, ...wanted } = JSON.parse(packRatings(game, { white: 0, black: 0 }))
+    const { white: _w, black: _b, ...wanted } = JSON.parse(packRatings(game, reviewed, { white: 0, black: 0 }))
     const fine = [white, black].every((n) => n === undefined || isNumber(n))
     if (fine && JSON.stringify(about) === JSON.stringify(wanted)) return { white, black }
   } catch {

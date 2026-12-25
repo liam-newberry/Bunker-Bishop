@@ -15,13 +15,14 @@ export async function readDays() {
 
 /** Call when something was finished. Only the first of the day is written. */
 export async function trained() {
+  const day = today() // the day it was finished, however long the rest takes
   const days = await readDays()
-  if (days.has(today())) return
-  days.add(today())
+  if (days.has(day)) return
+  days.add(day)
   try {
     await file.write([...days])
   } catch (error) {
-    days.delete(today()) // so the next one tries again
+    days.delete(day) // so the next one tries again
     throw error
   }
 }

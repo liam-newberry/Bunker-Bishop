@@ -20,7 +20,7 @@ export function renderToday(root: HTMLElement, found: Found & { days: Set<number
   const date = new Date(day * 86_400_000)
   const heading = date.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' })
   const monday = day - ((day + 3) % 7)
-  const inWeek = (written: string) => (dayOf(written) ?? 0) >= monday
+  const inWeek = (written: string) => (dayOf(written) ?? 0) >= monday && dayOf(written)! <= day
   const games = found.games.filter((g) => inWeek(g.date))
   const tries = found.tries.filter((t) => inWeek(t.date))
   const tile = (label: string, value: number) => `<div class="tile"><b>${value}</b>${label}</div>`
