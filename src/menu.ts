@@ -7,7 +7,7 @@ import { applySettings, CHOICES, showGuide } from './screens'
 import { setVolume, volume } from './sound'
 
 export interface MenuActions {
-  open: (screen: 'today' | 'play' | 'tournaments' | 'saved' | 'online' | 'improve' | 'explore' | 'import' | 'stats' | 'awards' | 'puzzles' | 'lessons' | 'openings' | 'endgames' | 'settings' | 'about') => void
+  open: (screen: 'today' | 'play' | 'tournaments' | 'saved' | 'online' | 'improve' | 'explore' | 'import' | 'stats' | 'awards' | 'puzzles' | 'lessons' | 'openings' | 'endgames' | 'vision' | 'settings' | 'about') => void
   /** Presses a button on the screen that is showing, if it is there and usable. */
   press: (id: 'flip' | 'draw' | 'resign' | 'export' | 'newgame') => void
   /** A setting changed from the menu; redraw anything that shows it. */
@@ -85,7 +85,8 @@ export async function installMenu({ open, press, changed }: MenuActions) {
         item('Puzzles', () => open('puzzles'), 'CmdOrCtrl+8'),
         item('Lessons', () => open('lessons'), 'CmdOrCtrl+L'),
         item('Openings', () => open('openings'), 'CmdOrCtrl+9'),
-        item('Endgames', () => open('endgames'), 'CmdOrCtrl+0'), line(),
+        item('Endgames', () => open('endgames'), 'CmdOrCtrl+0'),
+        item('Board Vision', () => open('vision')), line(),
         ...choices.map((c) => Promise.resolve(c)),
         check('Letters and Numbers', () => getPref('coords') !== 'off', () => setPref('coords', getPref('coords') === 'off' ? 'on' : 'off')),
         line(), system('Fullscreen'),

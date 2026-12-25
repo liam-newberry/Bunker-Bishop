@@ -1,0 +1,9 @@
+.vision .board { cursor: pointer; touch-action: manipulation; }
+.vision [data-id='vision'] { grid-template-columns: repeat(3, 1fr); }
+.vision [data-id='visionside'] { grid-template-columns: 1fr 1fr; }
+.vision .chips[hidden] { display: none; }
+.vision h3[data-id='ask'] { font-size: 26px; }
+.vision .race span { letter-spacing: 0; font-size: 16px; font-weight: 600; }
+.vision square.found { background: #4caf50a6; }
+.vision square.goal { background: #ffc83dcc; }
+.vision square.wrong { background: #e5393599; }
