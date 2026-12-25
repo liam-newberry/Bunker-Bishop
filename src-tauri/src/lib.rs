@@ -5,7 +5,10 @@ fn know_folder<R: tauri::Runtime>(context: &mut tauri::Context<R>) {
     // The process is named after the installed app, also in a test build with its own name.
     let name = std::fs::read_to_string("/proc/self/cmdline").unwrap_or_default();
     let name = name.trim_matches('\0');
-    let folder = std::path::Path::new("/data/data").join(name);
+    // Each user of the phone has their own folder. Android gives every user 100,000 ids.
+    let Ok(me) = std::fs::metadata("/proc/self") else { return };
+    let user = std::os::unix::fs::MetadataExt::uid(&me) / 100_000;
+    let folder = std::path::PathBuf::from(format!("/data/user/{user}/{name}"));
     if !name.is_empty() && folder.is_dir() {
         context.config_mut().app.app_directories_override =
             Some(tauri::utils::config::AppDirectoriesOverride::Root(folder));
