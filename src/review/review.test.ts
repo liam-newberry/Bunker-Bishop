@@ -140,6 +140,7 @@ describe('labels', () => {
     }, () => {})
     expect(asked).toContain(16)
     expect(reviewed[2].cls).toBe('excellent')
+    expect(reviewed[2].after?.cp).toBe(0) // the look it was graded on, not the quick one
   })
 
   it('names the opening while the moves are in the book', async () => {

@@ -1,12 +1,14 @@
 // What your mistakes have in common, worked out from reviewed games. No DOM, no files.
-import { parseFen } from 'chessops/fen'
-import { winPercent } from '../review/analyse'
+import { makeFen, parseFen } from 'chessops/fen'
+import { parseUci } from 'chessops/util'
+import { position } from '../coach/facts'
+import { winPercent, type Evidenced } from '../review/analyse'
 import type { Evaluation } from '../review/engine'
 import { cause, type Cause } from '../review/explain'
 import type { Kind } from '../review/motifs'
 import { PHASES, phaseOf, type Phase } from '../review/phases'
 import { mySide } from '../saved'
-import type { GameRecord, ReviewedMove } from '../types'
+import type { GameRecord } from '../types'
 
 export type { Phase }
 export const THEMES = {
@@ -52,6 +54,7 @@ export interface Studied {
   moves: Record<Phase, [moves: number, lost: number]> // your moves in each part, and the chances they cost
   low: [moves: number, mistakes: number] // in time trouble
   calm: [moves: number, mistakes: number] // with time left
+  whole?: true // the last move was looked at properly; older ones were not
 }
 
 const BAD = ['mistake', 'miss', 'blunder']
@@ -78,7 +81,7 @@ const lowOn = (game: GameRecord, i: number) => {
 }
 
 /** Works out what went wrong in one reviewed game. `look` asks the engine about a position. */
-export async function study(game: GameRecord, reviewed: ReviewedMove[], look: (fen: string) => Promise<Evaluation>): Promise<Studied> {
+export async function study(game: GameRecord, reviewed: Evidenced[], look: (fen: string) => Promise<Evaluation>): Promise<Studied> {
   const moves = Object.fromEntries(PHASES.map((p) => [p, [0, 0]])) as unknown as Studied['moves']
   const low: Studied['low'] = [0, 0]
   const calm: Studied['calm'] = [0, 0]
@@ -96,10 +99,9 @@ export async function study(game: GameRecord, reviewed: ReviewedMove[], look: (f
       if (bad) bucket[1]++
     }
     if (!bad) continue
-    const before = await look(move.fenBefore)
-    const next = game.moves[i + 1]?.fenBefore
-    // The last move of a game has no position after it to ask about, and nothing followed from it.
-    const after = next ? await look(next) : { cp: -before.cp, best: '' }
+    // What the review saw, if it was kept, so the lesson agrees with the grade.
+    const before = graded.before ?? (await look(move.fenBefore))
+    const after = graded.after ?? (await look(game.moves[i + 1]?.fenBefore ?? ending(game)))
     const gap = before.second === undefined ? 100 : winPercent(before.cp) - winPercent(before.second)
     lessons.push({
       ply: i, fen: move.fenBefore, uci: move.uci, best: before.best || graded.bestUci,
@@ -108,8 +110,20 @@ export async function study(game: GameRecord, reviewed: ReviewedMove[], look: (f
     })
   }
   const them = mySide(game) === 'white' ? game.black : game.white
-  return { at: game.date, against: them, lessons, moves, low, calm }
+  return { at: game.date, against: them, lessons, moves, low, calm, whole: true }
 }
+
+/** The position after the last move. */
+function ending({ moves }: GameRecord) {
+  const last = moves[moves.length - 1]
+  const pos = position(last.fenBefore)
+  pos.play(parseUci(last.uci)!)
+  return makeFen(pos.toSetup())
+}
+
+/** Studied before last moves were looked at properly, and with a lesson about one. */
+export const outdated = (found: Studied, game: () => GameRecord) =>
+  !found.whole && !!found.lessons.length && found.lessons[found.lessons.length - 1].ply === game().moves.length - 1
 
 export interface Weakness { theme: Theme; count: number; lost: number }
 

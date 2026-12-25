@@ -39,6 +39,7 @@ export async function run(todo: Source[], stopped: AbortSignal, onStep: (done: n
     try {
       const game = source.game()
       let reviewed = await savedReview(game)
+      if (stopped.aborted) break
       if (!reviewed) {
         reviewed = await review(game, (done, total) => stopped.aborted || onStep(i, done / total))
         await keepReview(game, reviewed, DEPTHS.Normal)

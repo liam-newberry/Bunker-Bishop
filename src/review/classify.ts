@@ -189,7 +189,7 @@ function deliversMate(pos: Chess, move: NormalMove) {
 }
 
 /** Longest forced mate, in moves, that counts as missed. */
-const FAR = 5
+export const FAR = 5
 
 export function classify(m: MoveFacts): MoveClass {
   if (m.inBook) return 'book'

@@ -37,7 +37,7 @@ export async function analyse(
   game: GameRecord,
   engine: Searcher | Searcher[], // several share the work
   onProgress: (done: number, total: number) => void,
-): Promise<ReviewedMove[]> {
+): Promise<Evidenced[]> {
   if (!game.moves.length) return []
   const fens = game.moves.map((m) => m.fenBefore)
   const last = position(fens[fens.length - 1])
@@ -123,9 +123,17 @@ export async function analyse(
     ;({ inBook, capturedOn } = graded)
     // Always from the quick search, so the next move is judged against like with like.
     previousDrop = move.uci === evaluations[i].best ? 0 : Math.max(0, winPercent(evaluations[i].cp) - winPercent(-evaluations[i + 1].cp))
-    return graded.reviewed
+    return { ...graded.reviewed, before: brief(before), after: brief(after) }
   })
 }
+
+/** A graded move with the two looks it was graded on, so nothing explains it from other ones. */
+export interface Evidenced extends ReviewedMove {
+  before?: Evaluation // for the mover
+  after?: Evaluation // for the opponent
+}
+/** Enough of the line for every explanation, without filling the disk. */
+const brief = (e: Evaluation): Evaluation => ({ ...e, ...(e.pv && { pv: e.pv.slice(0, 10) }) })
 
 export interface Graded {
   fen: string // before the move

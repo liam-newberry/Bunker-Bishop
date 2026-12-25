@@ -56,11 +56,14 @@ export function comment({ fen, uci, cls, opening, before, after, ply, yours = tr
   const turn = ply >> 1
   let text: string
   const why = () => praise(fen, uci, after, last)
+  // In a lost game this can cost almost nothing, but it is no move to praise.
+  const allowsMate = (after.mate ?? 0) > 0 && !((before.mate ?? 0) < 0) && before.best !== uci && explain(fen, uci, before, after)
   if (f.mate) text = 'Checkmate!'
   else if (cls === 'brilliant') text = `Brilliant! ${sacrifice(fen, uci, after) || `You offer material, and it works. ${why()}`}`
   else if (cls === 'great') text = `Great find. Nothing else works as well. ${why()}`
   else if (cls === 'book') text = `A book move${opening ? `: ${opening}` : ''}. ${why()}`
   else if (WEAK.includes(cls)) text = `${pick(WORRY[cls]!, turn)} ${explain(fen, uci, before, after)}`
+  else if (allowsMate) text = `Careful. ${allowsMate}`
   else if (why() === 'It is the only legal move.') text = 'Forced. It is the only legal move.'
   else text = `${pick(PRAISE[cls]!, turn)} ${why()}`
   text = text.trim()
