@@ -16,8 +16,12 @@ function endgame(fen: string) {
 export const PHASES = ['opening', 'middlegame', 'endgame'] as const
 export type Phase = (typeof PHASES)[number]
 
-/** Which part of the game move number `i` belongs to, from the position before it. */
-export const phaseOf = (fenBefore: string, i: number): Phase => (i < OPENING_PLIES ? 'opening' : endgame(fenBefore) ? 'endgame' : 'middlegame')
+/** Which part of the game move number `i` belongs to, from the position before it. A game from a position can begin in any of them. */
+export function phaseOf(fenBefore: string, i: number): Phase {
+  if (fenBefore && endgame(fenBefore)) return 'endgame'
+  const late = Number(fenBefore.split(' ')[5]) > OPENING_PLIES / 2
+  return i < OPENING_PLIES && !late ? 'opening' : 'middlegame'
+}
 
 const cap = (cp: number) => Math.max(-1000, Math.min(1000, cp))
 const average = (list: number[]) => list.reduce((a, b) => a + b, 0) / list.length
@@ -34,13 +38,14 @@ export function phaseGrades(reviewed: ReviewedMove[], game: GameRecord, side: 'w
   const mine = reviewed.flatMap((move, i) => (i % 2 === parity ? [{ move, i }] : []))
   const sign = side === 'white' ? 1 : -1
 
-  const opening = mine.filter(({ i }) => i < OPENING_PLIES)
+  const during = (phase: Phase) => mine.filter(({ i }) => phaseOf(game.moves[i]?.fenBefore ?? '', i) === phase)
+  const opening = during('opening')
   const openings: PhaseGrade =
     opening.length < 3
       ? { label: 'Openings', note: 'Too few opening moves' }
       : (() => {
           const accuracy = average(opening.map(({ move }) => move.accuracy))
-          return { label: 'Openings', cls: tier(fromAccuracy(accuracy)), note: `${accuracy.toFixed(0)}% accuracy in the first ${opening.length} moves` }
+          return { label: 'Openings', cls: tier(fromAccuracy(accuracy)), note: `${accuracy.toFixed(0)}% accuracy over ${opening.length} opening moves` }
         })()
 
   const chances = mine.filter(({ move }) => ['brilliant', 'great', 'miss'].includes(move.cls))
@@ -50,20 +55,17 @@ export function phaseGrades(reviewed: ReviewedMove[], game: GameRecord, side: 'w
     : { label: 'Tactics', note: 'No tactical chances' }
 
   const ahead = mine.filter(({ i }) => i > 0 && sign * cap(reviewed[i - 1].cpWhite) >= 150)
-  // The middle game and the end game: what is left of the moves after the opening, split by material.
-  const later = mine.filter(({ i }) => i >= OPENING_PLIES)
   const stage = (label: string, picked: typeof mine): PhaseGrade => {
     if (picked.length < 3) return { label, note: `Too few ${label.toLowerCase()} moves` }
     const accuracy = average(picked.map(({ move }) => move.accuracy))
     return { label, cls: tier(fromAccuracy(accuracy)), note: `${accuracy.toFixed(0)}% accuracy over ${picked.length} moves` }
   }
-  const late = later.filter(({ i }) => game.moves[i] && endgame(game.moves[i].fenBefore))
-  const middlegame = stage('Middlegame', later.filter((x) => !late.includes(x)))
-  const endgames = stage('Endgame', late)
+  const middlegame = stage('Middlegame', during('middlegame'))
+  const endgames = stage('Endgame', during('endgame'))
 
   const conversion: PhaseGrade =
     ahead.length < 3
-      ? { label: 'Conversion', note: 'Never clearly ahead' }
+      ? { label: 'Conversion', note: ahead.length ? 'Too few moves while ahead' : 'Never clearly ahead' }
       : (() => {
           const accuracy = average(ahead.map(({ move }) => move.accuracy))
           return { label: 'Conversion', cls: tier(fromAccuracy(accuracy)), note: `${accuracy.toFixed(0)}% accuracy while ahead` }
@@ -78,9 +80,9 @@ export function phaseGrades(reviewed: ReviewedMove[], game: GameRecord, side: 'w
       : { label: 'Blunders', cls: bad === 0 ? 'great' : bad <= 1 ? 'best' : bad <= 2 ? 'good' : bad <= 4 ? 'inaccuracy' : bad <= 6 ? 'mistake' : 'blunder', note: `${blunders} blunders, ${mistakes} mistakes` }
 
   const { baseMs } = game.timeControl
-  const clocks = mine.map(({ i }) => game.moves[i]?.clockMs ?? 0)
+  const clocks = mine.map(({ i }) => game.moves[i]?.clockMs ?? 0).filter((ms) => ms > 0) // 0: not saved
   const clock: PhaseGrade =
-    !baseMs || !clocks.some((ms) => ms > 0)
+    !baseMs || !clocks.length
       ? { label: 'Clock', note: baseMs ? 'No clock times saved' : 'No clock' }
       : (() => {
           const low = clocks.filter((ms) => ms < baseMs * 0.1).length / clocks.length // time trouble
