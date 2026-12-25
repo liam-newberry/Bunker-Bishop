@@ -2,18 +2,30 @@
 import { getPref, setPref } from './prefs'
 let context: AudioContext | undefined
 
+/** An output that has been quiet this long is replaced before the next sound. */
+const QUIET_MS = 15_000
 let seen = { time: -1, at: 0 } // the context's own clock, to notice one that has stopped
+let used = 0 // when it was made or last played something
 
-/** A working audio output. The web view's can die quietly, after sleep or a change of speakers. */
+function retire() {
+  void context?.close().catch(() => {})
+  context = undefined
+}
+
+/**
+ * A working audio output. The web view's can die quietly while the app sits idle, after sleep or
+ * a change of speakers, and still claim to be running. So an idle one is never trusted.
+ */
 function audio() {
-  const stuck = context?.state === 'running' && context.currentTime === seen.time && performance.now() - seen.at > 1000
-  if (context && (stuck || context.state === 'closed' || (context.state as string) === 'interrupted')) {
-    void context.close().catch(() => {})
-    context = undefined
+  const now = Date.now() // unlike performance.now(), this also counts sleep
+  const stuck = context?.state === 'running' && context.currentTime === seen.time && now - seen.at > 1000
+  if (stuck || now - used > QUIET_MS || context?.state === 'closed' || (context?.state as string) === 'interrupted') retire()
+  if (!context) {
+    context = new AudioContext()
+    used = now
   }
-  context ??= new AudioContext()
   if (context.state !== 'running') void context.resume().catch(() => {})
-  seen = { time: context.currentTime, at: performance.now() }
+  seen = { time: context.currentTime, at: now }
   return context
 }
 
@@ -31,12 +43,8 @@ export function unlockSound() {
   // Every click and key, so sound comes back if it was cut off.
   for (const event of ['pointerdown', 'keydown']) addEventListener(event, () => void audio(), { capture: true })
   // After sleep the old output is dead even if it claims to be running: start a new one.
-  const fresh = () => {
-    void context?.close().catch(() => {})
-    context = undefined
-  }
-  addEventListener('focus', fresh)
-  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && fresh())
+  addEventListener('focus', retire)
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && retire())
 }
 
 export type Sound = 'move' | 'capture' | 'castle' | 'check' | 'mate' | 'low' | 'brilliant'
@@ -115,13 +123,12 @@ async function ready() {
     if (ctx.state === 'running') return ctx
     await Promise.race([ctx.resume().catch(() => {}), new Promise((done) => setTimeout(done, 400))])
     if ((ctx.state as string) === 'running') return ctx
-    void ctx.close().catch(() => {})
-    context = undefined
+    if (context === ctx) retire()
   }
   return audio()
 }
 
-export async function playSound(sound: Sound) {
+export async function playSound(sound: Sound, again = true) {
   try {
     const ctx = await ready()
     const samples = render(sound, ctx.sampleRate)
@@ -130,6 +137,14 @@ export async function playSound(sound: Sound) {
     const source = new AudioBufferSourceNode(ctx, { buffer })
     source.connect(new GainNode(ctx, { gain: volume })).connect(ctx.destination)
     source.start()
+    used = Date.now()
+    // If its clock does not move, nothing was heard: once more on a new output.
+    const before = ctx.currentTime
+    setTimeout(() => {
+      if (!again || context !== ctx || ctx.currentTime !== before) return
+      retire()
+      void playSound(sound, false)
+    }, 300)
   } catch (error) {
     console.warn('No sound:', error) // the game must carry on
   }
