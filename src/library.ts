@@ -1,4 +1,6 @@
 // Saved games: PGN files in the app's own data folder, plus files the user picks.
+import { android } from './android'
+import { invoke } from '@tauri-apps/api/core'
 import { open, save } from '@tauri-apps/plugin-dialog'
 import { BaseDirectory, exists, mkdir, readDir, readTextFile, remove, rename, stat, writeTextFile } from '@tauri-apps/plugin-fs'
 import { onClosing } from './closing'
@@ -11,7 +13,13 @@ import type { GameRecord, ReviewedMove } from './types'
 
 const DIR = 'games'
 const inAppData = { baseDir: BaseDirectory.AppData }
-const PGN = [{ name: 'Chess game', extensions: ['pgn'] }]
+/** Android knows downloaded files by a type, not by their ending, and often has none for these. So there every file can be picked. */
+const PGN = android ? undefined : [{ name: 'Chess game', extensions: ['pgn'] }]
+/** Android calls a cancelled picker an error. */
+const cancelled = (error: unknown) => {
+  if (String(error).includes('File picker cancelled')) return null
+  throw error
+}
 
 const names = new WeakMap<GameRecord, string>() // so each game keeps one file
 const deleted = new Set<string>() // a game deleted mid-play stays deleted
@@ -217,15 +225,17 @@ export async function listGames() {
 
 /** The text of a chosen PGN file, or nothing if the user cancels the file picker. */
 export async function openGame() {
-  const path = await open({ filters: PGN, multiple: false, directory: false })
+  const path = await open({ filters: PGN, multiple: false, directory: false }).catch(cancelled)
   if (!path) return
   // Check the size before reading, so a huge file can't freeze the app. Room for thousands of games.
+  // Android can't tell the size safely, so there our own command reads no further than this.
+  if (android) return invoke<string>('read_picked', { uri: path })
   if ((await stat(path)).size > 20 * 1024 * 1024) throw new Error('PGN file is over 20 MB')
   return readTextFile(path)
 }
 
 export async function exportGame(game: GameRecord, text = toPgn(game)) {
-  const path = await save({ filters: PGN, defaultPath: `bunker-bishop-${game.date}.pgn` })
+  const path = await save({ filters: PGN, defaultPath: `bunker-bishop-${game.date}.pgn` }).catch(cancelled)
   if (path) await writeTextFile(path, text)
   return !!path // false if the user cancelled
 }

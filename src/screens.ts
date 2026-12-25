@@ -137,7 +137,7 @@ export function showGuide() {
       <li><b>Casual</b> lets you choose how strong the bot is. <b>Bots</b> are characters to beat. <b>Rated</b> games change your Elo.</li>
       <li>Click or drag a piece to move it. The arrows look back at earlier moves and undo nothing.</li>
       <li>After a game, press Review game to see your best and worst moves.</li>
-      <li>Everything stays on this computer. Your games are under Saved games.</li>
+      <li>Everything stays on this device. Your games are under Saved games.</li>
     </ul>
     <form method="dialog"><button class="primary">Got it</button></form>`
   guide.addEventListener('close', () => {

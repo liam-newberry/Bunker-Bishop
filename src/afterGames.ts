@@ -9,6 +9,7 @@ export function afterGames<T>(flush: () => Promise<void>, write: (data: T) => Pr
   let latest: T
   let owed = false // a result is not on disk yet, so nothing goes before the games
   let chain: Promise<void> = Promise.resolve()
+  let failed = false
   let timer: ReturnType<typeof setTimeout> | undefined
   const attempt = () =>
     (chain = chain.catch(() => {}).then(async () => {
@@ -17,8 +18,10 @@ export function afterGames<T>(flush: () => Promise<void>, write: (data: T) => Pr
       try {
         if (due) await flush()
         await write(data)
+        failed = false
         if (data === latest) owed = false
       } catch (error) {
+        failed = true
         timer = setTimeout(() => attempt().catch(() => {}), again)
         throw error
       }
@@ -29,6 +32,7 @@ export function afterGames<T>(flush: () => Promise<void>, write: (data: T) => Pr
       owed ||= !linking(data)
       return attempt()
     },
-    settled: () => chain,
+    /** Waits for the writing. One that failed is tried again now. */
+    settled: () => (failed ? attempt() : chain),
   }
 }

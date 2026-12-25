@@ -51,6 +51,7 @@ import { mountReview } from './review/view'
 import { thinkTime } from './timing/timing'
 import type { GameRecord, ReviewedMove } from './types'
 import './main.css'
+import { android, installAndroid } from './android'
 import { installMenu } from './menu'
 import { createMine } from './explore/mine'
 import { mountExplore } from './explore/view'
@@ -580,7 +581,7 @@ function about() {
       <p>Found a bug? Tell us at <code>https://github.com/liam-newberry/Bunker-Bishop/issues</code></p>
       <p>Copyright © 2026 the Bunker Bishop authors. Free software under the GNU General Public License, version 3 or later.</p>
       <p>It comes with ABSOLUTELY NO WARRANTY. You may share and change it under that license.</p>
-      <p>Everything runs on this computer. The app goes online only when you ask for your games from Chess.com or Lichess.</p>
+      <p>Everything runs on this device. The app goes online only when you ask for your games from Chess.com or Lichess.</p>
       <p>Source code: <code>https://github.com/liam-newberry/Bunker-Bishop</code></p>
       <p>Bot: Maia-3 by the University of Toronto CSSLab. Review: Stockfish. Board: chessground and chessops by Lichess and Niklas Fiekas. Pieces: Colin M.L. Burnett. Puzzles: Lichess and its players.</p>
       <h3>Licenses</h3>
@@ -789,7 +790,8 @@ const shown = (id: string) =>
     (b) => !b.disabled && b.offsetParent,
   )
 
-installMenu({
+if (android) installAndroid().catch((error) => say(`Could not set up the back button: ${error}`))
+else installMenu({
   open: (to) => (to === 'import' ? void importPgn() : el(to).click()),
   press(id) {
     if (id === 'newgame') {
