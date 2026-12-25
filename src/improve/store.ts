@@ -11,8 +11,9 @@ export type Book = Record<string, Studied>
 
 export async function readBook(): Promise<Book> {
   if (!(await exists(FILE, at))) return {}
+  const text = await readTextFile(FILE, at) // a failed read throws, so an update can't wipe the rest
   try {
-    const saved = JSON.parse(await readTextFile(FILE, at))
+    const saved = JSON.parse(text)
     return saved.version === VERSION && saved.games && typeof saved.games === 'object' ? saved.games : {}
   } catch {
     return {} // damaged: the games are studied again

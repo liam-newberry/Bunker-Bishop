@@ -616,11 +616,13 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     render()
   }
 
+  const playingRated = () => !!game?.options.rated && !game.over && !failed
+
   /** Shows the Continue button when there is a game to carry on and none running. */
   async function refresh() {
     const mine = ++asked
-    // Not during a rated game: its result isn't in yet, even if its file was deleted.
-    if (deps.rated && !(game?.options.rated && !game.over && !failed)) {
+    // Not during a rated game: its result isn't in yet.
+    if (deps.rated && !playingRated()) {
       await deps.rated.refresh().catch((error) => (el('my-record').textContent = `Could not load: ${error}`))
       showSetup()
     }
@@ -747,6 +749,8 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
 
   return {
     refresh,
+    /** A rated game is on the board and not over. */
+    playingRated,
     scorecard,
     stars: showStars,
     /** Returns why it can't, if it can't. */

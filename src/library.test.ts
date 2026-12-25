@@ -2,12 +2,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fromPgn } from './pgn/pgn'
 
 const disk = new Map<string, string>()
+const locked = new Set<string>() // files that can't be read just now
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: vi.fn(), save: vi.fn() }))
 vi.mock('@tauri-apps/plugin-fs', () => ({
   BaseDirectory: { AppData: 0 },
   mkdir: async () => {},
   exists: async (path: string) => disk.has(path),
-  readTextFile: async (path: string) => disk.get(path)!,
+  readTextFile: async (path: string) => {
+    if (locked.has(path)) throw new Error('locked')
+    return disk.get(path)!
+  },
   writeTextFile: async (path: string, text: string) => void disk.set(path, text),
   readDir: async () => [],
   stat: async () => ({ size: 0 }),
@@ -18,7 +22,7 @@ vi.mock('@tauri-apps/plugin-fs', () => ({
   },
 }))
 
-const { deleteGame, keepReview, marked, saveGame, savedReview, setMark } = await import('./library')
+const { deleteGame, keepReview, marked, saveGame, savedReview, setMark, setSummary, summaries } = await import('./library')
 
 describe('library', () => {
   beforeEach(() => disk.clear())
@@ -37,6 +41,26 @@ describe('library', () => {
     await setMark('favorites', 'a.pgn', false)
     expect([...(await marked('favorites'))]).toEqual(['b.pgn'])
     expect((await marked('brilliant')).size).toBe(0)
+  })
+
+  it('never writes over a list it could not read', async () => {
+    await setMark('favorites', 'a.pgn', true)
+    await setSummary('a.pgn', { accuracy: 90 })
+    for (const file of ['favorites.json', 'summaries.json']) locked.add(file)
+    await expect(setMark('favorites', 'b.pgn', true)).rejects.toThrow('locked')
+    await expect(setSummary('b.pgn', { accuracy: 80 })).rejects.toThrow('locked')
+    locked.clear()
+    expect([...(await marked('favorites'))]).toEqual(['a.pgn'])
+    expect(await summaries()).toEqual({ 'a.pgn': { accuracy: 90 } })
+  })
+
+  it('sets a damaged list aside and says so', async () => {
+    for (const text of ['["a.pgn"', '{}']) {
+      disk.set('favorites.json', text)
+      await expect(marked('favorites')).rejects.toThrow('damaged')
+      expect(disk.get('favorites.json.damaged')).toBe(text)
+      expect((await marked('favorites')).size).toBe(0)
+    }
   })
 
   it('keeps the deepest review, and drops it with the game', async () => {
