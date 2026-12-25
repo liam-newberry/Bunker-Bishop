@@ -47,6 +47,16 @@ export const LESSONS: Lesson[] = [
     ],
   },
   {
+    id: 'special', group: 'First moves', name: 'Special moves', about: 'En passant, and castling on either side.', theme: 'enPassant',
+    steps: [
+      { id: 'eRjxn', fen: '8/8/7p/p5pP/P4k2/2K5/8/8 w - g6 0 2', line: 'hxg6 Ke5 g7', show: true, arrows: 'h5g6', say: 'Black’s pawn just jumped two squares, from g7 to g5, and landed right beside yours. You may take it as if it had moved only one. This is called en passant.', after: 'You land on g6, the square it jumped over. Now nobody can catch your pawn.' },
+      { id: 'CNBVg', fen: '7k/7p/p7/Ppp5/8/8/5pK1/8 w - b6 0 2', line: 'axb6 f1=Q+ Kxf1', say: 'Black just played b7 to b5. Take it now or never: en passant only works on the very next move.', after: 'No black pawn can stop your pawn on b6 any more.' },
+      { id: 'M64nh', fen: 'r3k1nr/pbp2ppp/1pn1p3/1B2B3/4P3/2N5/PPP2PPP/R2K3R b kq - 0 1', line: 'O-O-O+ Kc1 Nxe5', show: true, say: 'You can castle toward the queen’s side too. The king moves two squares, and the rook jumps to d8. Here that even gives check.', after: 'The knight on c6 was pinned to your king. Once the king had moved, it was free to take a bishop.' },
+      { id: 'YYFFU', fen: 'r3rk2/p5Rp/1n6/3pB3/8/8/P5PP/4K2R w K - 1 2', line: 'O-O#', show: true, say: 'Remember that the rook moves as well. Look at the king on f8, and castle.', after: 'Castling is a king move, but the rook gave the checkmate.' },
+      { id: 'mb6EY', fen: '2k4r/Bpp1bppp/8/4P3/8/8/PPP1QP1q/2KR4 w - - 0 2', line: 'Qg4+ f5 exf6#', say: 'Start with a check. Black can block it with a pawn, and you know what to do about that.', after: 'Checkmate. Taking en passant removes the blocker and opens the line again, and here the queen could take it too.' },
+    ],
+  },
+  {
     id: 'loose', group: 'Tactics', name: 'Loose pieces', about: 'Take what nobody is guarding.', theme: 'hangingPiece',
     steps: [
       { id: '30K1m', fen: '8/5k2/6pp/8/5P2/2b3P1/1p5P/1N5K w - - 1 2', line: 'Nxc3 b1=Q+ Nxb1', show: true, arrows: 'b1c3', say: 'Every move, ask: is anything unguarded? Nothing protects the bishop on c3.', after: 'Black even got a new queen, but from c3 your knight still guarded b1.' },
@@ -107,6 +117,56 @@ export const LESSONS: Lesson[] = [
     ],
   },
   {
+    id: 'trapped', group: 'Tactics', name: 'Trapped pieces', about: 'Attack a piece that has nowhere to go.', theme: 'trappedPiece',
+    steps: [
+      { id: '5C2Ku', fen: '3B4/1p3kpp/p1p3b1/3p4/1P1P1PP1/2P2K2/1P6/8 w - - 1 2', line: 'f5 Bxf5 gxf5', show: true, arrows: 'f5g6', say: 'The bishop on g6 is hemmed in by its own king and pawn, and your g-pawn covers the way out. Now attack it.', after: 'It took a pawn on its way out, but a bishop for a pawn is a great deal.' },
+      { id: 'E4ZE0', fen: '8/7p/6p1/4BkP1/5P1n/8/5K2/8 w - - 1 2', line: 'Kg3 Ke4 Kxh4', say: 'A knight at the edge has few moves. Which of your pieces can attack it and cover its way out?', after: 'From the edge, a knight reaches four squares at most. Your king covered two, and Black’s own pieces were on the others.' },
+      { id: 'lQf4U', fen: '8/p7/7k/1pp5/6K1/6P1/P5Bn/8 w - - 0 2', line: 'Kh3 Kg7 Kxh2', say: 'The knight on h2 just took something, with check. Step away so that it can’t get out.', after: 'Your king and bishop covered all three of its exits.' },
+      { id: 'GvKfM', fen: '8/8/4p3/2p1p2p/2PbK3/2kB2P1/4P3/8 w - - 1 2', line: 'e3 Kb2 exd4', say: 'The bishop on d4 looks strong in the middle. But count its ways out.', after: 'Its own pawns and king were the walls, and your pawn shut the last door.' },
+      { id: 'VhNQp', fen: '5rk1/p4ppp/6n1/4n3/1Q6/P3P3/5PBq/5KR1 w - - 0 2', line: 'Rh1 Qxh1+ Bxh1', say: 'The queen on h2 went pawn hunting, deep in your camp. How do you attack it so that it can’t run?', after: 'Even a queen can be trapped. She got a rook for herself, and that was all.' },
+    ],
+  },
+  {
+    id: 'deflection', group: 'Tactics', name: 'Lure it away', about: 'Give a guard something it can’t refuse.', theme: 'deflection',
+    steps: [
+      { id: 'vqbXG', fen: '8/8/8/4pk2/6r1/4RKP1/8/8 w - - 1 2', line: 'Rxe5+ Kxe5 Kxg4', show: true, arrows: 'f5g4', say: 'Black’s king guards the rook on g4. Give the king something else to do: a check it answers by taking.', after: 'The king took, and left the rook alone.' },
+      { id: 'cf8yo', fen: '8/8/8/4p3/3b4/1kpK4/2R5/8 b - - 1 1', line: 'e4+ Kxe4 Kxc2', say: 'Your king attacks the rook on c2, but White’s king guards it. A pawn can call that king away.', after: 'One pawn for a whole rook.' },
+      { id: 'xYoVh', fen: '3n4/4k1p1/4b1Bp/4B2P/3KP3/6P1/8/8 b - - 1 1', line: 'Nc6+ Ke3 Nxe5', say: 'Only the king guards the bishop on e5. Chase it off with check.', after: 'The check attacked the bishop too, so there was no time to save it.' },
+      { id: 'twued', fen: '1bk5/8/1p6/5R2/1P4Pp/5P2/7r/6K1 w - - 0 2', line: 'Rf8+ Kd7 Rxb8', say: 'Your king attacks the rook on h2, but a bishop far away guards it. Go after that bishop.', after: 'You won the guard, and now the rook is loose as well.' },
+      { id: '8wxQR', fen: '3Q1bk1/5pn1/6p1/8/p1r1N1PK/7P/1r6/8 w - - 1 2', line: 'Nf6+ Kh8 Qxf8#', say: 'Your queen attacks the bishop on f8, and only the king guards it. Push the king into the corner.', after: 'From h8 the king could no longer reach your queen.' },
+    ],
+  },
+  {
+    id: 'intermezzo', group: 'Tactics', name: 'In-between moves', about: 'Before you take back, look for something better.', theme: 'intermezzo',
+    steps: [
+      { id: 'nFGYy', fen: '6k1/5pp1/R3p3/8/B4P1p/2P5/2b1K1PP/r7 w - - 0 2', line: 'Ra8+ Kh7 Bxc2+', show: true, arrows: 'a1a6', say: 'Black just took something on c2. If your bishop takes back at once, you lose the rook on a6. So move the rook first, with check.', after: 'The check saved your rook, and the bishop on c2 was still there to take.' },
+      { id: 'DTUvP', fen: '1n4k1/2b1nppp/r3p3/2PpP3/3P4/5N2/5PPP/RR4K1 w - - 0 2', line: 'Rxb8+ Bxb8 Rxa6', say: 'You can take the rook on a6, but then the knight on b8 takes back. Deal with that knight first.', after: 'With the knight gone, nobody could take back on a6.' },
+      { id: '20c3r', fen: '6k1/8/3p2p1/3b1pPp/8/4qB2/7P/6BK w - - 0 2', line: 'Bxd5+ Kf8 Bxe3', say: 'You can take the queen on e3. But then Black takes your other bishop, with check. Can you have both?', after: 'Taking with check first won a whole extra bishop.' },
+      { id: 'eVESW', fen: 'r3k2r/ppp2ppp/2n5/4P3/3q4/5B2/P2B2PP/Q3K2R w Kkq - 0 2', line: 'Bxc6+ bxc6 Qxd4', say: 'The queen on d4 can be taken, but the knight on c6 would take back.', after: 'The same idea again: first remove the piece that takes back, and do it with check.' },
+      { id: '88lER', fen: 'r4rk1/ppp2p1p/3p1p2/8/2qB4/2P5/P1P4P/2KR4 w - - 0 2', line: 'Rg1+ Kh8 Bxf6#', say: 'You could take on f6 right away. A check first makes that much stronger.', after: 'The same capture, one move later, was checkmate.' },
+    ],
+  },
+  {
+    id: 'double-check', group: 'Tactics', name: 'Double check', about: 'Two checks at once, so the king has to move.', theme: 'doubleCheck',
+    steps: [
+      { id: 'JzpT1', fen: '5rk1/p1r2p1p/5p2/2bNpb2/8/1B2P1P1/PP3P1P/2KR3R b - - 1 1', line: 'Bxe3#', show: true, arrows: 'c7c1 e3c1', say: 'When your bishop leaves the c-file, the rook behind it gives check. Here the bishop gives check as well. Nothing can stop two checks at once, so the king has to move.', after: 'And it had nowhere to go. White could take either piece, but not both.' },
+      { id: 'ATfMo', fen: '1k1q3r/pp4pp/3R1n2/4B3/2r1P3/8/PPP2PPP/2K4R w - - 0 2', line: 'Rxd8#', say: 'Your rook stands between your bishop and Black’s king. Where should it go?', after: 'The rook on h8 could take yours, but the bishop would still be giving check.' },
+      { id: 'APOq7', fen: '2k4r/1pp1b3/p1n5/5Rp1/4p1B1/2P1B1r1/PKP5/4R3 w - - 0 2', line: 'Rf8#', say: 'The same idea on another diagonal. Black has two pieces watching f8. Does that matter?', after: 'No. Taking the rook doesn’t stop the bishop’s check.' },
+      { id: 'HvBim', fen: '4R3/1b5k/p5pp/8/2P5/P4r1P/1PQ2b2/3R3K b - - 0 1', line: 'Rxh3#', say: 'Look down the long diagonal from b7. What is standing in the way?', after: 'When your own piece is the only thing in the way, moving it comes with a free attack.' },
+      { id: '8FRvH', fen: '5k2/p2r2pp/1p2b1q1/8/3ppB2/7P/PP4P1/5R1K w - - 0 2', line: 'Bd6+ Kg8 Rf8#', say: 'Your rook and Black’s king are on the same file, with your bishop in between.', after: 'The rook on d7 wanted to take your bishop, but the other check wouldn’t allow it.' },
+    ],
+  },
+  {
+    id: 'attraction', group: 'Tactics', name: 'Drag the king', about: 'No fork or mate yet? Put the king where you need it.', theme: 'attraction',
+    steps: [
+      { id: '8rtlX', fen: '8/8/p7/6kp/4q1n1/8/6Q1/5R1K b - - 1 1', line: 'Qxg2+ Kxg2 Ne3+ Kg1 Nxf1', show: true, arrows: 'e3g2 e3f1', say: 'From e3 your knight would hit f1 and g2. So trade queens first: the king has to take, and lands on g2.', after: 'You made the fork yourself, by choosing where the king goes.' },
+      { id: 'YeRyB', fen: '4r3/5pk1/p2R1p1p/8/P7/2b4B/5PPP/4rRK1 b - - 0 1', line: 'Rxf1+ Kxf1 Re1#', say: 'You have two rooks on the e-file, and a bishop that looks at e1. Bring the king closer.', after: 'On f1 the king was just where your second rook wanted it.' },
+      { id: 'aIgi9', fen: '3r3k/6p1/5p1p/Q3p3/P3P3/2P5/5PPP/3q2RK b - - 1 1', line: 'Qxg1+ Kxg1 Rd1#', say: 'The rook on g1 is all that guards the back rank.', after: 'The king had to take, and stepped right into a back rank mate.' },
+      { id: 'jwlR6', fen: '6k1/5pP1/p3q2p/8/1p2B1RP/2p3PK/8/8 w - - 1 2', line: 'Bh7+ Kxh7 g8=Q#', say: 'Your pawn is one step from the end, but Black’s king is in the way.', after: 'The bishop pulled the king aside, and the pawn walked through.' },
+      { id: '8WHDb', fen: '8/3P3p/6p1/8/2P5/4kP2/1p4PP/1r1BK3 b - - 0 1', line: 'Rxd1+ Kxd1 b1=Q#', say: 'White is about to make a queen, so you need a check every move.', after: 'You gave the rook so that your pawn could land with checkmate.' },
+    ],
+  },
+  {
     id: 'back-rank', group: 'Checkmates', name: 'Back rank mate', about: 'A king trapped behind its own pawns.', theme: 'backRankMate',
     steps: [
       { id: 'BzNd4', fen: '6k1/4Rppp/8/8/8/2r2P2/P2r1P1P/6K1 w - - 0 2', line: 'Re8#', show: true, say: 'Black’s king is safe behind three pawns. Too safe: it has no way out.', after: 'A rook on the last rank, and the king can’t step forward. This decides more games than any other mate.' },
@@ -147,6 +207,76 @@ export const LESSONS: Lesson[] = [
     ],
   },
   {
+    id: 'ladder', group: 'Checkmates', name: 'Two rooks', about: 'They take turns, and the king runs out of board.', theme: 'mateIn2',
+    steps: [
+      { fen: '8/5k2/8/R7/1R6/8/8/6K1 w - - 0 1', line: 'Rb6 Ke7 Ra7+ Kf8 Rb8#', show: true, say: 'One rook holds a rank, so the king can’t cross it. The other checks on the next. Then they swap jobs.', after: 'Up the board like a ladder, one rank at a time. Your king never had to help.' },
+      { fen: '6k1/R7/1R6/8/8/8/8/6K1 w - - 0 1', line: 'Rb8#', say: 'One rook already holds the seventh rank. Take the last step.', after: 'The rook on a7 kept the king from stepping forward.' },
+      { fen: '8/8/7k/8/8/5R2/6R1/6K1 w - - 0 1', line: 'Rh3#', say: 'It works sideways too. Your rook on g2 holds the whole g-file.', after: 'The same ladder, turned on its side.' },
+      { fen: '8/8/8/k7/1R6/2R5/8/6K1 w - - 0 1', line: 'Rb8 Ka6 Ra3#', show: true, say: 'Now the king attacks your rook on b4. Slide it far away, but keep it on the same file.', after: 'From far away the rook does the same job, and the king can’t bother it.' },
+      { id: '3EN37', fen: '1k4r1/ppp5/8/7p/P2P1R2/2P2R1K/6rP/8 w - - 0 2', line: 'Rf8+ Rxf8 Rxf8#', say: 'In real games, the king’s own pawns often do the first rook’s job. Finish it.', after: 'One rook was traded, and the other was right behind it.' },
+    ],
+  },
+  {
+    id: 'arabian', group: 'Checkmates', name: 'Rook and knight', about: 'The knight guards the rook, and the king is stuck.', theme: 'arabianMate',
+    steps: [
+      { id: 'IChbS', fen: '7k/5r2/4pN1p/8/8/1P4RP/1P4PK/4r3 w - - 0 2', line: 'Rg8#', show: true, arrows: 'f6g8 f6h7', say: 'A knight on f6 covers g8 and h7, the two squares a king in the corner needs. All that is missing is a rook.', after: 'The knight protected the rook and closed the last way out.' },
+      { id: 'YlCVg', fen: '2r4k/1R5p/p3bNp1/8/4p3/P7/5P1K/8 w - - 1 2', line: 'Rxh7#', say: 'The same knight, the same corner. This time the rook comes from the side.', after: 'From f6 the knight protects h7 just as well as g8.' },
+      { id: 'Mt97J', fen: '7k/6r1/2R2N1p/8/8/3p3P/6PK/rq6 w - - 1 2', line: 'Rc8+ Rg8 Rxg8#', say: 'Black can put a rook in the way. Look one move further.', after: 'Black could only delay it.' },
+      { id: 'qhgR1', fen: '8/8/4N1pk/4P3/1R6/1nr5/5K2/8 w - - 1 2', line: 'Rh4#', say: 'No corner this time. See which squares your knight takes away, and which one Black’s own pawn blocks.', after: 'The knight covered g5 and g7, so one check on the h-file was enough.' },
+      { id: 'skLZP', fen: '8/p7/5R1Q/1p4R1/8/3r1n1P/PP3k2/7K b - - 0 1', line: 'Rd1+ Rg1 Rxg1#', say: 'White has far more pieces, but the king in the corner is alone. Your king and knight are already there.', after: 'The knight on f3 was pinned, and it still protected your rook.' },
+    ],
+  },
+  {
+    id: 'opera', group: 'Checkmates', name: 'Rook and bishop', about: 'The bishop works from far away.', theme: 'operaMate',
+    steps: [
+      { id: 'TsLDm', fen: '5r2/6kp/p5p1/1p6/2b5/P3Q3/6PP/3B2K1 b - - 0 1', line: 'Rf1#', show: true, arrows: 'c4f1', say: 'Your bishop on c4 looks at f1, right next to the king. So the rook can go there safely.', after: 'The king can’t take a rook that a bishop protects, even from three squares away.' },
+      { id: '2Pioa', fen: '8/5R2/1kp5/3p4/3P4/3Bbpr1/PPP4N/5K2 b - - 1 1', line: 'Rg1#', say: 'White is a knight ahead, but the king has hardly any room. Which check can’t it answer?', after: 'The bishop on e3 protected the rook and covered f2. The pawn on f3 did the rest.' },
+      { id: 'c34nW', fen: '1k6/p1r2p2/Bp1Rp3/1N3p2/8/2P2qP1/1P6/1K6 w - - 0 2', line: 'Rd8+ Rc8 Rxc8#', say: 'Your bishop on a6 covers b7 and c8. Check the king, and don’t mind the block.', after: 'A block on c8 didn’t help, because the bishop looks there too.' },
+      { id: 'kCnDb', fen: '2r4k/7p/3p2p1/p7/Q7/PP3P1b/5R1P/7K b - - 0 1', line: 'Rc1+ Rf1 Rxf1#', say: 'The queen on a4 is far from home, and your bishop on h3 covers the way out.', after: 'The bishop on h3 covered g2 and protected your rook on f1.' },
+      { id: 'w3z6F', fen: '6kb/6r1/6B1/7r/3pR3/8/5P2/3R2K1 w - - 0 2', line: 'Re8#', say: 'Here the bishop won’t protect the rook. What is it doing on g6 instead?', after: 'The bishop on g6 covered f7 and h7, and Black’s own pieces filled the rest.' },
+    ],
+  },
+  {
+    id: 'bishops', group: 'Checkmates', name: 'Two bishops', about: 'Two long diagonals that cross like scissors.', theme: 'bodenMate',
+    steps: [
+      { id: 'E5P85', fen: 'r3kb1r/5ppp/p1p1p3/1B1p1b2/3P3B/1PP1P3/5PPP/R3K2R w KQkq - 0 2', line: 'Bxc6#', show: true, arrows: 'h4d8 c6e8', say: 'Your bishop on h4 already covers d8 and e7. The other one gives check on the crossing diagonal.', after: 'Every way out was covered or blocked by a friend.' },
+      { id: 'hvmKs', fen: '4bk2/1p1nb3/p1p2pp1/2P1p2p/1P2P2P/P3BPP1/B3N1K1/8 w - - 0 2', line: 'Bh6#', say: 'Your bishop on a2 looks all the way to g8. Where does the other one belong?', after: 'One bishop gave check, and the other covered f7 and g8.' },
+      { id: 'kM6EB', fen: '5k2/7p/p3p3/2bb4/2N3p1/P2B1P2/2P4P/1R5K b - - 0 1', line: 'Bxf3#', say: 'You can take the pawn on f3 with a pawn or with a bishop. Which one?', after: 'Only the bishop gives check, while the one on the other diagonal covers g1.' },
+      { id: 'JEa1F', fen: '7R/p2kbp2/4p3/1p1p4/3P1P2/Q1Pb4/3B4/2KR4 b - - 0 1', line: 'Bxa3#', say: 'White’s queen just landed on a3. Taking it is good. See what else it does.', after: 'The bishop on d3 covered b1 and c2, so winning the queen was also checkmate.' },
+      { id: 'CtPyV', fen: '8/2B2pkp/3P2p1/2p2b2/2P5/1P4P1/4Bb1P/7K b - - 0 1', line: 'Be4+ Bf3 Bxf3#', say: 'Your bishop on f2 covers g1. Bring in the other one.', after: 'White blocked, and you just took the blocker.' },
+    ],
+  },
+  {
+    id: 'f7', group: 'Checkmates', name: 'The weak square f7', about: 'At the start, only the king guards it. For Black, look at f2.', theme: 'attackingF2F7',
+    steps: [
+      { id: 'eJdEh', fen: 'r2qk2r/1p3pbp/p1n3p1/4p2n/4P3/2NB1Q2/PPP3PP/R1B2RK1 w kq - 1 2', line: 'Qxf7#', show: true, arrows: 'f1f7', say: 'Nothing but the king guards f7. Your queen attacks it, and the rook on f1 backs her up.', after: 'One attacker is not enough. With two, the king can’t take back.' },
+      { id: 'T2efR', fen: 'r3kr2/1p4p1/p1np1q1p/3Np3/4P3/8/PPP2PPP/R2QK2R b KQq - 1 1', line: 'Qxf2#', say: 'The knight on d5 attacks your queen. Before you run, look at f2.', after: 'The rook on f8 was behind the queen all along.' },
+      { id: 'iYQ05', fen: 'r2qk1nb/1pp2p2/p2p4/8/PNBnP3/5QB1/1PP5/R3K3 w Qq - 0 2', line: 'Qxf7#', say: 'The knight on d4 attacks your queen. Is there something better than moving away?', after: 'This time the bishop on c4 was the helper.' },
+      { id: 's9s8o', fen: 'r2qkb1r/ppp2p1p/2np3p/8/2BpP3/1QP2b1P/PP3PP1/RN2K2R w KQkq - 0 2', line: 'Bxf7+ Kd7 Qe6#', say: 'You could take back on f3. But your bishop and queen both aim at f7.', after: 'The bishop on f7 drove the king out, and protected the queen on e6.' },
+      { id: '0Axem', fen: 'rnb1k2r/pp2nppp/1q2p3/2bpP3/8/2P2N2/PP1N1PPP/R1BQKB1R b KQkq - 1 1', line: 'Bxf2+ Ke2 Qe3#', say: 'Now f2. Your queen stands behind your bishop on the same diagonal.', after: 'White’s own pieces left the king nowhere to go.' },
+    ],
+  },
+  {
+    id: 'defend', group: 'Defense', name: 'Answer a check', about: 'Block it, step away, and hit back if you can.', theme: 'defensiveMove',
+    steps: [
+      { id: 'm4LRf', fen: '8/7k/p3p3/Pp2Pr2/1Pp4q/2PpR3/3Q3K/8 w - - 0 2', line: 'Rh3 Qxh3+ Kxh3', show: true, arrows: 'h3h7', say: 'The queen on h4 gives check. You could run. Better: block with the rook, because Black’s own king stands behind the queen.', after: 'She was pinned and couldn’t leave the h-file. The best block is one that attacks.' },
+      { id: '7izWa', fen: '1k6/pp3p2/1b6/1Pp1Q3/3N4/P3PNK1/q6P/8 b - - 1 1', line: 'Bc7 Qxc7+ Kxc7', say: 'The queen on e5 gives check. Find a block that hits back.', after: 'The same trick on a diagonal: White’s king was behind the queen.' },
+      { id: 'gRaYZ', fen: '2r1b1k1/8/p3Q2p/6p1/6P1/2q4P/2P5/2KR2R1 b - - 0 1', line: 'Bf7 Qxc8+ Qxc8', say: 'The queen on e6 gives check, and attacks your rook on c8 as well. One move answers both.', after: 'The bishop blocked the check and attacked the queen. Your own queen guarded the rook all along.' },
+      { id: 'bEGbX', fen: '8/1P3pp1/6kp/1r6/8/R7/1K6/8 w - - 1 2', line: 'Rb3 Rxb7 Rxb7', say: 'You are in check, and your pawn on b7 is one step from the end. Block in a way that keeps it safe.', after: 'If Black had taken on b3, you would take back and make a queen.' },
+      { id: 'xpfFA', fen: '8/p7/1pp1k3/2p1Pp1N/2P2P1n/1P3K2/P7/8 w - - 1 2', line: 'Kg3 Ng6 Ng7+', say: 'Sometimes the king has to step away. Make the step do something.', after: 'Your king attacked the knight and won time. Then your own knight went to work.' },
+    ],
+  },
+  {
+    id: 'escape', group: 'Defense', name: 'Save a lost game', about: 'Stalemate, endless checks, and giving up the last piece.', theme: 'defensiveMove',
+    steps: [
+      { fen: '1Q6/8/8/8/6p1/7k/5q2/7K w - - 0 1', line: 'Qg3+', show: true, arrows: 'b8g3', say: 'Black is about to mate you. But your king has no safe square, so if you also lose the queen, you have no legal move. That is stalemate, and a draw. Give her away!', after: 'Black has to take, with the king or the queen. Either way it is stalemate.' },
+      { fen: '6Q1/p7/7r/8/1p6/k7/2q5/K7 w - - 0 1', line: 'Qb3+', say: 'Black is ahead by a rook and threatens mate. Your king can’t move. What does that tell you?', after: 'Take it or not, there is no win. Never give up while there is a trick left.' },
+      { fen: '6k1/6p1/8/7Q/8/7P/1qr3P1/7K w - - 0 1', line: 'Qe8+ Kh7 Qh5+ Kg8 Qe8+', show: true, say: 'Black has an extra rook, and it is about to hurt. But the king can’t get away from your checks.', after: 'Round and round. If the same position comes up three times, the game is a draw. This is called perpetual check.' },
+      { fen: '8/5pkp/8/3Q4/8/7P/1qr3P1/7K w - - 0 1', line: 'Qg5+ Kf8 Qd8+ Kg7 Qg5+', say: 'The same idea with other pawns. Check from a square where you can keep going.', after: 'There is a hole in the pawns around the king, and your queen goes in and out of it.' },
+      { fen: '8/8/8/8/3b1N2/8/3kp3/7K w - - 0 1', line: 'Nxe2', say: 'Black’s last pawn is about to become a queen. What is it worth to stop it?', after: 'A king and a bishop alone can’t give checkmate, so this is a draw. When you are losing, go for the last pawn.' },
+    ],
+  },
+  {
     id: 'files', group: 'Plans', name: 'Rooks and open files', about: 'Where rooks belong, and what they do there.',
     steps: [
       { fen: 'r5k1/pp3ppp/2p1p3/8/8/2P1P3/PP3PPP/R5K1 w - - 0 1', line: 'Rd1', show: true, arrows: 'd1d8', say: 'There are no pawns on the d-file, so it is open. Rooks need open roads. Take it before Black does.', after: 'The rook went from doing nothing to controlling the whole file.' },
@@ -182,6 +312,36 @@ export const LESSONS: Lesson[] = [
       { id: 'nx1Pu', fen: '8/6pk/4P1qp/8/4KQ2/6P1/8/8 w - - 1 2', line: 'Qf5 Qxf5+ Kxf5', say: 'You are in check. Your pawn on e6 will win the game, if only the queens were gone.', after: 'Your queen blocked the check and pinned Black’s, so the trade was forced.' },
       { id: 'hiFEx', fen: '2K2q1k/3R2p1/2P5/8/7P/8/8/8 w - - 1 2', line: 'Rd8 Qxd8+ Kxd8', say: 'You are in check, and Black has a queen for your rook. Even so, there is a trade that wins.', after: 'Nothing can stop the c-pawn now. What matters is what is left on the board.' },
       { id: 'zS9Ch', fen: '8/6kP/6r1/6PK/8/8/8/8 w - - 1 2', line: 'h8=Q+ Kxh8 Kxg6', say: 'Black’s king guards the rook. Your h-pawn can’t live long, so use it.', after: 'You gave up a pawn to win a rook, and the last pawn will become a queen.' },
+    ],
+  },
+  {
+    id: 'promotion', group: 'Endings', name: 'Make a queen', about: 'The last steps of a pawn, and when not to pick a queen.', theme: 'promotion',
+    steps: [
+      { id: 'ix7c6', fen: '4k3/3n2K1/7P/8/8/8/8/8 w - - 1 2', line: 'h7 Ke7 h8=Q', show: true, say: 'A knight wants to stop your pawn. Check whether it can get there in time.', after: 'Your king covered f6 and f8, the two squares the knight needed.' },
+      { id: 'NShQx', fen: '8/1K6/2Pk4/8/8/8/7b/8 w - - 1 2', line: 'c7 Bf4 c8=Q', say: 'The bishop on h2 watches the diagonal to c7. But what is standing on it?', after: 'Black’s own king was in the bishop’s way, and yours guarded the last two squares.' },
+      { id: 'VhIcN', fen: '6R1/8/8/8/8/5pp1/6k1/4K3 b - - 1 1', line: 'f2+ Ke2 f1=Q+', say: 'A rook is behind one of your pawns. The other one can move with check.', after: 'Your king stood beside the pawns and held them up.' },
+      { id: 'X7iLj', fen: '8/8/8/8/7p/5K1k/P3Q1p1/8 b - - 1 1', line: 'g1=N+ Kf2 Nxe2', say: 'A pawn can become any piece but a king. Which one attacks the king and the queen at once?', after: 'A knight is a rare choice, but it won the queen on the spot.' },
+      { id: 'Yb5Fq', fen: '2R5/8/8/3p1k2/P5p1/1P4K1/2P2p1r/8 b - - 1 1', line: 'f1=N#', say: 'A new queen would be strong. Something smaller ends the game right now.', after: 'Only a knight gives check from there, and the king had no way out.' },
+    ],
+  },
+  {
+    id: 'king-pawn', group: 'Endings', name: 'Kings and pawns', about: 'With little left, the king is a strong piece.', theme: 'pawnEndgame',
+    steps: [
+      { id: 'j16nJ', fen: '8/5k2/5P2/5K2/1p6/8/8/8 b - - 1 1', line: 'b3 Ke4 b2', show: true, say: 'Can White’s king catch your pawn? Picture a square from the pawn to the last rank, as wide as it is long. If the king can’t step into it, the pawn gets through alone.', after: 'White was one step too late.' },
+      { id: 'PqtF6', fen: '8/8/K7/R2pk3/r7/8/PP6/8 b - - 1 1', line: 'Rxa5+ Kxa5 d4', say: 'Both rooks can go. Afterwards, who catches whose pawn?', after: 'The rook trade pulled White’s king to the edge, too far from your pawn.' },
+      { fen: '8/4k3/8/8/4K3/4P3/8/8 w - - 0 1', line: 'Ke5', show: true, say: 'Now the kings. Step in front of Black’s king, with one square between you.', after: 'Black has to move, and must step aside. This is called the opposition: whoever does not have to move is winning the fight.' },
+      { fen: '8/4k3/8/8/3KP3/8/8/8 w - - 0 1', line: 'Ke5', say: 'Only one move wins. Take the opposition.', after: 'When Black steps to one side, you go around the other, and the pawn walks up behind your king.' },
+      { fen: '8/8/8/8/3k4/4p3/4K3/8 w - - 0 1', line: 'Ke1 Kd3 Kd1', say: 'Now you are defending. Go back so that you can meet the king face to face.', after: 'If the pawn moves up with check, you go to e1, and Black has to give up the pawn or allow stalemate.' },
+    ],
+  },
+  {
+    id: 'rook-endings', group: 'Endings', name: 'Rook endings', about: 'The most common ending, and its handiest tricks.', theme: 'rookEndgame',
+    steps: [
+      { fen: '8/5pk1/6p1/P6p/7P/1r4P1/5P2/3R2K1 w - - 0 1', line: 'Ra1', show: true, arrows: 'a1a8', say: 'Rooks belong behind passed pawns. Every step your pawn takes gives the rook more room.', after: 'In front of the pawn it would be in the way. Behind it, it pushes.' },
+      { id: '0lF9z', fen: '7R/5p2/1r3k2/8/5K2/8/8/8 w - - 1 2', line: 'Rh6+ Ke7 Rxb6', say: 'Black’s king and rook are both on the sixth rank.', after: 'Always look for this when a king and rook share a line.' },
+      { id: 'rUMnv', fen: '2k5/8/2K5/r7/8/8/8/7R w - - 1 2', line: 'Rh8#', say: 'Your king stands right in front of the other one. What does it take away?', after: 'Your king covered all three squares in front, so one check was enough.' },
+      { fen: 'R7/P4k2/8/8/8/8/r7/6K1 w - - 0 1', line: 'Rh8 Rxa7 Rh7+', say: 'Your rook is in the way of your own pawn. Move it, and set a trap at the same time.', after: 'Black had to take the pawn, and lost the rook. If the king comes closer instead, you make a queen.' },
+      { id: 'bpsH5', fen: '8/8/7p/p2r4/4k1P1/R5KP/8/8 b - - 1 1', line: 'Rd3+ Rxd3 Kxd3', say: 'Would you win without the rooks? Look at your a-pawn, and how far away White’s king is.', after: 'Now it is only kings and pawns, and nobody can catch the pawn on a5.' },
     ],
   },
 ]

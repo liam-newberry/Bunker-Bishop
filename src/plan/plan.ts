@@ -24,14 +24,14 @@ export interface Plan {
 
 /** The lessons for each weakness, in order. Their puzzles go with them. */
 const TEACH: Record<Theme, string[]> = {
-  loose: ['loose', 'guard'],
-  fork: ['fork'],
-  line: ['pin', 'skewer', 'discovered'],
-  mate: ['back-rank', 'support', 'smothered'],
-  pawn: ['passed'],
-  chance: ['loose', 'fork', 'guard', 'pin', 'skewer', 'discovered'],
-  missedMate: ['support', 'back-rank', 'smothered', 'sacrifice'],
-  quiet: ['outposts', 'files', 'trade'],
+  loose: ['loose', 'guard', 'trapped'],
+  fork: ['fork', 'attraction'],
+  line: ['pin', 'skewer', 'discovered', 'double-check'],
+  mate: ['back-rank', 'support', 'defend', 'f7', 'smothered', 'escape'],
+  pawn: ['passed', 'promotion', 'king-pawn'],
+  chance: ['loose', 'fork', 'guard', 'pin', 'skewer', 'discovered', 'trapped', 'deflection', 'intermezzo', 'attraction', 'double-check'],
+  missedMate: ['support', 'back-rank', 'ladder', 'opera', 'arabian', 'f7', 'smothered', 'bishops', 'sacrifice'],
+  quiet: ['outposts', 'files', 'trade', 'rook-endings', 'king-pawn'],
 }
 const ENDINGS: Partial<Record<Theme, string>> = { mate: 'Checkmates', missedMate: 'Checkmates', pawn: 'Pawn endings' }
 
