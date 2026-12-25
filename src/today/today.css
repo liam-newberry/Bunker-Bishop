@@ -1,0 +1,23 @@
+.today .streak { display: flex; gap: 24px; align-items: center; justify-content: space-between; padding: 18px 20px; background: var(--tint); border: 1px solid var(--accent-line); border-radius: 14px; }
+.today .streak b { font-size: 46px; font-weight: 700; letter-spacing: -1.5px; line-height: 1; color: var(--gold-ink); font-variant-numeric: tabular-nums; }
+.today .streak span { margin-left: 8px; font-size: 17px; font-weight: 650; }
+.today .streak p { margin: 10px 0 4px; }
+.today .streak small { color: var(--muted); }
+.today .month { flex: none; display: grid; grid-template-columns: repeat(7, 26px); gap: 4px; text-align: center; font-size: 11px; font-variant-numeric: tabular-nums; }
+.today .month em { font-style: normal; font-weight: 600; color: var(--muted); }
+.today .month i { display: grid; place-items: center; height: 22px; border-radius: 6px; font-style: normal; color: var(--muted); background: var(--card); }
+.today .month .done { background: var(--gold); color: var(--on-gold); font-weight: 700; }
+.today .month .now { outline: 2px solid var(--gold-ink); outline-offset: -1px; }
+.today .month .later { opacity: .45; }
+.today .tasks { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
+.today .tasks li { display: flex; align-items: center; gap: 14px; padding: 13px 14px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); }
+.today .tasks div { flex: 1; min-width: 0; }
+.today .tasks p { margin-top: 3px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.today .tasks button { min-width: 112px; }
+.today .mark { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: var(--raised); color: var(--muted); }
+.today .done .mark { background: var(--gold); color: var(--on-gold); }
+.today .mark svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.today .week { grid-template-columns: repeat(4, 1fr); }
+.today .week .tile:first-child { background: var(--card); border-color: var(--line); }
+.today .week .tile:first-child b { color: var(--text); }
+.today .tasks button.primary { padding-block: 8px; font-size: inherit; }

@@ -5,6 +5,7 @@ import { changeText } from '../rated/view'
 import '../review/review.css'
 import '../practice/practice.css'
 import { chart } from '../screens'
+import { trained } from '../today/store'
 import { choose, daily, FRESH, run, score, solveDaily, themeName, type Puzzle, type Saved } from './puzzles'
 import { createRush, LENGTHS } from './rush'
 import { createSolver } from './solver'
@@ -93,6 +94,7 @@ export function mountPuzzles(root: HTMLElement) {
       hint.disabled = reveal.disabled = right
     },
     done(p, shown) {
+      if (!shown) void trained().catch(() => {}) // a day missed in the count is no reason to stop
       if (rush.running) return
       if (mode === 'Daily' && !shown) keep(solveDaily(saved, today()))
       paint()

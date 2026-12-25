@@ -75,6 +75,8 @@ export function createRated(files: Files) {
     forfeit: () => end(0),
     /** The bot broke. */
     cancel,
+    /** The unfinished rated game, if it is in this file. */
+    pendingIn: (file: string): Pending | undefined => (ledger?.pending?.file === file ? ledger.pending : undefined),
     /** Who you were playing, if this saved game is the unfinished rated one. */
     pendingFor: (game: GameRecord): Pending | undefined => (ledger?.pending?.file === files.fileOf(game) ? ledger?.pending : undefined),
   }

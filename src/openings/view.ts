@@ -7,9 +7,10 @@ import '../puzzles/puzzles.css'
 import '../review/review.css'
 import { answered, choose, LINES, spot, state, yours, type Line } from './lines'
 import { OPENINGS, type Opening } from './openings'
+import { trained } from '../today/store'
 import './openings.css'
 
-const file = jsonFile<Progress>('openings.json', 'openings', (saved) =>
+export const openingsFile = jsonFile<Progress>('openings.json', 'openings', (saved) =>
   saved && typeof saved === 'object' && !Array.isArray(saved) && Object.values(saved).every((p: any) => Number.isInteger(p?.level) && Number.isInteger(p?.due)))
 
 const plural = (n: number) => `${n} line${n === 1 ? '' : 's'}`
@@ -81,7 +82,7 @@ export function mountOpenings(root: HTMLElement) {
 
     function learn(step: number, right: boolean) {
       progress = answered(progress, spot(line, line.moves[step]), right, today())
-      file.write(progress).catch((error) => closed || (el('about').textContent = `Could not save: ${error}`))
+      openingsFile.write(progress).catch((error) => closed || (el('about').textContent = `Could not save: ${error}`))
     }
     function miss(step: number) {
       if (teaching || missed.has(step)) return
@@ -112,6 +113,7 @@ export function mountOpenings(root: HTMLElement) {
       },
       scored() {},
       done() {
+        void trained().catch(() => {})
         el('played').textContent = moves(line.moves.length)
         show.hidden = true
         next.hidden = false
@@ -174,7 +176,7 @@ export function mountOpenings(root: HTMLElement) {
   }
 
   root.innerHTML = '<p>Loading…</p>'
-  file.read().then(
+  openingsFile.read().then(
     (saved) => {
       if (closed) return
       progress = saved ?? {}

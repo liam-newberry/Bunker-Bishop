@@ -12,7 +12,7 @@ import { getPref, setPref } from './prefs'
 import { version } from '../package.json'
 import { ANY, pick } from './filters/filters'
 import { filter, filterMenus } from './filters/view'
-import { mySide, outcome, recent, summarise, timeLabel } from './saved'
+import { botOf, mySide, outcome, recent, summarise, timeLabel } from './saved'
 import { PLAY_BUTTON, applySettings, renderSettings, renderStats, showExport, showGuide } from './screens'
 import { playMove, setVolume, volume } from './sound'
 import { mountMatch } from './game/match'
@@ -26,9 +26,17 @@ import { createReview } from './review/review'
 import { DEPTHS } from './review/store'
 import { createRated } from './rated/rated'
 import { readLedger, writeLedger } from './rated/store'
+import { due, puzzles, today } from './practice/puzzles'
+import { readProgress } from './practice/store'
+import { sources } from './improve/study'
+import { readBook } from './improve/store'
+import { LINES, state as lineState } from './openings/lines'
+import { dayOf } from './today/today'
+import { readDays, trained } from './today/store'
+import { renderToday } from './today/view'
 import { mountEndgames } from './endgames/view'
 import { mountLessons } from './lessons/view'
-import { mountOpenings } from './openings/view'
+import { mountOpenings, openingsFile } from './openings/view'
 import { mountPuzzles, renderPuzzleStats } from './puzzles/view'
 import { readPuzzles } from './puzzles/store'
 import { mountReview } from './review/view'
@@ -47,6 +55,7 @@ app.innerHTML = `
   <aside>
     <div class="brand">${glyph('M6 21h12M8 18h8M9 18c-4-4-2-9 3-13 5 4 7 9 3 13M12 5V3M10.5 12.5l3-3')} <span>Bunker Bishop<small>Offline chess</small></span></div>
     <nav>
+      <button data-id="today">${glyph('M5 5h14v15H5zM5 10h14M9 3v4M15 3v4M9 15l2 2 4-4')} Today</button>
       <button data-id="play">${glyph('M7 5l12 7-12 7z')} Play</button>
       <button data-id="puzzles">${glyph('M9 5a2.5 2.5 0 015 0h5v5a2.5 2.5 0 010 5v5H5v-5a2.5 2.5 0 000-5V5z')} Puzzles</button>
       <button data-id="lessons">${glyph('M3 9l9-4 9 4-9 4zM7 11v5c3 2 7 2 10 0v-5M21 9v6')} Lessons</button>
@@ -433,6 +442,45 @@ el('awards').addEventListener('click', () => attempt('Could not list awards', sh
 // So awards and stars earned before these features arrived are not announced as new.
 void finishedGames().then((games) => (fresh(awards(games)), freshStars(games)), (error) => say(`Could not list your games: ${error instanceof Error ? error.message : error}`))
 
+/** What to do today. A part that can't be read counts as nothing, so the rest still shows. */
+async function daily() {
+  show('other')
+  mark('today')
+  const here = screen
+  const or = <T>(what: Promise<T>, instead: T) => what.catch(() => instead)
+  await settled()
+  const [games, days, solved, book, went, lines, mine] = await Promise.all([
+    listGames(), or(readDays(), new Set<number>()), or(readPuzzles(), undefined), or(readBook(), {}), or(readProgress(), {}), or(openingsFile.read(), undefined), or(sources(), []),
+  ])
+  if (here !== screen) return
+  if (!play.playingRated()) await rated.refresh().catch(() => {}) // it says who is waiting
+  if (here !== screen) return
+  const played = games.flatMap(({ game }) => (game && botOf(game) ? [game] : []))
+  const finished = played.filter((g) => g.result !== '*')
+  const day = today()
+  // Days before this screen existed still count, as far as the files say.
+  const all = new Set([...days, ...[...finished, ...(solved?.tries.filter((t) => t.score) ?? [])].flatMap(({ date }) => dayOf(date) ?? [])])
+  const newest = games[0]?.game
+  const rival = newest?.result === '*' && newest.moves.length ? rated.pendingIn(games[0].name)?.opponent ?? botOf(newest)?.name ?? (botOf(newest) && 'the bot') : undefined
+  const mistakes = puzzles(Object.fromEntries(mine.flatMap((s) => (book[s.key] ? [[s.key, book[s.key]]] : []))))
+  const states = LINES.map((line) => lineState(line, lines ?? {}, day))
+  renderToday(
+    other,
+    {
+      games: finished, unfinished: rival, days: all, tries: solved?.tries ?? [],
+      dailyDone: solved?.daily?.day === day,
+      mistakes: { due: due(mistakes, went, day).length, all: mistakes.length },
+      lines: { due: states.filter((s) => s === 'due').length, started: states.filter((s) => s !== 'new').length },
+    },
+    day,
+    (id) => {
+      if (id === 'daily') setPref('puzzles', solved?.daily?.day === day ? 'Rated' : 'Daily')
+      el(id === 'daily' ? 'puzzles' : id).click()
+    },
+  )
+}
+el('today').addEventListener('click', () => attempt('Could not open Today', daily))
+
 function settings() {
   show('other')
   mark('settings')
@@ -592,6 +640,7 @@ const play = mountGame(el('game'), {
     el('last').hidden = false
     setTimeout(match.refresh) // once this game is on its way to disk
     keep(game)
+    if (game.moves.length) void trained().catch(() => {})
     check(game)
     void checkAwards()
   },
@@ -603,7 +652,7 @@ other.addEventListener('playfrom', (event) => {
   say('')
   show('game')
 })
-mark('play')
+el('today').click()
 el('play').addEventListener('click', () => (say(''), show('game')))
 // Empty screens offer a way on.
 other.addEventListener('click', (event) => (event.target as HTMLElement).closest('[data-go]') && el('play').click())

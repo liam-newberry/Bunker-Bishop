@@ -5,7 +5,7 @@ import { applySettings, CHOICES, showGuide } from './screens'
 import { setVolume, volume } from './sound'
 
 export interface MenuActions {
-  open: (screen: 'play' | 'saved' | 'online' | 'improve' | 'explore' | 'import' | 'stats' | 'awards' | 'puzzles' | 'lessons' | 'openings' | 'endgames' | 'settings' | 'about') => void
+  open: (screen: 'today' | 'play' | 'saved' | 'online' | 'improve' | 'explore' | 'import' | 'stats' | 'awards' | 'puzzles' | 'lessons' | 'openings' | 'endgames' | 'settings' | 'about') => void
   /** Presses a button on the screen that is showing, if it is there and usable. */
   press: (id: 'flip' | 'draw' | 'resign' | 'export' | 'newgame') => void
   /** A setting changed from the menu; redraw anything that shows it. */
@@ -70,6 +70,7 @@ export async function installMenu({ open, press, changed }: MenuActions) {
       // Without these, copy and paste stop working in text boxes.
       submenu('Edit', [system('Undo'), system('Redo'), line(), system('Cut'), system('Copy'), system('Paste'), system('SelectAll')]),
       submenu('View', [
+        item('Today', () => open('today'), 'CmdOrCtrl+T'),
         item('Play', () => open('play'), 'CmdOrCtrl+1'),
         item('Saved Games', () => open('saved'), 'CmdOrCtrl+2'),
         item('Online Games', () => open('online'), 'CmdOrCtrl+3'),
