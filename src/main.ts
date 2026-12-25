@@ -34,6 +34,7 @@ import { LINES, state as lineState } from './openings/lines'
 import { dayOf } from './today/today'
 import { readDays, trained } from './today/store'
 import { renderToday } from './today/view'
+import { confetti } from './effects/effects'
 import { createKeeper } from './tournament/keeper'
 import { over as eventOver, YOU, yourMatch, type Saved as Tournaments } from './tournament/tournament'
 import { renderTournament } from './tournament/view'
@@ -681,7 +682,11 @@ el('tournaments').addEventListener('click', () => attempt('Could not open tourna
 
 const play = mountGame(el('game'), {
   inEvent: cups.ours,
-  onEvent: () => el('tournaments').click(),
+  onEvent() {
+    el('tournaments').click()
+    const { event, past } = cups.saved ?? {}
+    if (event && eventOver(event) && past?.[0].place === 1) confetti()
+  },
   rated,
   judge,
   bot: createBot(),

@@ -7,7 +7,7 @@ export type Score = 1 | 0.5 | 0 // White's
 export interface Match { white: string; black: string; score?: Score }
 export const KINDS = {
   League: { about: 'Six players. Everyone plays everyone, so five games for you.', players: 6 },
-  Cup: { about: 'Eight players. Lose and you are out; three wins take the cup.', players: 8 },
+  Cup: { about: 'Eight players. Lose and you are out; three wins take the cup. A draw is played again.', players: 8 },
   'Grand league': { about: 'You against all twelve bots, one game each.', players: CHARACTERS.length + 1 },
 }
 export type Kind = keyof typeof KINDS
