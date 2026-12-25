@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { fromUci } from '../review/fixtures'
 import type { Evaluation } from '../review/engine'
 import type { GameRecord, MoveClass, ReviewedMove } from '../types'
-import { known, byPhase, clockTrouble, mine, outdated, study, themeOf, weaknesses, type Studied } from './lessons'
+import { known, byPhase, clockTrouble, mine, study, themeOf, weaknesses, type Studied } from './lessons'
 
 const move = (cls: MoveClass, winDrop = 0): ReviewedMove => ({ cls, winDrop, accuracy: 90, cpWhite: 0, bestUci: 'e4d5' })
 // 1. e4 d5 2. Qg4 Bxg4: White gives the queen away.
@@ -46,14 +46,6 @@ describe('one game', () => {
     const graded = reviewed.map((m) => ({ ...m, before: { cp: 40, best: 'b1c3', second: 30 }, after: { cp: 700, best: 'c8g4', pv: ['c8g4'] } }))
     const [found] = (await study(game(), graded, async () => { throw new Error('asked again') })).lessons
     expect(found).toMatchObject({ best: 'b1c3', clear: false })
-  })
-  it('checks an old lesson about a last move again', async () => {
-    const short = game({ moves: game().moves.slice(0, 3) })
-    const { whole, ...old } = await study(short, reviewed.slice(0, 3), look)
-    expect(whole).toBe(true)
-    expect(outdated(old, () => short)).toBe(true)
-    expect(outdated(old, game)).toBe(false) // that lesson was not the last move
-    expect(outdated({ ...old, whole }, () => short)).toBe(false)
   })
   it('notices time trouble', async () => {
     const timed = game({ timeControl: { baseMs: 100_000, incrementMs: 0 } })

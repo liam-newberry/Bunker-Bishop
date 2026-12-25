@@ -52,10 +52,10 @@ export function createMine(sources: () => Promise<Source[]>, pause = () => new P
       if (counted.has(key)) continue
       try {
         add(index, game())
+        counted.add(key)
       } catch {
-        // One that can't be read is left out.
+        // One that can't be read is left out, and tried again the next time.
       }
-      counted.add(key)
       if (Date.now() - since < 12) continue
       onStep(counted.size, all.length)
       await pause()

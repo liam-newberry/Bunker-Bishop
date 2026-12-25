@@ -6,9 +6,9 @@ import type { Ratings } from './rating'
 import type { GameRecord, MoveClass, ReviewedMove } from '../types'
 
 /** Raise this when grading changes, so old results are worked out again. */
-const VERSION = 2
+const VERSION = 3
 /** Raise this when the game rating changes. */
-const RATINGS_VERSION = 1
+const RATINGS_VERSION = 2
 
 /** How far Stockfish looks at each move, by the name shown in Settings. */
 export const DEPTHS: Record<string, number> = { Normal: 14, Deep: 16, Deepest: 18 }
@@ -16,8 +16,8 @@ export const chosenDepth = () => DEPTHS[getPref('depth') ?? ''] ?? DEPTHS.Normal
 
 const CLASSES: MoveClass[] = ['brilliant', 'great', 'best', 'excellent', 'good', 'book', 'inaccuracy', 'mistake', 'miss', 'blunder']
 
-/** Everything a review depends on: where the game began, its moves and how it was cut short. */
-const contents = (game: GameRecord) => [game.moves[0]?.fenBefore ?? '', ...game.moves.map((m) => m.uci)].join(' ')
+/** Everything a review depends on: where the game began, its moves, and whether it was a draw. */
+const contents = (game: GameRecord) => [game.moves[0]?.fenBefore ?? '', ...game.moves.map((m) => m.uci), ...(game.result === '1/2-1/2' ? ['drawn'] : [])].join(' ')
 
 /** A short name for a game's moves. Two games could share one, so the moves are checked too.
  *  Adapted from cyrb53 by bryc (public domain), https://github.com/bryc/code. */
@@ -36,7 +36,7 @@ export const packReview = (game: GameRecord, moves: ReviewedMove[], depth: numbe
 
 /** The rating leans on what the review found, so a deeper one makes a new rating. */
 export const packRatings = (game: GameRecord, reviewed: ReviewedMove[], ratings: Ratings) =>
-  JSON.stringify({ version: RATINGS_VERSION, game: contents(game), clock: game.timeControl, drops: reviewed.map((m) => (m.cls === 'book' ? -1 : Math.round(m.winDrop * 10))), ...ratings })
+  JSON.stringify({ version: RATINGS_VERSION, game: contents(game), clock: game.timeControl, drops: reviewed.map((m) => (m.cls === 'book' ? -1 : m.winDrop)), ...ratings })
 
 /** The saved ratings, or nothing if they are damaged, old or about another game. */
 export function unpackRatings(text: string, game: GameRecord, reviewed: ReviewedMove[]): Ratings | undefined {

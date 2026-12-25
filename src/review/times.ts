@@ -1,17 +1,18 @@
 // How long each move took. No DOM: see timesView.ts.
 import type { GameRecord } from '../types'
 
-/** The time spent on each move in milliseconds, or nothing if the game doesn't say. */
-export function moveTimes({ moves, timeControl: { baseMs, incrementMs } }: GameRecord): number[] | undefined {
-  if (!moves.length) return
+/** The time spent on each move in milliseconds, with gaps where the game doesn't say. Nothing if it never does. */
+export function moveTimes({ moves, timeControl: { baseMs, incrementMs } }: GameRecord): (number | undefined)[] | undefined {
   const said = moves.some((m) => m.elapsedMs > 0)
   // Games from other places often have only the clock after each move.
-  if (!said && (!baseMs || !moves.every((m) => m.clockMs > 0))) return
+  const clocks = baseMs > 0 && moves.some((m) => m.clockMs > 0)
+  if (!said && !clocks) return
   return moves.map((m, i) => {
-    if (m.elapsedMs || !baseMs || !m.clockMs) return m.elapsedMs
+    if (m.elapsedMs || !clocks) return m.elapsedMs
+    if (!m.clockMs) return
     // Sites differ on whether a first move earns the increment. It did if there is more than at the start.
     if (i < 2) return Math.max(0, baseMs + (m.clockMs > baseMs ? incrementMs : 0) - m.clockMs)
-    return moves[i - 2].clockMs ? Math.max(0, moves[i - 2].clockMs + incrementMs - m.clockMs) : 0
+    return moves[i - 2].clockMs ? Math.max(0, moves[i - 2].clockMs + incrementMs - m.clockMs) : undefined
   })
 }
 
@@ -24,7 +25,7 @@ export function spoken(ms: number) {
 }
 
 /** The usual time for one side. The middle one, so a single long think doesn't hide the rest. */
-export function typical(times: number[], parity: number) {
-  const side = times.filter((_, i) => i % 2 === parity).sort((a, b) => a - b)
+export function typical(times: (number | undefined)[], parity: number) {
+  const side = times.filter((t, i): t is number => t !== undefined && i % 2 === parity).sort((a, b) => a - b)
   return side[Math.floor(side.length / 2)]
 }

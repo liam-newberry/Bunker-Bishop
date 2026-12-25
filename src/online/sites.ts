@@ -167,11 +167,11 @@ export const rated = (name: string, elo: string) => (elo ? `${name} (${elo})` : 
 export function toRecord(online: OnlineGame, user: string): GameRecord {
   const game = fromPgn(online.pgn)
   const { baseMs, incrementMs } = game.timeControl
-  const mine = sideOf(online, user) === 'white'
+  const side = playedBy(online, user) // neither, if the name was changed since
   return {
     ...game,
-    white: mine ? 'You' : rated(game.white, online.whiteElo),
-    black: mine ? rated(game.black, online.blackElo) : 'You',
+    white: side === 'white' ? 'You' : rated(game.white, online.whiteElo),
+    black: side === 'black' ? 'You' : rated(game.black, online.blackElo),
     // These sites give the time left after each move, not the time it took.
     // For games played over days the number means something else, so leave it out.
     moves: game.moves.map((move, i) => ({

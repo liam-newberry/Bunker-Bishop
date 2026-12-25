@@ -16,6 +16,7 @@ import '../practice/practice.css'
 import '../puzzles/puzzles.css'
 import { createStockfish, type Engine, type Evaluation } from '../review/engine'
 import '../review/review.css'
+import { askPromotion } from '../promote'
 import { playMove } from '../sound'
 import { DRILLS, ended, play, slipped, spot, type Drill } from './drills'
 
@@ -164,7 +165,11 @@ export function mountEndgames(root: HTMLElement) {
 
     async function answer(from: Key, to: Key) {
       const pawn = position(now()).board.getRole(parseSquare(from)!) === 'pawn'
-      push(from + to + (pawn && (to[1] === '1' || to[1] === '8') ? 'q' : ''))
+      const before = run
+      const piece = pawn && (to[1] === '1' || to[1] === '8') ? await askPromotion(position(now()).turn) : ''
+      if (closed || before !== run) return
+      if (piece === undefined) return draw()
+      push(from + to + piece)
       const mine = ++run
       verdict('')
       draw()

@@ -19,7 +19,7 @@ export const puzzles = (book: Record<string, Studied>): Puzzle[] =>
   Object.entries(book).flatMap(([key, { lessons, against, at }]) => {
     const clear = lessons.filter((l) => l.clear && l.best)
     const same = (a: Lesson, b: Lesson) => a.best.slice(2) === b.best.slice(2) && Math.abs(a.ply - b.ply) <= 4
-    return clear.filter((l) => !clear.some((o) => o !== l && same(o, l) && (o.lost > l.lost || (o.lost === l.lost && o.ply < l.ply)))).map((l) => ({ ...l, id: `${key}#${l.ply}`, against, at }))
+    return clear.filter((l) => !clear.some((o) => o !== l && same(o, l) && (o.lost > l.lost || (o.lost === l.lost && o.ply < l.ply)))).map((l) => ({ ...l, id: `${key.replace(/:(white|black)$/, '')}#${l.ply}` /* a move has only one side */, against, at }))
   })
 
 /** Those to do now: what is due again first, then new ones, the costliest mistakes first. */

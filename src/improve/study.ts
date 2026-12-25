@@ -19,15 +19,12 @@ export async function sources(saved = listGames()): Promise<Source[]> {
     game && game.result !== '*' && mySide(game) && !coached.has(name) ? [{ key: `bot:${name}`, against: rival(game), at: game.date, game: () => game }] : [],
   )
   const online: Source[] = []
-  const taken = new Set<string>()
   for (const account of await listAccounts())
     for (const g of await readGames(account)) {
       const side = playedBy(g, account.user)
       if (!side) continue
-      // With both players' accounts here, one game has two sides to learn from.
-      const id = `${account.site}:${g.id}`
-      const key = taken.has(id) ? `${id}:${side}` : id
-      taken.add(id)
+      // Named by side too: with both players' accounts here, one game has two sides to learn from.
+      const key = `${account.site}:${g.id}:${side}`
       const [name, elo] = side === 'white' ? [g.black, g.blackElo] : [g.white, g.whiteElo]
       online.push({ key, against: rated(name, elo), at: new Date(g.at).toISOString().slice(0, 10).replaceAll('-', '.'), game: () => toRecord(g, account.user) })
     }
