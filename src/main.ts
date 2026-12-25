@@ -56,6 +56,9 @@ import { installMenu } from './menu'
 import { createMine } from './explore/mine'
 import { mountExplore } from './explore/view'
 import './phone.css'
+import { finishRestore, mountBackup } from './backup/view'
+
+await finishRestore()
 
 const app = document.getElementById('app')!
 // Our own line icons for the sidebar.
@@ -543,6 +546,7 @@ function settings() {
   show('other')
   mark('settings')
   renderSettings(other)
+  if (!android) mountBackup(other.querySelector('.page')!)
 }
 
 function lessons() {
