@@ -16,6 +16,7 @@
     "fs:allow-stat",
     "fs:allow-rename",
     { "identifier": "fs:allow-remove", "allow": [{ "path": "$APPDATA/games/*.pgn" }, { "path": "$APPDATA/reviews/*.json" }] },
+    { "identifier": "fs:allow-remove", "allow": [{ "path": "$APPDATA/*.json" }, { "path": "$APPDATA/improve/*.json" }] },
     "fs:allow-write-text-file",
     "dialog:default"
   ]
