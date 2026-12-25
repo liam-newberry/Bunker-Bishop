@@ -58,6 +58,7 @@ import { android, installAndroid } from './android'
 import { installMenu } from './menu'
 import { createMine } from './explore/mine'
 import { mountExplore } from './explore/view'
+import { mountVision } from './vision/view'
 import './phone.css'
 import { finishRestore, mountBackup } from './backup/view'
 
@@ -79,6 +80,7 @@ app.innerHTML = `
       <button data-id="lessons">${glyph('M3 9l9-4 9 4-9 4zM7 11v5c3 2 7 2 10 0v-5M21 9v6')} Lessons</button>
       <button data-id="openings">${glyph('M12 6c-2-2-5-2-8-1v13c3-1 6-1 8 1 2-2 5-2 8-1V5c-3-1-6-1-8 1zM12 6v13')} Openings</button>
       <button data-id="endgames">${glyph('M12 3v4M10 5h4M12 7c-4 0-6 3-4 7l1 3h6l1-3c2-4 0-7-4-7zM7 20h10')} Endgames</button>
+      <button data-id="vision">${glyph('M2 12c5-8 15-8 20 0-5 8-15 8-20 0zM12 9a3 3 0 100 6 3 3 0 000-6z')} Board vision</button>
       <button data-id="saved">${glyph('M6 4h12v16l-6-4-6 4z')} Saved games</button>
       <button data-id="online">${glyph('M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18')} Online games</button>
       <button data-id="improve">${glyph('M12 3v3M12 18v3M3 12h3M18 12h3M12 8a4 4 0 100 8 4 4 0 000-8z')} Improve</button>
@@ -598,6 +600,13 @@ function endgames(first?: string) {
   leave = mountEndgames(body, first)
 }
 el('endgames').addEventListener('click', () => (say(''), endgames()))
+
+el('vision').addEventListener('click', () => {
+  say('')
+  show('other')
+  mark('vision')
+  leave = mountVision(other)
+})
 
 const ownMoves = createMine(sources)
 
