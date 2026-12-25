@@ -49,10 +49,14 @@ export async function marked(mark: Mark): Promise<Set<string>> {
   // A failed read throws, so an update can't wipe the list.
   const text = await readTextFile(file, inAppData)
   try {
-    return new Set(JSON.parse(text))
+    const names = JSON.parse(text)
+    if (Array.isArray(names)) return new Set(names)
   } catch {
-    return new Set() // a damaged list starts over
+    // Reported below.
   }
+  // Set aside, never overwritten, so the next try starts fresh.
+  await rename(file, `${file}.damaged`, { oldPathBaseDir: inAppData.baseDir, newPathBaseDir: inAppData.baseDir })
+  throw new Error(`the list of ${mark} games was damaged. It is set aside as ${file}.damaged; a new one starts now.`)
 }
 
 export function setMark(mark: Mark, name: string, on: boolean) {
@@ -69,11 +73,12 @@ export function setMark(mark: Mark, name: string, on: boolean) {
 /** Accuracy and opening per game file, kept after a review so the list can show them. */
 export async function summaries(): Promise<Record<string, Summary>> {
   if (!(await exists('summaries.json', inAppData))) return {}
+  const text = await readTextFile('summaries.json', inAppData) // throws, as above
   try {
-    const all = JSON.parse(await readTextFile('summaries.json', inAppData))
+    const all = JSON.parse(text)
     return all && typeof all === 'object' && !Array.isArray(all) ? all : {}
   } catch {
-    return {} // a damaged file starts over
+    return {} // damaged: worked out again from the reviews
   }
 }
 

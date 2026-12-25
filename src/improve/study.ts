@@ -14,7 +14,7 @@ export interface Source { key: string; at: string; game: () => GameRecord }
 
 /** Your finished games, newest first: those against the bot, and those downloaded. */
 export async function sources(): Promise<Source[]> {
-  const coached = await marked('coached').catch(() => new Set<string>()) // hints would hide your mistakes
+  const coached = await marked('coached') // hints would hide your mistakes
   const here = (await listGames()).flatMap(({ name, game }) =>
     game && game.result !== '*' && mySide(game) && !coached.has(name) ? [{ key: `bot:${name}`, at: game.date, game: () => game }] : [],
   )

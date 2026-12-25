@@ -221,8 +221,8 @@ function choose(games: string[]) {
   )
 }
 
-/** For display: an unreadable list shows as empty instead of hiding the games. */
-const marks = (mark: Mark) => marked(mark).catch(() => new Set<string>())
+/** For display: an unreadable list shows as empty instead of hiding the games. Not for results, which coached games must stay out of. */
+const marks = (mark: Mark) => marked(mark).catch((error) => (say(`Could not read your ${mark} games: ${error instanceof Error ? error.message : error}`), new Set<string>()))
 
 const asked = new Set<string>() // games already queued for a quiet review
 
@@ -334,17 +334,24 @@ async function saved() {
             head.querySelector('b')!.insertAdjacentHTML('beforeend', icon('brilliant'))
           }
           button.className = 'open'
-          button.addEventListener('click', () => review(entry.game, entry.name))
+          button.addEventListener('click', () => {
+            // The review would show the best moves.
+            if (rated.ledger?.pending?.file === entry.name) return say('This rated game is not over. Finish it first, then review it.')
+            review(entry.game, entry.name)
+          })
           item.append(button)
         } else item.append(`${entry.name}: ${entry.error}`)
         const bin = document.createElement('button')
         bin.textContent = 'Delete'
         bin.addEventListener('click', () =>
           attempt('Could not delete the game', async () => {
-            const counts = rated.ledger?.pending?.file === entry.name ? ' It is an unfinished rated game, so it counts as a loss.' : ''
+            const pending = rated.ledger?.pending?.file === entry.name
+            if (pending && play.playingRated()) throw new Error('you are playing it. Finish it or resign first.')
+            const counts = pending ? ' It is an unfinished rated game, so it counts as a loss.' : ''
             const sure = await ask(`Delete this game? This cannot be undone.${counts}`, { title: 'Delete game', kind: 'warning' })
             if (!sure) return
             await deleteGame(entry.name, entry.game)
+            rated.deleted(entry.name)
             games.splice(games.indexOf(entry), 1)
             if (here === screen) draw()
           }),
@@ -393,9 +400,9 @@ async function stats() {
   const here = screen
   await settled()
   const games = await listGames()
-  const coached = await marks('coached') // hints and take-backs would flatter the rating
+  const coached = await marked('coached') // hints and take-backs would flatter the rating
   const details = await summaries().catch(() => ({}) as Awaited<ReturnType<typeof summaries>>)
-  await rated.refresh().catch((error) => say(`Could not load your Elo: ${error}`))
+  if (!play.playingRated()) await rated.refresh().catch((error) => say(`Could not load your Elo: ${error}`))
   const solved = await readPuzzles().catch((error) => void say(`Could not load your puzzle Elo: ${error}`))
   if (here !== screen) return
   renderStats(other, games.flatMap((g) => (g.game && !coached.has(g.name) ? [{ game: g.game, summary: details[g.name] }] : [])), rated.ledger)
@@ -406,7 +413,7 @@ async function stats() {
 async function finishedGames(): Promise<Finished[]> {
   await settled()
   const games = await listGames()
-  const [coached, brilliant] = [await marks('coached'), await marks('brilliant')]
+  const [coached, brilliant] = [await marked('coached'), await marks('brilliant')]
   const details = await summaries().catch(() => ({}) as Awaited<ReturnType<typeof summaries>>)
   return games.reverse().flatMap(({ name, game }) =>
     game && !coached.has(name) ? [{ game, summary: details[name], brilliant: brilliant.has(name) }] : [],
@@ -424,7 +431,7 @@ async function showAwards() {
 }
 el('awards').addEventListener('click', () => attempt('Could not list awards', showAwards))
 // So awards and stars earned before these features arrived are not announced as new.
-void finishedGames().then((games) => (fresh(awards(games)), freshStars(games)), () => {})
+void finishedGames().then((games) => (fresh(awards(games)), freshStars(games)), (error) => say(`Could not list your games: ${error instanceof Error ? error.message : error}`))
 
 function settings() {
   show('other')
@@ -550,7 +557,7 @@ async function judge(fen: string) {
 /** Your rating as the Stats screen estimates it, from the same games. */
 async function estimate() {
   await settled()
-  const [games, coached] = [await listGames(), await marks('coached')]
+  const [games, coached] = [await listGames(), await marked('coached')]
   return history(games.flatMap((g) => (g.game && !coached.has(g.name) ? [g.game] : []))).pop()?.rating
 }
 

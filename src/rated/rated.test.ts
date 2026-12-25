@@ -53,12 +53,20 @@ describe('keeping your Elo', () => {
   })
   it('takes a deleted or abandoned game as one loss', async () => {
     const { open, saved } = setup({ 'a.pgn': game('*') })
-    ;(await open()).moved(game('*'), 'QuietRook', 1200)
+    const rated = await open()
+    rated.moved(game('*'), 'QuietRook', 1200)
+    expect(rated.deleted('b.pgn')).toBeUndefined()
+    rated.deleted('a.pgn')
     delete saved['a.pgn']
     expect(ratingOf((await open()).ledger!, 'Blitz')).toBe(1168)
     const last = await open()
     last.forfeit()
     expect(last.ledger!.games).toHaveLength(1)
+  })
+  it('does not take a game that never reached the disk as a loss', async () => {
+    const { open } = setup()
+    ;(await open()).moved(game('*'), 'QuietRook', 1200)
+    expect((await open()).ledger).toEqual({ rating: 1200, games: [] })
   })
   it('settles a game that ended just as the app closed', async () => {
     const { open, saved } = setup({ 'a.pgn': game('*') })

@@ -39,7 +39,7 @@ export function createRated(files: Files) {
     get ledger() {
       return ledger
     },
-    /** Loads the rating, and settles a game that ended or was deleted while no one was looking.
+    /** Loads the rating, and settles a game that ended while no one was looking.
      *  Not while a rated game is being played. */
     async refresh() {
       if (!ledger) {
@@ -56,8 +56,8 @@ export function createRated(files: Files) {
       const found = await files.find(pending.file)
       if (ledger?.pending !== pending) return // settled meanwhile
       const game = found?.game
-      if (!found) end(0)
-      else if (!game) cancel()
+      // Never saved, or can't be read: that is the disk's fault, not a loss. See `deleted`.
+      if (!game) cancel()
       else if (game.result !== '*') end(SCORE[outcome(game) ?? 'loss'])
     },
     /** From your first move on, the game counts. */
@@ -69,6 +69,8 @@ export function createRated(files: Files) {
     },
     /** The rating change, or nothing if you never moved. */
     finished: (game: GameRecord) => end(SCORE[outcome(game) ?? 'loss']),
+    /** You deleted this saved game. If it was the unfinished rated one, that is a loss. */
+    deleted: (file: string) => (ledger?.pending?.file === file ? end(0) : undefined),
     /** You began something else instead. */
     forfeit: () => end(0),
     /** The bot broke. */
