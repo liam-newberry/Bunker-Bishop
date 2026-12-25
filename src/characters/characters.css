@@ -12,9 +12,16 @@
 .cast input:focus-visible + .face { outline: 2px solid var(--focus); outline-offset: 4px; }
 .cast label:has(:checked) small { color: var(--gold-ink); font-weight: 650; }
 /* Always room for two lines, so the form keeps its height as you pick. */
-.cast p { margin: 12px 0 0; min-height: 4.2em; font-size: 13px; line-height: 1.4; }
-.cast p b { font-size: 15px; }
-.cast p span { color: var(--muted); }
+.about-bot { margin: 12px 0 8px; min-height: 8.4em; font-size: 13px; line-height: 1.4; }
+.about-bot b { font-size: 15px; }
+.about-bot span { color: var(--muted); }
+.about-bot ul { list-style: none; margin: 6px 0 0; padding: 0; color: var(--muted); }
+.about-bot li::before { content: '☆ '; }
+.about-bot li.won { color: var(--gold-ink); }
+.about-bot li.won::before { content: '★ '; }
+.stars { display: flex; font-size: 11px; line-height: 1; }
+.stars i { font-style: normal; color: var(--line); }
+.stars i.won { color: var(--gold); }
 /* What the bot says, between its name and its clock. Never taller than the row. */
 .say { flex: 0 1 auto; max-width: 290px; box-sizing: border-box; max-height: 40px; overflow: hidden; padding: 3px 11px; border-radius: 12px 12px 12px 3px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--line); font-size: 13px; line-height: 17px; font-weight: 500; quotes: none; animation: said 8s forwards; }
 /* The row keeps to the board's width, so words never push the board about. */

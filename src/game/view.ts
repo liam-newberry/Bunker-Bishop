@@ -20,6 +20,7 @@ import { playMove, playSound, unlockSound } from '../sound'
 import { winPercent } from '../review/analyse'
 import { icon } from '../review/icons'
 import { characterNamed, CHARACTERS, createTalk, momentOf } from '../characters/characters'
+import { STARS, type Stars } from '../characters/stars'
 import { face } from '../characters/faces'
 import '../characters/characters.css'
 import { CLOCKS, clockOf, gamesOf, opponentElo, opponentName, playable, ratingOf } from '../rated/rating'
@@ -91,8 +92,9 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
           </div>
           <div class="fields" data-id="casual">
           <div class="cast" data-id="cast">
-            <fieldset aria-label="Opponent">${CHARACTERS.map(({ name, elo }, i) => `<label title="${name}"><input type="radio" name="character" value="${name}" aria-label="${name}, ${elo}"${i ? '' : ' checked'} />${face(name)}<small>${elo}</small></label>`).join('')}</fieldset>
-            <p data-id="cast-about"></p>
+            <fieldset aria-label="Opponent">${CHARACTERS.map(({ name, elo }, i) => `<label title="${name}"><input type="radio" name="character" value="${name}" aria-label="${name}, ${elo}"${i ? '' : ' checked'} />${face(name)}<small>${elo}</small><span class="stars" data-stars="${name}"></span></label>`).join('')}</fieldset>
+            <div class="about-bot" data-id="cast-about"></div>
+            <small data-id="star-total"></small>
           </div>
           <fieldset class="chips"><legend>You play</legend>${chips('color', ['White', 'Random', 'Black'], 'Random')}</fieldset>
           <label class="rating">Bot rating <output data-id="elo">1500</output>
@@ -177,6 +179,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
   })
   let game: Game | undefined
   let reported = false
+  let botStars: Stars = {} // won from each named bot
   let movesSeen = 0
   let failed = '' // why the bot stopped; the game is then over for good
   let asked = 0 // only the newest look for a game to continue counts
@@ -663,6 +666,14 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     }
   })
 
+  /** Who the picked bot is, and the stars to win from it. All our own words. */
+  function aboutBot() {
+    const character = picked()
+    if (!character) return
+    const goals = (botStars[character.name] ?? []).map((s) => `<li${s.have ? ' class="won"' : ''} aria-label="${s.about}: ${s.have ? 'done' : 'not yet'}">${s.about}</li>`)
+    el('cast-about').innerHTML = `<b>${character.name}</b> <span>${character.elo} · ${character.style}</span><br>${character.about}<ul>${goals.join('')}</ul>`
+  }
+
   /** Matches the rest of the page to the form. */
   function showSetup() {
     const data = new FormData(setup)
@@ -673,7 +684,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     el('casual').hidden = isRated
     const character = picked()
     el('casual').classList.toggle('named', !!character)
-    if (character) el('cast-about').innerHTML = `<b>${character.name}</b> <span>${character.elo} · ${character.style}</span><br>${character.about}` // our own words
+    aboutBot()
     begin.textContent = isRated ? 'Find opponent' : 'New game'
     begin.disabled = !ready || (isRated && !ledger)
     if (ledger) {
@@ -719,9 +730,25 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
 
   void refresh()
 
+  /** Shows the stars won from each named bot. */
+  function showStars(all: Stars) {
+    botStars = all
+    for (const [name, list] of Object.entries(all)) {
+      const row = setup.querySelector<HTMLElement>(`[data-stars="${name}"]`)
+      const count = list.filter((s) => s.have).length
+      if (!row) continue
+      row.innerHTML = list.map((_, i) => `<i${i < count ? ' class="won"' : ''}>★</i>`).join('')
+      row.setAttribute('aria-label', `${count} of ${list.length} stars`)
+    }
+    const total = Object.values(all).flat().filter((s) => s.have).length
+    el('star-total').textContent = `★ ${total} of ${STARS} stars`
+    aboutBot()
+  }
+
   return {
     refresh,
     scorecard,
+    stars: showStars,
     /** Returns why it can't, if it can't. */
     playFrom,
     /** Call before removing the view. */
