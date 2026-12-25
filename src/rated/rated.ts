@@ -8,7 +8,7 @@ export interface Files {
   write: (ledger: Ledger) => Promise<void>
   /** The saved file of this game. */
   fileOf: (game: GameRecord) => string | undefined
-  /** What is saved in this file, if it is still there. No game if it can't be read. */
+  /** What is saved in this file, if it is still there. No game if it is damaged. Throws if it can't be read just now. */
   find: (file: string) => Promise<{ game?: GameRecord } | undefined>
   /** Your rating as estimated from casual games, to start from. */
   estimate: () => Promise<number | undefined>
@@ -56,7 +56,7 @@ export function createRated(files: Files) {
       const found = await files.find(pending.file)
       if (ledger?.pending !== pending) return // settled meanwhile
       const game = found?.game
-      // Never saved, or can't be read: that is the disk's fault, not a loss. See `deleted`.
+      // Never saved, or damaged: that is the disk's fault, not a loss. See `deleted`.
       if (!game) cancel()
       else if (game.result !== '*') end(SCORE[outcome(game) ?? 'loss'])
     },

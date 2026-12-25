@@ -3,6 +3,14 @@ import { BaseDirectory, exists, mkdir, readTextFile, rename, writeTextFile } fro
 
 const at = { baseDir: BaseDirectory.AppData }
 
+/** Moves a damaged file out of the way, never over an earlier one. Gives its new name. */
+export async function setAside(file: string) {
+  let to = `${file}.damaged`
+  for (let n = 2; await exists(to, at); n++) to = `${file}.${n}.damaged`
+  await rename(file, to, { oldPathBaseDir: at.baseDir, newPathBaseDir: at.baseDir })
+  return to
+}
+
 /** `what` names it in messages. */
 export function jsonFile<T>(file: string, what: string, valid: (saved: any) => boolean) {
   let writes: Promise<void> = Promise.resolve()
@@ -18,8 +26,7 @@ export function jsonFile<T>(file: string, what: string, valid: (saved: any) => b
       } catch {
         // Reported below.
       }
-      await rename(file, `${file}.damaged`, { oldPathBaseDir: at.baseDir, newPathBaseDir: at.baseDir })
-      throw new Error(`the ${what} file was damaged. It is set aside as ${file}.damaged; open this again to start fresh.`)
+      throw new Error(`the ${what} file was damaged. It is set aside as ${await setAside(file)}; open this again to start fresh.`)
     },
     /** One write at a time, beside the file and then swapped in. */
     write(data: T) {

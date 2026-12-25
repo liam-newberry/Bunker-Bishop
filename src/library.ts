@@ -1,6 +1,7 @@
 // Saved games: PGN files in the app's own data folder, plus files the user picks.
 import { open, save } from '@tauri-apps/plugin-dialog'
 import { BaseDirectory, exists, mkdir, readDir, readTextFile, remove, rename, stat, writeTextFile } from '@tauri-apps/plugin-fs'
+import { setAside } from './jsonFile'
 import { fromPgn, toPgn } from './pgn/pgn'
 import type { Ratings } from './review/rating'
 import { packRatings, packReview, reviewName, unpackRatings, unpackReview } from './review/store'
@@ -55,8 +56,7 @@ export async function marked(mark: Mark): Promise<Set<string>> {
     // Reported below.
   }
   // Set aside, never overwritten, so the next try starts fresh.
-  await rename(file, `${file}.damaged`, { oldPathBaseDir: inAppData.baseDir, newPathBaseDir: inAppData.baseDir })
-  throw new Error(`the list of ${mark} games was damaged. It is set aside as ${file}.damaged; a new one starts now.`)
+  throw new Error(`the list of ${mark} games was damaged. It is set aside as ${await setAside(file)}; a new one starts now.`)
 }
 
 export function setMark(mark: Mark, name: string, on: boolean) {
@@ -140,11 +140,9 @@ export async function deleteGame(name: string, game?: GameRecord) {
     deleted.delete(name) // still there, so keep saving it
     throw error
   }
-  await setMark('favorites', name, false)
-  await setMark('brilliant', name, false)
-  await setMark('coached', name, false)
-  await setSummary(name, undefined)
-  // A review left behind does no harm, so the game still counts as deleted.
+  // Marks or a review left behind do no harm: the game is gone, and that is what counts.
+  for (const mark of ['favorites', 'brilliant', 'coached'] as const) await setMark(mark, name, false).catch(() => {})
+  await setSummary(name, undefined).catch(() => {})
   if (game)
     for (const file of [reviewFile(game), ratingsFile(game)])
       await queue(async () => void ((await exists(file, inAppData)) && (await remove(file, inAppData)))).catch(() => {})
@@ -155,6 +153,17 @@ export const adopt = (game: GameRecord, name: string) => void names.set(game, na
 
 /** The file a game played this session is saved in. */
 export const fileOf = (game: GameRecord) => names.get(game)
+
+/** One saved game. Nothing if it is not there, and no game if the file is damaged. A failed read throws. */
+export async function readGame(name: string): Promise<{ game?: GameRecord } | undefined> {
+  if (!(await exists(`${DIR}/${name}`, inAppData))) return
+  const text = await readTextFile(`${DIR}/${name}`, inAppData)
+  try {
+    return { game: fromPgn(text) }
+  } catch {
+    return {}
+  }
+}
 
 /** Newest first. A file that can't be read is listed with its error. */
 export async function listGames() {

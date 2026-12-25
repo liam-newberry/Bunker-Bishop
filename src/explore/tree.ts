@@ -54,11 +54,13 @@ export function createTree(start = INITIAL_FEN) {
     get board(): Board {
       return { start: steps[0].fen, moves: steps.slice(1).map((s) => s.uci!), at }
     },
-    /** Puts a kept board back. Stops at a move that doesn't fit, and throws if the start doesn't. */
-    open({ start, moves, at: shown }: Board) {
+    /** Puts a kept board back. Stops at a move that doesn't fit, and throws if the start doesn't.
+     *  Says whether all of it came back. */
+    open({ start, moves, at: shown }: Board): boolean {
       this.reset(readFen(start))
       for (const uci of moves) if (!this.play(uci)) break
       this.go(shown)
+      return steps.length === moves.length + 1
     },
     /** The last named opening reached on the way here. */
     get opening() {

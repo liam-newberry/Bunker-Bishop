@@ -7,7 +7,7 @@ import { splitGames } from './import/split'
 import { mountPicker } from './import/view'
 import { fromPgn, toPgn } from './pgn/pgn'
 import { mountGame } from './game/view'
-import { adopt, deleteGame, exportGame, fileOf, keepRatings, keepReview, listGames, marked, openGame, savedRatings, savedReview, saveGame, setMark, setSummary, settled, summaries, type Mark } from './library'
+import { adopt, deleteGame, exportGame, fileOf, keepRatings, keepReview, listGames, marked, openGame, readGame, savedRatings, savedReview, saveGame, setMark, setSummary, settled, summaries, type Mark } from './library'
 import { getPref, setPref } from './prefs'
 import { version } from '../package.json'
 import { ANY, pick } from './filters/filters'
@@ -36,7 +36,7 @@ import { readDays, trained } from './today/store'
 import { renderToday } from './today/view'
 import { confetti } from './effects/effects'
 import { createKeeper } from './tournament/keeper'
-import { over as eventOver, YOU, yourMatch, type Saved as Tournaments } from './tournament/tournament'
+import { isSaved, over as eventOver, YOU, yourMatch, type Saved as Tournaments } from './tournament/tournament'
 import { renderTournament } from './tournament/view'
 import { jsonFile } from './jsonFile'
 import { mountEndgames } from './endgames/view'
@@ -364,6 +364,8 @@ async function saved() {
           attempt('Could not delete the game', async () => {
             const pending = rated.ledger?.pending?.file === entry.name
             if (pending && play.playingRated()) throw new Error('you are playing it. Finish it or resign first.')
+            const current = play.current()
+            if (current && fileOf(current) === entry.name && cups.ours(current)) throw new Error('you are playing it in your tournament. Finish it or resign first.')
             const counts = pending ? ' It is an unfinished rated game, so it counts as a loss.' : ''
             const sure = await ask(`Delete this game? This cannot be undone.${counts}`, { title: 'Delete game', kind: 'warning' })
             if (!sure) return
@@ -619,9 +621,17 @@ async function estimate() {
   return history(games.flatMap((g) => (g.game && !coached.has(g.name) ? [g.game] : []))).pop()?.rating
 }
 
+/** Results are written once the game itself is on disk. If the app closes in between, the next launch finds the
+ *  finished game and counts it then. The other way round, it could be played on after it was counted. */
+const afterGames = <T>(write: (data: T) => Promise<void>) => async (data: T) => {
+  await Promise.resolve() // the save of the last move is asked for in this same step
+  await settled()
+  await write(data)
+}
+
 const rated = createRated({
   read: readLedger,
-  write: writeLedger,
+  write: afterGames(writeLedger),
   fileOf,
   find: (file) => inFile(file),
   estimate,
@@ -631,10 +641,12 @@ const rated = createRated({
 /** The saved game in this file. */
 const inFile = async (file: string) => {
   await settled()
-  return (await listGames()).find((g) => g.name === file)
+  return readGame(file)
 }
+const cupFile = jsonFile<Tournaments>('tournament.json', 'tournament', isSaved)
 const cups = createKeeper({
-  ...jsonFile<Tournaments>('tournament.json', 'tournament', (saved) => Array.isArray(saved?.past) && (!saved.event || (Array.isArray(saved.event.rounds) && !!saved.event.elos))),
+  read: cupFile.read,
+  write: afterGames(cupFile.write),
   fileOf,
   find: inFile,
   problem: (error) => say(`Could not save the tournament: ${error}`),
@@ -664,10 +676,12 @@ async function tournaments() {
         if (here === screen) await tournaments()
       }),
     play() {
-      const match = event && yourMatch(event)
-      if (!match) return
       const current = play.current()
       if (current && cups.ours(current)) return show('game')
+      // The game may have ended while this screen was open.
+      if (cups.saved!.event !== event) return void attempt('Could not open tournaments', tournaments)
+      const match = event && yourMatch(event)
+      if (!match) return
       const problem = play.busy()
       if (problem) return say(problem)
       if (waiting) adopt(waiting, event.file!)
@@ -711,7 +725,7 @@ const play = mountGame(el('game'), {
     el('last').hidden = false
     setTimeout(match.refresh) // once this game is on its way to disk
     keep(game)
-    cups.finished(game)
+    if (cups.finished(game) && app.querySelector('nav [data-id="tournaments"][aria-current]')) el('tournaments').click()
     if (game.moves.length) void trained().catch(() => {})
     check(game)
     void checkAwards()

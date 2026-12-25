@@ -1,10 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import type { GameRecord } from '../types'
 import { createKeeper } from './keeper'
-import { YOU, yourMatch, type Saved } from './tournament'
+import { isSaved, YOU, yourMatch, type Saved } from './tournament'
 
 const clock = { baseMs: 300_000, incrementMs: 0 }
-const game = (result: GameRecord['result'] = '*'): GameRecord => ({ moves: [], timeControl: clock, white: YOU, black: 'Bot Pip (600)', result, date: '2026.12.25' })
+const named = (name: string) => (name === YOU ? YOU : `Bot ${name} (600)`)
+/** Your game of this round, which you win, or leave open. */
+const game = (saved: Saved, how: 'won' | 'lost' | 'open' = 'open'): GameRecord => {
+  const { white, black } = yourMatch(saved.event!)!
+  const wins = (white === YOU) === (how === 'won') ? '1-0' : '0-1'
+  return { moves: [], timeControl: clock, white: named(white), black: named(black), result: how === 'open' ? '*' : wins, date: '2026.12.25' }
+}
 
 /** A disk that outlives the app: `open` is a new launch. */
 function setup() {
@@ -30,9 +36,9 @@ const done = (saved: Saved) => saved.event!.rounds.flat().filter((m) => m.score 
 describe('keeping a tournament', () => {
   it('counts your game once, and no other', async () => {
     const { keeper, disk } = await start()
-    const mine = game()
+    const mine = game(keeper.saved!)
     keeper.started(mine)
-    expect(keeper.finished(game('1-0'))).toBe(false)
+    expect(keeper.finished(game(keeper.saved!, 'won'))).toBe(false)
     mine.result = '1-0'
     expect(keeper.finished(mine)).toBe(true)
     expect(keeper.finished(mine)).toBe(false)
@@ -40,7 +46,7 @@ describe('keeping a tournament', () => {
   })
   it('finds a game you left, and one that ended as the app closed', async () => {
     const { keeper, games, open, disk } = await start()
-    const mine = (games['a.pgn'] = game())
+    const mine = (games['a.pgn'] = game(keeper.saved!))
     keeper.started(mine)
     keeper.kept(mine)
     const again = await open()
@@ -52,7 +58,7 @@ describe('keeping a tournament', () => {
   })
   it('plays a deleted game again', async () => {
     const { keeper, games, open } = await start()
-    const mine = (games['a.pgn'] = game())
+    const mine = (games['a.pgn'] = game(keeper.saved!))
     keeper.started(mine)
     keeper.kept(mine)
     delete games['a.pgn']
@@ -63,7 +69,7 @@ describe('keeping a tournament', () => {
   })
   it('does not count a game from a tournament you left', async () => {
     const { keeper, disk } = await start()
-    const mine = game()
+    const mine = game(keeper.saved!)
     keeper.started(mine)
     keeper.quit()
     keeper.begin('Cup', 1200, clock, '2026.12.25')
@@ -71,10 +77,38 @@ describe('keeping a tournament', () => {
     expect(keeper.finished(mine)).toBe(false)
     expect(done(disk.saved!)).toBe(0)
   })
+  it('refuses an old copy of a game that is already counted', async () => {
+    const { keeper, disk } = await start()
+    const mine = game(keeper.saved!, 'lost')
+    const stale: GameRecord = { ...mine, result: '*' }
+    keeper.started(mine)
+    keeper.finished(mine)
+    keeper.started(stale)
+    stale.result = mine.result
+    expect(keeper.finished(stale)).toBe(false)
+    expect(done(disk.saved!)).toBe(1)
+  })
+  it('keeps the game when it cannot be read just now', async () => {
+    const { keeper, disk, games, open } = await start()
+    const mine = (games['a.pgn'] = game(keeper.saved!))
+    keeper.started(mine)
+    keeper.kept(mine)
+    Object.defineProperty(games, 'a.pgn', { get: () => { throw new Error('busy') }, configurable: true })
+    await expect(open()).rejects.toThrow('busy')
+    expect(disk.saved!.event!.file).toBe('a.pgn')
+  })
+  it('knows a usable file from a damaged one', async () => {
+    const { disk } = await start()
+    const { event } = disk.saved!
+    expect(isSaved(disk.saved)).toBe(true)
+    expect(isSaved({ past: [] })).toBe(true)
+    for (const bad of [{ ...event, rounds: [] }, { ...event, elos: {} }, { ...event, kind: 'x' }, { ...event, rounds: [[{ white: YOU }]] }]) expect(isSaved({ past: [], event: bad })).toBe(false)
+    expect(isSaved({ past: [{}] })).toBe(false)
+  })
   it('remembers how it ended', async () => {
     const { keeper, disk } = await start()
     while (yourMatch(keeper.saved!.event!)) {
-      const mine = game('1-0')
+      const mine = game(keeper.saved!, 'won')
       keeper.started(mine)
       keeper.finished(mine)
     }

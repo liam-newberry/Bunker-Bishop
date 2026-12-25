@@ -24,6 +24,8 @@ import './explore.css'
 const tree = createTree()
 /** What is on disk, once it has been read. */
 let kept: Boards | undefined
+let saving = false // one change to the list at a time
+const written = () => new Date().toLocaleDateString('sv').replaceAll('-', '.')
 
 /** `importPgn` asks for a file and reviews it. Call the returned function before removing it. */
 export function mountExplore(root: HTMLElement, importPgn: () => void, mine: Mine) {
@@ -135,10 +137,10 @@ export function mountExplore(root: HTMLElement, importPgn: () => void, mine: Min
   /** Remembers the board as it is, once you stop for a moment. */
   function keepLast(now = false) {
     clearTimeout(timer)
-    if (!kept) return
+    if (!kept || saving) return // looked at again after saving
     const write = () => {
       const last = tree.board
-      if (!kept || JSON.stringify(last) === JSON.stringify(kept.last)) return
+      if (!kept || saving || JSON.stringify(last) === JSON.stringify(kept.last)) return
       kept = { ...kept, last }
       // Saving by name says so when it fails; this one tries again at the next move.
       boardsFile.write(kept).catch(() => {})
@@ -152,17 +154,24 @@ export function mountExplore(root: HTMLElement, importPgn: () => void, mine: Min
   let editing: string | undefined // the saved board being worked on
   const named = () => (el('keep').textContent = kept?.boards.some((b) => b.name === title.value.trim()) ? 'Replace' : 'Save')
   async function store(boards: Boards['boards']) {
-    const before = kept
-    kept = { last: tree.board, boards }
+    if (saving) return false
+    saving = true
+    const next = { last: tree.board, boards }
     el('trouble').textContent = ''
     try {
-      await boardsFile.write(kept)
+      await boardsFile.write(next)
+      kept = next // only now: what is shown is what is on disk
+      return true
     } catch (error) {
-      kept = before
       el('trouble').textContent = `Could not save: ${error instanceof Error ? error.message : error}`
+      return false
+    } finally {
+      saving = false
+      if (!closed) {
+        drawShelf()
+        keepLast()
+      }
     }
-    drawShelf()
-    return kept !== before
   }
   function drawShelf() {
     named()
@@ -176,14 +185,17 @@ export function mountExplore(root: HTMLElement, importPgn: () => void, mine: Min
         about.textContent = `${board.moves.length} ${board.moves.length === 1 ? 'move' : 'moves'} · ${board.date}`
         open.append(name, about)
         open.addEventListener('click', () => {
+          let whole
           try {
-            tree.open(board)
+            whole = tree.open(board)
           } catch (error) {
             return void (el('trouble').textContent = (error as Error).message)
           }
-          editing = board.name
+          // Saved again under its own name, a shortened board would replace the rest of it.
+          editing = whole ? board.name : undefined
           shelf.close()
           draw()
+          if (!whole) el('problem').textContent = 'Only the first moves of this board could be read. The saved one is unchanged.'
         })
         bin.textContent = 'Delete'
         bin.addEventListener('click', () => {
@@ -209,7 +221,7 @@ export function mountExplore(root: HTMLElement, importPgn: () => void, mine: Min
     event.preventDefault()
     const name = title.value.trim()
     if (!name || !kept) return
-    void store(put(kept.boards, { name, date: new Date().toLocaleDateString('sv').replaceAll('-', '.'), ...tree.board })).then((saved) => {
+    void store(put(kept.boards, { name, date: written(), ...tree.board })).then((saved) => {
       if (saved) editing = name
     })
   })
@@ -223,12 +235,16 @@ export function mountExplore(root: HTMLElement, importPgn: () => void, mine: Min
         ready()
         // Back to where you left off, unless you have begun something already.
         if (found?.last && tree.steps.length === 1 && tree.now.fen === createTree().now.fen) {
+          let whole = false
           try {
-            tree.open(found.last)
+            whole = tree.open(found.last)
           } catch {
             tree.reset()
           }
+          // Kept under a name as it was, because the board on screen is about to take its place.
+          if (!whole) kept = { ...kept, boards: put(kept.boards, { ...found.last, name: freeName(kept.boards, 'Unreadable board'), date: written() }) }
           draw()
+          if (!whole) el('problem').textContent = 'Your last board could not be read in full. It is kept under Save or open.'
         }
       },
       (error) => closed || (el('problem').textContent = `Could not open your boards: ${error instanceof Error ? error.message : error}`),

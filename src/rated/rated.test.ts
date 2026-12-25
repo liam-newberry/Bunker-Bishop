@@ -68,6 +68,15 @@ describe('keeping your Elo', () => {
     ;(await open()).moved(game('*'), 'QuietRook', 1200)
     expect((await open()).ledger).toEqual({ rating: 1200, games: [] })
   })
+  it('waits when the game cannot be read just now', async () => {
+    const { disk, open, saved } = setup({ 'a.pgn': game('*') })
+    ;(await open()).moved(game('*'), 'QuietRook', 1200)
+    Object.defineProperty(saved, 'a.pgn', { get: () => { throw new Error('busy') }, configurable: true })
+    await expect(open()).rejects.toThrow('busy')
+    expect(disk.ledger!.pending).toBeDefined()
+    Object.defineProperty(saved, 'a.pgn', { value: game('1-0') })
+    expect(ratingOf((await open()).ledger!, 'Blitz')).toBe(1232)
+  })
   it('settles a game that ended just as the app closed', async () => {
     const { open, saved } = setup({ 'a.pgn': game('*') })
     ;(await open()).moved(game('*'), 'QuietRook', 1200)

@@ -38,6 +38,19 @@ export function lastMoveBy(moves: GameRecord['moves'], color: Color) {
 const positionKey = (pos: Chess) => makeFen(pos.toSetup()).split(' ').slice(0, 4).join(' ')
 
 /** How to carry on a saved game, or nothing if it isn't an unfinished game against the bot. */
+/** The running clock, noted while you think, so closing the app doesn't give the time back. */
+const whereIn = (record: GameRecord) => [record.date, record.white, record.black, ...record.moves.map((m) => m.uci)].join(' ')
+export const clockNote = (record: GameRecord, left: number) => JSON.stringify({ game: whereIn(record), left })
+/** What the note says was left, if it is about this very position. */
+export function notedClock(note: string | undefined, record: GameRecord): number | undefined {
+  try {
+    const { game, left } = JSON.parse(note ?? '')
+    if (game === whereIn(record) && Number.isFinite(left)) return left
+  } catch {
+    // No note, or a damaged one.
+  }
+}
+
 export function resumeOptions(record: GameRecord): GameOptions | undefined {
   const playerColor = mySide(record)
   if (!playerColor || record.result !== '*' || !record.moves.length) return
@@ -74,6 +87,8 @@ export class Game {
     private onError: (error: unknown) => void,
     /** A saved unfinished game to carry on; it keeps being written to. */
     resume?: GameRecord,
+    /** What was left on the clock of the side to move when that game was closed. */
+    left?: number,
   ) {
     const { timeControl, playerColor, botElo, character } = options
     this.pos = this.beginning()
@@ -89,6 +104,8 @@ export class Game {
       date: new Date().toLocaleDateString('sv').replaceAll('-', '.'), // local day
     }
     if (resume) this.replay()
+    // Thinking time already used still counts.
+    if (left !== undefined) this.turnStart -= Math.max(0, this.clock[this.pos.turn] - left)
     this.flagTimer = setInterval(() => this.checkFlag(), 100)
     void this.botTurn()
   }
