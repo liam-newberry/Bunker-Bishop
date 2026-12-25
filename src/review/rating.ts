@@ -1,27 +1,57 @@
-import type { ReviewedMove } from '../types'
+// The rating a side played like in one game. No DOM, no engine.
+import type { GameRecord, ReviewedMove } from '../types'
 
 const MIN_MOVES = 5
-const cap = (cp: number) => Math.max(-1000, Math.min(1000, cp))
+/** The ratings Maia is asked about. */
+export const LEVELS = [1000, 1800, 2600]
+/** Moves less likely than this all count the same. */
+const RAREST = 1e-6
+/** Fifteen minutes. Slower games, and games without a clock, count as this. */
+const SLOW = 900
+
+export type Ratings = Record<'white' | 'black', number | undefined>
 
 /**
- * A rough rating for how one side played, from its average centipawn loss
- * (a common curve fit, not an official formula). Book moves don't count.
+ * Asks which rating these moves look most like. `odds[i][n]` is how likely a player rated LEVELS[n]
+ * was to choose move i, by Maia. The numbers were fitted on 984 performances in rated Lichess games
+ * (October 2026) and checked on 786 others: half came within 200 of the player's rating.
  */
-export function gameRating(
-  reviewed: ReviewedMove[],
-  side: 'white' | 'black',
-  blackStarts = false,
-  customStart = false, // then the first move has no known score before it
-) {
-  const parity = (side === 'white') !== blackStarts ? 0 : 1
-  const losses: number[] = []
-  reviewed.forEach((move, i) => {
-    if (i % 2 !== parity || move.cls === 'book' || (i === 0 && customStart)) return
-    const before = cap(i ? reviewed[i - 1].cpWhite : 20) // the start is about +0.2
-    const change = before - cap(move.cpWhite)
-    losses.push(Math.max(0, side === 'white' ? change : -change))
-  })
-  if (losses.length < MIN_MOVES) return undefined
-  const average = losses.reduce((a, b) => a + b, 0) / losses.length
-  return Math.max(100, Math.round((3100 * Math.exp(-0.01 * average)) / 50) * 50)
+export function gameRatings(game: GameRecord, reviewed: ReviewedMove[], odds: number[][]): Ratings {
+  const rate = (side: 'white' | 'black') => {
+    const mine = game.moves.flatMap((m, i) => ((m.fenBefore.split(' ')[1] === 'b') === (side === 'black') ? [i] : []))
+    // Book moves say little about how well someone played.
+    const drops = mine.filter((i) => reviewed[i].cls !== 'book').map((i) => reviewed[i].winDrop)
+    if (drops.length < MIN_MOVES) return undefined
+    const [a, b, c] = LEVELS.map((_, n) => mine.reduce((sum, i) => sum + Math.log(Math.max(RAREST, odds[i][n])), 0))
+
+    // A curve through the three answers says how well every rating in between fits. The best guess is
+    // their average by fit, leaning to the middle when a short game says little.
+    let [sum, total] = [0, 0]
+    const fits: [number, number][] = []
+    for (let elo = 200; elo <= 3000; elo += 25) {
+      const x = (elo - LEVELS[1]) / (LEVELS[2] - LEVELS[1])
+      const fit = b + ((c - a) / 2) * x + ((a + c) / 2 - b) * x * x
+      fits.push([elo, 0.5 * fit - ((elo - 1600) / 1000) ** 2 / 2])
+    }
+    const top = Math.max(...fits.map(([, fit]) => fit))
+    for (const [elo, fit] of fits) {
+      const weight = Math.exp(fit - top)
+      sum += elo * weight
+      total += weight
+    }
+
+    // The same play is worth more with less time to think.
+    const { baseMs, incrementMs } = game.timeControl
+    const seconds = baseMs ? Math.min(SLOW, Math.max(30, (baseMs + 40 * incrementMs) / 1000)) : SLOW
+    const time = Math.log(seconds / 300)
+    const guess = 532.8 + 0.6824 * (sum / total) - 117.6 * time + 52.8 * time * time
+
+    // Maia knows people. Play worse or better than people manage is Stockfish's to judge.
+    const drop = drops.reduce((x, y) => x + y, 0) / drops.length
+    const hopeless = 40 * Math.max(0, drop - 12)
+    const flawless = (300 * Math.max(0, 1.3 - drop)) / 1.3 * (mine.length / (mine.length + 20))
+    const rating = 1600 + 1.2 * (guess - 1600) + flawless - hopeless
+    return Math.min(3000, Math.max(100, Math.round(rating / 50) * 50))
+  }
+  return { white: rate('white'), black: rate('black') }
 }

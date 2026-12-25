@@ -2,7 +2,8 @@
 import { open, save } from '@tauri-apps/plugin-dialog'
 import { BaseDirectory, exists, mkdir, readDir, readTextFile, remove, rename, stat, writeTextFile } from '@tauri-apps/plugin-fs'
 import { fromPgn, toPgn } from './pgn/pgn'
-import { packReview, reviewName, unpackReview } from './review/store'
+import type { Ratings } from './review/rating'
+import { packRatings, packReview, reviewName, unpackRatings, unpackReview } from './review/store'
 import type { Summary } from './saved'
 import type { GameRecord, ReviewedMove } from './types'
 
@@ -107,6 +108,24 @@ export function keepReview(game: GameRecord, moves: ReviewedMove[], depth: numbe
   })
 }
 
+const ratingsFile = (game: GameRecord) => reviewFile(game).replace('.json', '.elo.json')
+
+export async function savedRatings(game: GameRecord): Promise<Ratings | undefined> {
+  try {
+    if (await exists(ratingsFile(game), inAppData)) return unpackRatings(await readTextFile(ratingsFile(game), inAppData), game)
+  } catch {
+    // Unreadable: worked out again.
+  }
+}
+
+export function keepRatings(game: GameRecord, ratings: Ratings) {
+  const [file, text] = [ratingsFile(game), packRatings(game, ratings)]
+  return queue(async () => {
+    await mkdir('reviews', { ...inAppData, recursive: true })
+    await replace(file, text)
+  })
+}
+
 /** Deletes a saved game for good, with its marks and its review. */
 export async function deleteGame(name: string, game?: GameRecord) {
   deleted.add(name)
@@ -121,7 +140,9 @@ export async function deleteGame(name: string, game?: GameRecord) {
   await setMark('coached', name, false)
   await setSummary(name, undefined)
   // A review left behind does no harm, so the game still counts as deleted.
-  if (game) await queue(async () => void ((await exists(reviewFile(game), inAppData)) && (await remove(reviewFile(game), inAppData)))).catch(() => {})
+  if (game)
+    for (const file of [reviewFile(game), ratingsFile(game)])
+      await queue(async () => void ((await exists(file, inAppData)) && (await remove(file, inAppData)))).catch(() => {})
 }
 
 /** Keeps a reopened game writing to the file it came from. */

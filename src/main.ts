@@ -6,7 +6,7 @@ import { splitGames } from './import/split'
 import { mountPicker } from './import/view'
 import { fromPgn, toPgn } from './pgn/pgn'
 import { mountGame } from './game/view'
-import { adopt, deleteGame, exportGame, fileOf, keepReview, listGames, marked, openGame, savedReview, saveGame, setMark, setSummary, settled, summaries, type Mark } from './library'
+import { adopt, deleteGame, exportGame, fileOf, keepRatings, keepReview, listGames, marked, openGame, savedRatings, savedReview, saveGame, setMark, setSummary, settled, summaries, type Mark } from './library'
 import { getPref, setPref } from './prefs'
 import { version } from '../package.json'
 import { ANY, pick } from './filters/filters'
@@ -161,6 +161,8 @@ function review(game: GameRecord, name = fileOf(game)) {
         void checkAwards()
       }),
     (depth) => savedReview(game, depth),
+    // Kept only to save time, so a failure doesn't matter.
+    { saved: () => savedRatings(game), keep: (found) => void keepRatings(game, found).catch(() => {}) },
   )
   leave = () => {
     close()

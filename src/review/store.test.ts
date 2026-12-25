@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ReviewedMove } from '../types'
 import { fromUci } from './fixtures'
-import { packReview, reviewName, unpackReview } from './store'
+import { packRatings, packReview, reviewName, unpackRatings, unpackReview } from './store'
 
 const game = fromUci(['e2e4', 'e7e5'])
 const moves: ReviewedMove[] = [
@@ -25,5 +25,15 @@ describe('kept reviews', () => {
     const bad = (change: object) => packReview(game, [{ ...moves[0], ...change }, moves[1]] as ReviewedMove[], 14)
     for (const t of ['', '{}', 'null', text.slice(0, -5), bad({ cls: '<img>' }), bad({ cpWhite: null }), bad({ bestUci: '"><b' })])
       expect(unpackReview(t, game)).toBeUndefined()
+  })
+})
+
+describe('kept game ratings', () => {
+  it('come back for the same game only', () => {
+    const kept = packRatings(game, { white: 1500, black: undefined })
+    expect(unpackRatings(kept, game)).toEqual({ white: 1500, black: undefined })
+    expect(unpackRatings(kept, fromUci(['e2e4']))).toBeUndefined()
+    expect(unpackRatings(kept, { ...game, timeControl: { baseMs: 60_000, incrementMs: 0 } })).toBeUndefined()
+    for (const bad of ['', 'null', '{}', kept.replace('1500', '"<b>"')]) expect(unpackRatings(bad, game)).toBeUndefined()
   })
 })

@@ -1,18 +1,53 @@
 import { describe, expect, it } from 'vitest'
-import type { ReviewedMove } from '../types'
-import { gameRating } from './rating'
+import type { GameRecord, ReviewedMove } from '../types'
+import { gameRatings } from './rating'
 
-const moves = (cps: number[]) => cps.map((cpWhite) => ({ cpWhite, cls: 'good' }) as ReviewedMove)
+/** `likes` is how much each move suits players at 1000, 1800 and 2600: White's, then Black's. */
+function rate(white: number[], black: number[], { drop = 5, moves = 60, baseMs = 300_000, cls = 'good', first = 'w' } = {}) {
+  const other = first === 'w' ? 'b' : 'w'
+  const game = {
+    timeControl: { baseMs, incrementMs: 0 },
+    moves: Array.from({ length: moves }, (_, i) => ({ fenBefore: `8/8/8/8/8/8/8/8 ${i % 2 ? other : first} - - 0 1` })),
+  } as GameRecord
+  const reviewed = game.moves.map(() => ({ winDrop: drop, cls }) as ReviewedMove)
+  return gameRatings(game, reviewed, game.moves.map((m) => (m.fenBefore.includes(' w ') ? white : black)))
+}
+const BEGINNER = [0.3, 0.2, 0.12]
+const MIDDLE = [0.25, 0.3, 0.25]
+const EXPERT = [0.15, 0.25, 0.35]
 
-describe('gameRating', () => {
-  it('rates the side that loses nothing above the side that keeps blundering', () => {
-    // Black gives away 300 each turn; White gives nothing back.
-    const game = moves([20, 320, 320, 620, 620, 920, 920, 1220, 1220, 1500])
-    expect(gameRating(game, 'white')).toBe(3100)
-    expect(gameRating(game, 'black')).toBeLessThan(800)
+describe('gameRatings', () => {
+  it('follows the players whose moves these look like', () => {
+    const { white, black } = rate(BEGINNER, EXPERT)
+    expect(white).toBeLessThan(1000)
+    expect(black).toBeGreaterThan(2100)
+    expect(rate(MIDDLE, MIDDLE).white).toBeGreaterThan(1500)
+    expect(rate(MIDDLE, MIDDLE).white).toBeLessThan(2000)
   })
 
-  it('needs a few moves', () => {
-    expect(gameRating(moves([20, 20]), 'white')).toBeUndefined()
+  it('knows whose move is whose when Black starts', () => {
+    expect(rate(BEGINNER, EXPERT, { first: 'b' })).toEqual(rate(BEGINNER, EXPERT))
+  })
+
+  it('gives more for the same play in a faster game', () => {
+    const at = (baseMs: number) => rate(MIDDLE, MIDDLE, { baseMs }).white!
+    expect(at(60_000)).toBeGreaterThan(at(300_000))
+    expect(at(300_000)).toBeGreaterThan(at(900_000))
+    expect(at(0)).toBe(at(900_000)) // no clock
+  })
+
+  it('goes far down for hanging everything, and up for flawless play', () => {
+    expect(rate(MIDDLE, MIDDLE, { drop: 40 }).white).toBeLessThan(800)
+    expect(rate(EXPERT, EXPERT, { drop: 0 }).white).toBeGreaterThan(rate(EXPERT, EXPERT).white!)
+  })
+
+  it('stays in range when Maia never expected the moves', () => {
+    const { white } = rate([0, 0, 0], MIDDLE, { drop: 60 })
+    expect(white).toBeGreaterThanOrEqual(100)
+  })
+
+  it('needs a few moves outside the opening book', () => {
+    expect(rate(MIDDLE, MIDDLE, { moves: 6 }).white).toBeUndefined()
+    expect(rate(MIDDLE, MIDDLE, { cls: 'book' }).white).toBeUndefined()
   })
 })
