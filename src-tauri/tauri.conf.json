@@ -29,7 +29,13 @@
     "active": true,
     "targets": "all",
     "macOS": {
-      "minimumSystemVersion": "14.0"
+      "minimumSystemVersion": "14.0",
+      "dmg": {
+        "background": "dmg/background.tiff",
+        "windowSize": { "width": 760, "height": 602 },
+        "appPosition": { "x": 285, "y": 460 },
+        "applicationFolderPosition": { "x": 665, "y": 80 }
+      }
     },
     "icon": [
       "icons/32x32.png",
