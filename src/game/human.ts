@@ -13,6 +13,12 @@ export function pressureElo(elo: number, clockMs: number, { baseMs }: TimeContro
   return Math.max(Math.min(LOWEST, elo), Math.round(elo - WORST_DROP * short))
 }
 
+/**
+ * The rating to ask the model for. The bot skips the oddest moves, and at low ratings those are many
+ * of the mistakes, so there it asks for somewhat weaker play. Measured like the cut in bot/encode.ts.
+ */
+export const modelElo = (elo: number) => Math.round(elo - 200 * Math.min(1, Math.max(0, (1400 - elo) / 400)))
+
 /** How much of the usual thinking a move needs: people take back almost without looking. */
 export function reflex(uci: string, choices: number, previous: MoveRecord | undefined) {
   if (choices === 1) return 0 // nothing to decide

@@ -8,8 +8,12 @@ import { kingCastlesTo, makeUci } from 'chessops/util'
 const ROLES = ['pawn', 'knight', 'bishop', 'rook', 'queen', 'king'] as const
 const PROMOTIONS = ['queen', 'rook', 'bishop', 'knight'] as const
 export const MOVE_COUNT = 4096 + 8 * 8 * 4
-/** Moves humans pick less often than this are never played. */
-const MIN_PROBABILITY = 0.01
+/**
+ * Moves people pick less often than this are not played. One rare move is human, but a whole game of
+ * chances to play one adds up to odd play. Measured on 3,900 positions from real games: with this
+ * the bot gives away as much per move as people do, and with 0.01 it gave away more.
+ */
+const MIN_PROBABILITY = 0.05
 
 export interface Encoded {
   tokens: Float32Array // 64 squares x 12 piece kinds
@@ -55,11 +59,16 @@ export function decode(logits: ArrayLike<number>, moves: Encoded['moves']): Reco
   return Object.fromEntries(moves.map((m, i) => [m.uci, weights[i] / total]))
 }
 
-/** Picks a move as often as a human of that rating would. */
-export function sample(probabilities: Record<string, number>, random = Math.random()): string {
+/** The moves worth considering. In a wide-open position even the best ones can be rare. */
+export function considered(probabilities: Record<string, number>, least = MIN_PROBABILITY) {
   const all = Object.entries(probabilities)
-  const likely = all.filter(([, p]) => p >= MIN_PROBABILITY)
-  const pool = likely.length ? likely : all
+  const cut = Math.min(least, Math.max(...all.map(([, p]) => p)) / 2)
+  return all.filter(([, p]) => p >= cut)
+}
+
+/** Picks a move about as often as a human of that rating would. */
+export function sample(probabilities: Record<string, number>, random = Math.random()): string {
+  const pool = considered(probabilities)
   let left = random * pool.reduce((sum, [, p]) => sum + p, 0)
   for (const [uci, p] of pool) {
     left -= p
