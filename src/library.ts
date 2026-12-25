@@ -39,13 +39,15 @@ async function replace(path: string, text: string) {
 /** Resolves once everything asked for so far is on disk (errors go to the caller of the write). */
 export const settled = () => writes.catch(() => {})
 
-const write = (name: string) =>
+const write = (name: string, first?: () => Promise<unknown>) =>
   queue(async () => {
+    await first?.()
     const text = unsaved.get(name)
     if (text === undefined || deleted.has(name)) return // a newer save already took it along
     await mkdir(DIR, { ...inAppData, recursive: true })
     await replace(`${DIR}/${name}`, text)
     ended.delete(name)
+    listing = undefined
     if (unsaved.get(name) === text) unsaved.delete(name)
   })
 
@@ -56,13 +58,15 @@ export async function flush() {
 }
 onClosing(flush)
 
-/** Call after every move: it rewrites the same file. */
-export function saveGame(game: GameRecord) {
+/** Call after every move: it rewrites the same file. A new file waits for `first`, which notes what the game is for:
+ *  if the app stops in between, a note without a game does no harm, but a game without its note would not count. */
+export function saveGame(game: GameRecord, first?: () => Promise<unknown>) {
   // Sorts by time, and is a legal file name everywhere.
-  const name = names.get(game) ?? `${new Date().toISOString().replace(/[:.]/g, '-')}.pgn`
+  const known = names.get(game)
+  const name = known ?? `${new Date().toISOString().replace(/[:.]/g, '-')}.pgn`
   names.set(game, name)
   unsaved.set(name, toPgn(game)) // copied now; the game keeps changing
-  return write(name)
+  return write(name, known ? undefined : first)
 }
 
 /** Lists of saved file names: favorites, and games with a brilliant move, and coached games. */
@@ -166,6 +170,7 @@ export async function deleteGame(name: string, game?: GameRecord, gone = () => {
   }
   unsaved.delete(name)
   ended.delete(name)
+  listing = undefined
   gone()
   // Marks or a review left behind do no harm: the game is gone, and that is what counts.
   for (const mark of ['favorites', 'brilliant', 'coached'] as const) await setMark(mark, name, false).catch(() => {})
@@ -205,22 +210,40 @@ export async function newestGame(): Promise<{ name: string; game?: GameRecord } 
   return found ? { name, ...found } : undefined
 }
 
-/** Newest first. A file that can't be read is listed with its error. */
-export async function listGames() {
+export type Listed = { name: string; game: GameRecord; error?: undefined } | { name: string; error: string; game?: undefined }
+let listing: Promise<Listed[]> | undefined // under way, and nothing was written since it began
+
+/** Newest first. A file that can't be read is listed with its error. Several screens ask at once, so they share the work. */
+export async function listGames(): Promise<Listed[]> {
+  const mine = (listing ??= readAll())
+  try {
+    return [...(await mine)]
+  } finally {
+    if (listing === mine) listing = undefined
+  }
+}
+
+async function readAll() {
   const names = await gameFiles()
-  return Promise.all(
-    names.map(async (name) => {
-      try {
-        const known = ended.get(name)
-        if (known) return { name, game: known }
-        const game = fromPgn(await readTextFile(`${DIR}/${name}`, inAppData))
-        if (game.result !== '*') ended.set(name, game)
-        return { name, game }
-      } catch (error) {
-        return { name, error: String(error) }
-      }
-    }),
-  )
+  const found: Listed[] = Array(names.length)
+  let next = 0
+  const reader = async () => {
+    for (let i = next++; i < names.length; i = next++) found[i] = await readListed(names[i])
+  }
+  await Promise.all(Array.from({ length: 32 }, reader)) // thousands at once would hold up everything else
+  return found
+}
+
+async function readListed(name: string): Promise<Listed> {
+  try {
+    const known = ended.get(name)
+    if (known) return { name, game: known }
+    const game = fromPgn(await readTextFile(`${DIR}/${name}`, inAppData))
+    if (game.result !== '*') ended.set(name, game)
+    return { name, game }
+  } catch (error) {
+    return { name, error: String(error) }
+  }
 }
 
 /** The text of a chosen PGN file, or nothing if the user cancels the file picker. */

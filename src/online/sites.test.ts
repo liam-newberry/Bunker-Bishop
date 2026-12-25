@@ -95,10 +95,26 @@ describe('Lichess', () => {
   it('looks back a month on refresh, for games that ended late', async () => {
     const { get, asked } = site({})
     await download({ ...bo, oldest: '2026-06', latest: '2026-12' }, 'new', get, disk().keep)
-    expect(asked.map((u) => range(u)[0])).toEqual([Date.UTC(2026, 10, 1), Date.UTC(2026, 11, 1)])
+    expect(asked.map((u) => range(u)[0])).toEqual([Date.UTC(2026, 5, 1), Date.UTC(2026, 10, 1), Date.UTC(2026, 11, 1)])
     const first = site({})
     await download({ ...bo, oldest: '2026-12', latest: '2026-12' }, 'new', first.get, disk().keep)
     expect(first.asked.length).toBe(1)
+  })
+
+  it('gets the month again of a correspondence game that ended much later', async () => {
+    const [old, late] = [line('old', Date.UTC(2026, 6, 2)), line('late', Date.UTC(2026, 7, 9))]
+    const all = { 'perfType=correspondence': old + late, [`since=${Date.UTC(2026, 7, 1)}`]: late + line('blitz', Date.UTC(2026, 7, 3)) }
+    const have = { ...bo, oldest: '2026-06', latest: '2026-12' }
+    const { keep, months } = disk()
+    const { get, asked } = site(all)
+    const done = await download(have, 'new', get, keep, undefined, new Set(['old']))
+    expect(asked[0]).toContain('perfType=correspondence&')
+    expect([...months.keys()]).toEqual(['2026-08', '2026-11', '2026-12'])
+    expect(months.get('2026-08')!.map((g) => g.id)).toEqual(['late', 'blitz'])
+    expect(done).toMatchObject({ oldest: '2026-06', latest: '2026-12' })
+    const again = site(all)
+    await download(have, 'new', again.get, disk().keep, undefined, new Set(['old', 'late']))
+    expect(again.asked.length).toBe(3)
   })
 
   it('knows when there is nothing older', async () => {
