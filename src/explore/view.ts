@@ -10,6 +10,7 @@ import { copyText } from '../clipboard'
 import { onClosing } from '../closing'
 import { takenHtml } from '../game/material'
 import '../game/game.css'
+import { askPromotion } from '../promote'
 import { playMove } from '../sound'
 import { winPercent } from '../review/analyse'
 import { lineSan } from '../review/explain'
@@ -79,11 +80,13 @@ export function mountExplore(root: HTMLElement, importPgn: () => void, mine: Min
   const live = createLive()
   let closed = false
 
-  function moved(from: Key, to: Key) {
-    const pos = position(tree.now.fen)
-    // A queen: anything else is rare enough to set up by FEN.
+  async function moved(from: Key, to: Key) {
+    const { fen } = tree.now
+    const pos = position(fen)
     const promotes = pos.board.getRole(parseSquare(from)!) === 'pawn' && (to[1] === '1' || to[1] === '8')
-    if (tree.play(from + to + (promotes ? 'q' : ''))) playMove(tree.now.san!)
+    const piece = promotes ? await askPromotion(pos.turn) : ''
+    if (closed || tree.now.fen !== fen) return
+    if (piece !== undefined && tree.play(from + to + piece)) playMove(tree.now.san!)
     draw()
   }
 

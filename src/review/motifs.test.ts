@@ -46,6 +46,9 @@ describe('calm moves', () => {
     const fen = 'rnbqkb1r/ppp2ppp/8/3p4/4n3/2P2N2/PPP1BPPP/R1BQK2R b KQkq - 0 7'
     expect(purpose(fen, ['e4c3'], 'c3')).toBe('takes back the pawn')
   })
+  it('counts each piece a pawn can become as a choice', () => {
+    expect(purpose('8/P7/8/8/8/1k6/3n4/K7 w - - 0 1', ['a7a8q'])).not.toBe('is the only legal move')
+  })
 })
 
 describe('sentences', () => {

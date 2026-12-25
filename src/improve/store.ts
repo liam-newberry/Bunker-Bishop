@@ -5,7 +5,7 @@ import type { Studied } from './lessons'
 const FILE = 'improve/games.json'
 const at = { baseDir: BaseDirectory.AppData }
 /** Raise this when grading or themes change, so games are studied again. */
-const VERSION = 1
+const VERSION = 2
 
 export type Book = Record<string, Studied>
 

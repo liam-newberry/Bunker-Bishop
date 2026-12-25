@@ -55,7 +55,6 @@ export interface Studied {
   moves: Record<Phase, [moves: number, lost: number]> // your moves in each part, and the chances they cost
   low: [moves: number, mistakes: number] // in time trouble
   calm: [moves: number, mistakes: number] // with time left
-  whole?: true // the last move was looked at properly; older ones were not
 }
 
 const BAD = ['mistake', 'miss', 'blunder']
@@ -111,7 +110,7 @@ export async function study(game: GameRecord, reviewed: Evidenced[], look: (fen:
       ...(before.mate !== undefined && before.mate > 0 && { mate: before.mate }),
     })
   }
-  return { at: game.date, against: rival(game), lessons, moves, low, calm, whole: true }
+  return { at: game.date, against: rival(game), lessons, moves, low, calm }
 }
 
 export const rival = (game: GameRecord) => (mySide(game) === 'white' ? game.black : game.white)
@@ -123,10 +122,6 @@ function ending({ moves }: GameRecord) {
   pos.play(parseUci(last.uci)!)
   return makeFen(pos.toSetup())
 }
-
-/** Studied before last moves were looked at properly, and with a lesson about one. */
-export const outdated = (found: Studied, game: () => GameRecord) =>
-  !found.whole && !!found.lessons.length && found.lessons[found.lessons.length - 1].ply === game().moves.length - 1
 
 /** What was learned from these games. Not from the other side of one, seen through an account since removed. */
 export const known = (all: { key: string; against: string }[], book: Record<string, Studied>) =>

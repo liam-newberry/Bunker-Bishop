@@ -1,5 +1,6 @@
 // The labels on reviewed moves. Our own rules, on top of Lichess's win chances.
 import { normalizeMove, type Chess } from 'chessops/chess'
+import { SquareSet } from 'chessops/squareSet'
 import { parseUci } from 'chessops/util'
 import type { Color, NormalMove, Role, Square } from 'chessops/types'
 import type { MoveClass } from '../types'
@@ -178,9 +179,15 @@ function poisoned(m: MoveFacts): boolean {
   return m.isBest && ((m.fresh ?? 0) >= 3 || (m.winSecond !== undefined && m.winBefore - m.winSecond >= 15)) && m.pos.board.getRole(m.move.from) !== 'king'
 }
 
+/** How many legal moves there are. A pawn reaching the end has four. */
+export function choices(pos: Chess): number {
+  const last = SquareSet.backranks()
+  return [...pos.allDests()].reduce((n, [from, dests]) => n + dests.size() + (pos.board.pawn.has(from) ? 3 * dests.intersect(last).size() : 0), 0)
+}
+
 /** Hardly a choice: in check with only a few legal moves. */
 function forced(pos: Chess): boolean {
-  return pos.isCheck() && [...pos.allDests()].reduce((n, [, dests]) => n + dests.size(), 0) <= 3
+  return pos.isCheck() && choices(pos) <= 3
 }
 
 function deliversMate(pos: Chess, move: NormalMove) {

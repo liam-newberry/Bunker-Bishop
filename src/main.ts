@@ -35,8 +35,7 @@ import { known } from './improve/lessons'
 import { sources } from './improve/study'
 import { readBook } from './improve/store'
 import { LINES, state as lineState } from './openings/lines'
-import { daysWith } from './today/today'
-import { readDays, trained } from './today/store'
+import { backfill, readDays, trained } from './today/store'
 import { renderToday } from './today/view'
 import { confetti } from './effects/effects'
 import { createKeeper } from './tournament/keeper'
@@ -459,6 +458,10 @@ async function showAwards() {
   renderAwards(other, all)
 }
 el('awards').addEventListener('click', () => attempt('Could not list awards', showAwards))
+backfill(async () => {
+  const [games, solved] = [await listGames(), await readPuzzles()]
+  return [...games.flatMap(({ game }) => (game && botOf(game) && game.result !== '*' ? [game] : [])), ...(solved?.tries.filter((t) => t.score) ?? [])].map((x) => x.date)
+})
 // So awards and stars earned before these features arrived are not announced as new.
 void finishedGames().then((games) => (fresh(awards(games)), freshStars(games)), (error) => say(`Could not list your games: ${error instanceof Error ? error.message : error}`))
 
@@ -480,8 +483,6 @@ async function daily() {
   const played = games.flatMap(({ game }) => (game && botOf(game) ? [game] : []))
   const finished = played.filter((g) => g.result !== '*')
   const day = today()
-  // Days before this screen existed still count, as far as the files say.
-  const all = daysWith(days, [...finished, ...(solved?.tries.filter((t) => t.score) ?? [])].map((x) => x.date))
   const newest = games[0]?.game
   const rival = newest?.result === '*' && newest.moves.length ? rated.pendingIn(games[0].name)?.opponent ?? botOf(newest)?.name ?? (botOf(newest) && 'the bot') : undefined
   const mistakes = puzzles(known(mine, book))
@@ -489,7 +490,7 @@ async function daily() {
   renderToday(
     other,
     {
-      games: finished, playedToday: getPref('played') === String(day), unfinished: rival, days: all, tries: solved?.tries ?? [],
+      games: finished, playedToday: getPref('played') === String(day), unfinished: rival, days, tries: solved?.tries ?? [],
       dailyDone: solved?.daily?.day === day,
       mistakes: { due: due(mistakes, went, day).length, all: mistakes.length },
       lines: { due: states.filter((s) => s === 'due').length, started: states.filter((s) => s !== 'new').length },
@@ -545,8 +546,7 @@ function endgames() {
 }
 el('endgames').addEventListener('click', () => (say(''), endgames()))
 
-// Named by the opponent too: with both players' accounts here, a game counts once for each.
-const ownMoves = createMine(async () => (await sources()).map((s) => ({ ...s, key: `${s.key} ${s.against}` })))
+const ownMoves = createMine(sources)
 
 function explore() {
   show('other')

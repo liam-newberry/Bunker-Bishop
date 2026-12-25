@@ -28,6 +28,13 @@ describe('kept reviews', () => {
     expect(reviewName(game)).toMatch(/^[0-9a-f]{16}\.json$/)
   })
 
+  it('tell a draw from the same moves without one', () => {
+    const drawn = { ...game, result: '1/2-1/2' as const }
+    expect(unpackReview(packReview(drawn, moves, 14), game)).toBeUndefined()
+    expect(unpackReview(text, drawn)).toBeUndefined()
+    expect(unpackReview(text.replace('"version":3', '"version":2'), game)).toBeUndefined() // graded by older rules
+  })
+
   it('are ignored when damaged or tampered with', () => {
     const bad = (change: object) => packReview(game, [{ ...moves[0], ...change }, moves[1]] as ReviewedMove[], 14)
     for (const t of ['', '{}', 'null', text.slice(0, -5), bad({ cls: '<img>' }), bad({ cpWhite: null }), bad({ bestUci: '"><b' })])
@@ -40,6 +47,7 @@ describe('kept game ratings', () => {
     const kept = packRatings(game, moves, { white: 1500, black: undefined })
     expect(unpackRatings(kept, game, moves)).toEqual({ white: 1500, black: undefined })
     expect(unpackRatings(kept, game, [moves[0], { ...moves[1], winDrop: 9 }])).toBeUndefined() // a deeper review
+    expect(unpackRatings(kept, game, [moves[0], { ...moves[1], winDrop: 1.51 }])).toBeUndefined()
     expect(unpackRatings(kept, fromUci(['e2e4']), moves)).toBeUndefined()
     expect(unpackRatings(kept, { ...game, timeControl: { baseMs: 60_000, incrementMs: 0 } }, moves)).toBeUndefined()
     for (const bad of ['', 'null', '{}', kept.replace('1500', '"<b>"')]) expect(unpackRatings(bad, game, moves)).toBeUndefined()

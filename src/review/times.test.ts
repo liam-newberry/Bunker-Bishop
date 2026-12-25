@@ -25,9 +25,15 @@ describe('move times', () => {
     expect(moveTimes(game(clocks(' [%emt 0:00:04]'), '180+2'))).toEqual([0, 0, 4000])
   })
 
+  it('have gaps where nothing is known', () => {
+    const third = (more: string) => moveTimes(game(`1. e4 { [%clk 0:03:00] } e5 2. Nf3 { [%clk 0:02:58]${more} } Nc6 { [%clk 0:02:50] }`, '180+2'))
+    expect(third('')).toEqual([0, undefined, 4000, undefined])
+    expect(third(' [%emt 0:00:04]')).toEqual([0, undefined, 4000, undefined])
+    expect(typical([1, undefined, 3], 1)).toBeUndefined()
+  })
+
   it('are left out when the game does not have them', () => {
     expect(moveTimes(game('1. e4 e5'))).toBeUndefined()
-    expect(moveTimes(game('1. e4 { [%clk 0:00:58] } e5'))).toBeUndefined()
     expect(moveTimes(game('1. e4 { [%clk 0:00:58] } e5 { [%clk 0:00:58] }', '-'))).toBeUndefined()
     expect(moveTimes(game(''))).toBeUndefined()
   })

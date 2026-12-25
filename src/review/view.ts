@@ -18,6 +18,7 @@ import { lineSan } from './explain'
 import { createLive } from './live'
 import { mountLines } from './linesView'
 import { takenHtml } from '../game/material'
+import { askPromotion } from '../promote'
 import { playMove, playSound } from '../sound'
 import { icon, iconShapes } from './icons'
 import { createOdds } from './odds'
@@ -236,10 +237,11 @@ export function mountReview(
     if (!retry) bubble.show()
     const pos = Chess.fromSetup(parseFen(fen).unwrap()).unwrap()
     const promotes = pos.board.getRole(parseSquare(from)!) === 'pawn' && (to[1] === '1' || to[1] === '8')
-    // A queen, unless the answer to a retry is a different piece on these squares.
-    const answer = retry ? results[retry.list[retry.at]].bestUci : ''
-    const uci = from + to + (promotes ? (answer.startsWith(from + to) && answer[4]) || 'q' : '')
     const before = fen
+    const piece = promotes ? await askPromotion(pos.turn) : ''
+    if (closed || fen !== before) return
+    if (piece === undefined) return place(before)
+    const uci = from + to + piece
     const san = makeSanAndPlay(pos, normalizeMove(pos, parseUci(uci)!))
     playMove(san)
     if (retry)

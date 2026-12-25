@@ -15,6 +15,7 @@ import { lineSan, praise } from '../review/explain'
 import { createLive } from '../review/live'
 import { solves } from '../review/retry'
 import '../review/review.css'
+import { askPromotion } from '../promote'
 import { playMove } from '../sound'
 import { trained } from '../today/store'
 import { today, type Puzzle } from './puzzles'
@@ -98,8 +99,11 @@ export function mountPractice(root: HTMLElement, list: Puzzle[], done: () => voi
     const p = round[at]
     const pos = position(p.fen)
     const promotes = pos.board.getRole(parseSquare(from)!) === 'pawn' && (to[1] === '1' || to[1] === '8')
-    // A queen, unless the answer is another piece on these squares.
-    const uci = from + to + (promotes ? (p.best.startsWith(from + to) && p.best[4]) || 'q' : '')
+    const before = turn
+    const piece = promotes ? await askPromotion(pos.turn) : ''
+    if (closed || before !== turn) return
+    if (piece === undefined) return place(p.fen, true)
+    const uci = from + to + piece
     const san = makeSanAndPlay(pos, normalizeMove(pos, parseUci(uci)!))
     const after = makeFen(pos.toSetup())
     const mine = ++turn

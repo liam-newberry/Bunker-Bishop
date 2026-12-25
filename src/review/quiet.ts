@@ -4,13 +4,12 @@ import type { Chess } from 'chessops/chess'
 import { makeSan } from 'chessops/san'
 import { makeSquare, opposite } from 'chessops/util'
 import type { Color, Role, Square } from 'chessops/types'
-import { exchange } from './classify'
+import { choices, exchange } from './classify'
 import { facts, hanging, position, threatensMate, VALUE } from '../coach/facts'
 import { toMove, walk } from './motifs'
 
 const PIECES: Role[] = ['knight', 'bishop', 'rook', 'queen']
 
-const legal = (pos: Chess) => [...pos.allDests()].reduce((n, [, dests]) => n + dests.size(), 0)
 const middle = (s: Square) => Math.max(Math.abs((s & 7) - 3.5), Math.abs((s >> 3) - 3.5))
 
 /** Whether `color` has no pawn (and, for `both`, the other side neither) on the file of `square`. */
@@ -31,7 +30,7 @@ export function purpose(fen: string, line: string[], last?: string): string {
   if (!step) return ''
   const { after, move, role } = step
   const f = facts(fen, line[0])
-  if (legal(pos) === 1) return 'is the only legal move'
+  if (choices(pos) === 1) return 'is the only legal move'
   if (f.mate) return 'is checkmate'
   const at = makeSquare(move.to)
   if (step.taken && last === at) return `takes back the ${step.taken.role}`

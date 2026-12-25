@@ -8,6 +8,9 @@ const all = puzzles({ a: game(lesson(4, 20), lesson(8, 60), lesson(10, 90, false
 
 describe('puzzles', () => {
   it('skips positions with several good moves', () => expect(all.map((p) => p.id)).toEqual(['a#4', 'a#8', 'b#4']))
+  it('names a puzzle the same whichever account it came through', () => {
+    expect(puzzles({ 'lichess:x:white': game(lesson(4, 20)) }).map((p) => p.id)).toEqual(['lichess:x#4'])
+  })
   it('makes one puzzle of a chance missed twice', () => {
     expect(puzzles({ a: game(lesson(20, 30, true, 'd3g6'), lesson(22, 50, true, 'e4g6'), lesson(24, 50, true, 'd3g6')) }).map((p) => p.id)).toEqual(['a#22'])
   })
