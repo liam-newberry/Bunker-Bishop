@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { fromUci } from '../review/fixtures'
 import type { Evaluation } from '../review/engine'
 import type { GameRecord, MoveClass, ReviewedMove } from '../types'
-import { byPhase, clockTrouble, mine, outdated, study, themeOf, weaknesses, type Studied } from './lessons'
+import { known, byPhase, clockTrouble, mine, outdated, study, themeOf, weaknesses, type Studied } from './lessons'
 
 const move = (cls: MoveClass, winDrop = 0): ReviewedMove => ({ cls, winDrop, accuracy: 90, cpWhite: 0, bestUci: 'e4d5' })
 // 1. e4 d5 2. Qg4 Bxg4: White gives the queen away.
@@ -74,6 +74,10 @@ it('groups causes', () => {
 
 describe('many games', () => {
   const lesson = (theme: 'fork' | 'loose', lost: number) => ({ theme, lost }) as Studied['lessons'][number]
+  it('are not taken from the other side of the same game', () => {
+    const book = { a: one({ against: 'Ann (1500)' }), b: one({ against: 'Bob (1400)' }) }
+    expect(Object.keys(known([{ key: 'a', against: 'Ann (1500)' }, { key: 'b', against: 'Ann (1500)' }, { key: 'c', against: '' }], book))).toEqual(['a'])
+  })
   const one = (over: Partial<Studied>): Studied => ({ at: '', against: '', lessons: [], moves: { opening: [0, 0], middlegame: [0, 0], endgame: [0, 0] }, low: [0, 0], calm: [0, 0], ...over })
   it('ranks by what it cost, not how often', () => {
     expect(weaknesses([one({ lessons: [lesson('loose', 12), lesson('loose', 12)] }), one({ lessons: [lesson('fork', 70)] })])).toEqual([

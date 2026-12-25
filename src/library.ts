@@ -115,16 +115,16 @@ export function keepReview(game: GameRecord, moves: ReviewedMove[], depth: numbe
 
 const ratingsFile = (game: GameRecord) => reviewFile(game).replace('.json', '.elo.json')
 
-export async function savedRatings(game: GameRecord): Promise<Ratings | undefined> {
+export async function savedRatings(game: GameRecord, reviewed: ReviewedMove[]): Promise<Ratings | undefined> {
   try {
-    if (await exists(ratingsFile(game), inAppData)) return unpackRatings(await readTextFile(ratingsFile(game), inAppData), game)
+    if (await exists(ratingsFile(game), inAppData)) return unpackRatings(await readTextFile(ratingsFile(game), inAppData), game, reviewed)
   } catch {
     // Unreadable: worked out again.
   }
 }
 
-export function keepRatings(game: GameRecord, ratings: Ratings) {
-  const [file, text] = [ratingsFile(game), packRatings(game, ratings)]
+export function keepRatings(game: GameRecord, reviewed: ReviewedMove[], ratings: Ratings) {
+  const [file, text] = [ratingsFile(game), packRatings(game, reviewed, ratings)]
   return queue(async () => {
     await mkdir('reviews', { ...inAppData, recursive: true })
     await replace(file, text)

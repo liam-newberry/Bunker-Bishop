@@ -153,6 +153,7 @@ export interface MoveFacts {
   offered?: number // points of material the move leaves for the taking, taken or not
   fresh?: number // the part of that which was not already hanging
   mateBefore?: number // moves to a forced mate for the mover, if there was one
+  letsMate?: boolean // it lets the other side force mate, and that could be helped
   mateAfter?: number // the same after the move: positive if the mover still mates
   unverified?: boolean // might be brilliant, but the deeper look was skipped
 }
@@ -223,5 +224,7 @@ export function classify(m: MoveFacts): MoveClass {
   if (loss >= 10) return 'mistake'
   if (loss >= 5) return 'inaccuracy'
   if (m.isBest) return 'best'
+  // Lost already, so it costs little, but no reason for praise.
+  if (m.letsMate) return 'inaccuracy'
   return drop < 2 ? 'excellent' : 'good'
 }

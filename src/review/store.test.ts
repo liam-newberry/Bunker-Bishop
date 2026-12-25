@@ -37,10 +37,11 @@ describe('kept reviews', () => {
 
 describe('kept game ratings', () => {
   it('come back for the same game only', () => {
-    const kept = packRatings(game, { white: 1500, black: undefined })
-    expect(unpackRatings(kept, game)).toEqual({ white: 1500, black: undefined })
-    expect(unpackRatings(kept, fromUci(['e2e4']))).toBeUndefined()
-    expect(unpackRatings(kept, { ...game, timeControl: { baseMs: 60_000, incrementMs: 0 } })).toBeUndefined()
-    for (const bad of ['', 'null', '{}', kept.replace('1500', '"<b>"')]) expect(unpackRatings(bad, game)).toBeUndefined()
+    const kept = packRatings(game, moves, { white: 1500, black: undefined })
+    expect(unpackRatings(kept, game, moves)).toEqual({ white: 1500, black: undefined })
+    expect(unpackRatings(kept, game, [moves[0], { ...moves[1], winDrop: 9 }])).toBeUndefined() // a deeper review
+    expect(unpackRatings(kept, fromUci(['e2e4']), moves)).toBeUndefined()
+    expect(unpackRatings(kept, { ...game, timeControl: { baseMs: 60_000, incrementMs: 0 } }, moves)).toBeUndefined()
+    for (const bad of ['', 'null', '{}', kept.replace('1500', '"<b>"')]) expect(unpackRatings(bad, game, moves)).toBeUndefined()
   })
 })

@@ -1,12 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { today as dayNumber } from '../practice/puzzles'
 import type { GameRecord } from '../types'
-import { calendar, dayOf, longest, streak, tasks, type Found } from './today'
+import { calendar, dayOf, daysWith, longest, streak, tasks, type Found } from './today'
 
 describe('days', () => {
   it('reads dates the way the calendar counts them', () => {
     expect(dayOf('2026.12.25')).toBe(dayNumber(new Date(2026, 11, 25, 23, 59)))
     expect(dayOf('????.??.??')).toBeUndefined()
+  })
+  it('takes days from old games only up to where counting began', () => {
+    const eve = dayOf('2026.12.24')!
+    expect(daysWith(new Set([eve + 1]), ['2026.12.24', '2026.12.25'])).toEqual(new Set([eve + 1, eve]))
+    expect(daysWith(new Set([eve - 5, eve + 1]), ['2026.12.24'])).toEqual(new Set([eve - 5, eve + 1]))
+    expect(daysWith(new Set(), ['2026.12.24', '????.??.??'])).toEqual(new Set([eve]))
   })
   it('counts days in a row, and waits for today', () => {
     expect(streak(new Set([7, 8, 9, 10]), 10)).toBe(4)

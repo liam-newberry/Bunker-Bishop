@@ -7,7 +7,8 @@ import { parseFen } from 'chessops/fen'
 import { parseUci } from 'chessops/util'
 import type { NormalMove } from 'chessops/types'
 import { fromUci } from './fixtures'
-import { accuracy, analyse, winPercent } from './analyse'
+import type { GameRecord } from '../types'
+import { accuracy, analyse, grade, winPercent } from './analyse'
 import { classify, isSacrifice, offered, sacrificed, type MoveFacts } from './classify'
 import { MATE, createEngine, type Transport } from './engine'
 
@@ -199,8 +200,17 @@ describe('analyse', () => {
 
   it('scores a threefold repetition as a draw', async () => {
     const back = ['g1f3', 'g8f6', 'f3g1', 'f6g8']
-    const reviewed = await analyse(fromUci([...back, ...back]), { evaluate: async () => ({ cp: 300, best: '' }) }, () => {})
-    expect(reviewed[7].cpWhite).toBeCloseTo(0)
+    const ended = async (result: GameRecord['result']) =>
+      (await analyse({ ...fromUci([...back, ...back]), result }, { evaluate: async () => ({ cp: 300, best: '' }) }, () => {}))[7].cpWhite
+    expect(await ended('1/2-1/2')).toBeCloseTo(0)
+    expect(await ended('*')).toBe(300) // nobody claimed it, so the game goes on
+  })
+
+  it('does not praise a move that lets them mate', () => {
+    const cls = (before: object) =>
+      grade({ fen: 'rnbqkbnr/pppp1ppp/8/4p3/8/5P2/PPPPP1PP/RNBQKBNR w KQkq - 0 2', uci: 'g2g4', next: 'rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR b KQkq g3 0 2', before: { cp: -700, best: 'e2e4', ...before }, after: { cp: 9999, mate: 1, best: 'd8h4' }, inBook: false, previousDrop: 0 }).reviewed.cls
+    expect(cls({})).toBe('inaccuracy')
+    expect(cls({ mate: -4, cp: -9996 })).toBe('excellent') // mated either way
   })
 
   it('finds the blunder with the real Stockfish', { timeout: 60_000 }, async () => {

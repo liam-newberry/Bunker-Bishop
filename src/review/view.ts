@@ -42,7 +42,7 @@ export function mountReview(
   /** Finds the review kept from last time, if it looked this deep. */
   kept?: (depth: number) => Promise<ReviewedMove[] | undefined>,
   /** Where the game ratings are kept: they take a few seconds to work out. */
-  ratings?: { saved(): Promise<Ratings | undefined>; keep(ratings: Ratings): void },
+  ratings?: { saved(reviewed: ReviewedMove[]): Promise<Ratings | undefined>; keep(reviewed: ReviewedMove[], ratings: Ratings): void },
 ) {
   const depth = chosenDepth()
   root.innerHTML = `
@@ -277,7 +277,9 @@ export function mountReview(
     place(after, uci)
     ground.set({ movable: { dests: new Map() } })
     el('status').textContent = 'Checking…'
-    const [was, now] = await Promise.all([live.evaluate(before), live.evaluate(after)])
+    const [look, now] = await Promise.all([live.evaluate(before), live.evaluate(after)])
+    // A mate the review saw stays the goal, though a quick look may miss it.
+    const was = { ...look, mate: (results[i] as Evidenced).before?.mate ?? look.mate }
     if (closed || !retry || mine !== tries) return
     if (solves(uci, game.moves[i].uci, results[i].bestUci, was, now)) {
       el('status').textContent = 'Good move!'
@@ -523,10 +525,10 @@ export function mountReview(
 
   /** Fills in the game ratings, a little after the rest. */
   async function rate(reviewed: ReviewedMove[]) {
-    let found = await ratings?.saved()
+    let found = await ratings?.saved(reviewed)
     if (!found && !closed) {
       found = gameRatings(game, reviewed, await odds.of(game).finally(odds.close))
-      ratings?.keep(found)
+      ratings?.keep(reviewed, found)
     }
     if (closed) return
     const boxes = el('ratings').querySelectorAll('b')

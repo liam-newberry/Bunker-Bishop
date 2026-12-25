@@ -71,6 +71,7 @@ export function mountPuzzles(root: HTMLElement) {
       : tries.length ? `${solved} of ${tries.length} solved, ${run(tries)} in a row` : 'Solve puzzles to move it'
   }
 
+  let dealt = today() // the day of the puzzle on the board, which may be solved after midnight
   const solver = createSolver(el('host'), {
     ready(p) {
       const side = p.fen.split(' ')[1] === 'w' ? 'Black' : 'White'
@@ -96,7 +97,7 @@ export function mountPuzzles(root: HTMLElement) {
     done(p, shown) {
       if (!shown) void trained().catch(() => {}) // a day missed in the count is no reason to stop
       if (rush.running) return
-      if (mode === 'Daily' && !shown) keep(solveDaily(saved, today()))
+      if (mode === 'Daily' && !shown) keep(solveDaily(saved, dealt))
       paint()
       const elo = mode === 'Rated' && given ? ` ${given}` : ''
       if (shown) verdict(`That was the answer.${elo}`)
@@ -127,7 +128,7 @@ export function mountPuzzles(root: HTMLElement) {
     if (mode === 'Rush') return rush.show()
     const had = new Set(saved.tries.map((t) => t.id))
     let p: Puzzle | undefined
-    if (mode === 'Daily') p = daily(all, today())
+    if (mode === 'Daily') p = daily(all, (dealt = today()))
     else if (mode === 'Themes') {
       p = choose(all, saved.rating, new Set([...had, ...seen]), themes.value)
       if (p) seen.add(p.id)

@@ -15,6 +15,13 @@ export function streak(days: Set<number>, today: number): number {
   return count
 }
 
+/** Every day you did something. The dates of games and puzzles speak only for the time before days were counted:
+ *  a game carries the day it began, which need not be the day it was played. */
+export function daysWith(counted: Set<number>, dates: string[]): Set<number> {
+  const first = Math.min(...counted) // Infinity when nothing was counted yet
+  return new Set([...counted, ...dates.flatMap((date) => dayOf(date) ?? []).filter((day) => day < first)])
+}
+
 export const longest = (days: Set<number>) => Math.max(0, ...[...days].map((day) => (days.has(day + 1) ? 0 : streak(days, day))))
 
 /** The last few weeks, Monday first, up to the end of this one. */
@@ -28,6 +35,7 @@ export function calendar(days: Set<number>, today: number, weeks = 5) {
 
 export interface Found {
   games: GameRecord[] // finished ones against the bot, coached ones too
+  playedToday?: boolean // one ended today, whenever it began
   unfinished?: string // who you are in the middle of a game with
   dailyDone: boolean
   mistakes: { due: number; all: number }
@@ -37,14 +45,14 @@ export interface Task { id: 'play' | 'daily' | 'improve' | 'openings'; name: str
 
 const count = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`
 
-export function tasks({ games, unfinished, dailyDone, mistakes, lines }: Found, today: number): Task[] {
+export function tasks({ games, playedToday, unfinished, dailyDone, mistakes, lines }: Found, today: number): Task[] {
   const played = games.filter((g) => dayOf(g.date) === today)
   const won = played.filter((g) => outcome(g) === 'win').length
   return [
     {
-      id: 'play', name: 'Play a game', done: !!played.length,
-      about: unfinished ? `Your game with ${unfinished} is waiting.` : played.length ? `${count(played.length, 'game')} today, ${won} won.` : 'Against a bot, or for your Elo.',
-      button: unfinished ? 'Carry on' : played.length ? 'Play again' : 'Play',
+      id: 'play', name: 'Play a game', done: !!played.length || !!playedToday,
+      about: unfinished ? `Your game with ${unfinished} is waiting.` : played.length ? `${count(played.length, 'game')} today, ${won} won.` : playedToday ? 'Done for today.' : 'Against a bot, or for your Elo.',
+      button: unfinished ? 'Carry on' : played.length || playedToday ? 'Play again' : 'Play',
     },
     { id: 'daily', name: 'Puzzle of the day', done: dailyDone, about: dailyDone ? 'Solved. A new one comes tomorrow.' : 'One puzzle, new every day.', button: dailyDone ? 'More puzzles' : 'Solve' },
     {
