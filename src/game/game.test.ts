@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Bot, BotMove } from '../types'
-import { Game, type GameOptions } from './game'
+import { clockNote, Game, notedClock, type GameOptions } from './game'
 
 const options: GameOptions = {
   playerColor: 'white',
@@ -32,6 +32,22 @@ describe('Game', () => {
     await play(game, ['e2e4'])
     expect(game.timeLeft('white')).toBe(57_000)
     expect(game.record.moves[1]).toMatchObject({ uci: 'e7e5', elapsedMs: 1000, clockMs: 61_000 })
+  })
+
+  it('does not give thinking time back when the app is closed', async () => {
+    const game = start(scripted(['e7e5']))
+    await play(game, ['e2e4'])
+    await vi.advanceTimersByTimeAsync(30_000)
+    const note = clockNote(game.record, game.timeLeft('white'))
+    game.close()
+    await vi.advanceTimersByTimeAsync(3_600_000) // time away does not count
+    const again = new Game(options, scripted([]), () => 1000, () => {}, (e) => { throw e }, game.record, notedClock(note, game.record))
+    expect(again.timeLeft('white')).toBe(32_000)
+    again.playerMove('g1f3')
+    expect(again.record.moves[2]).toMatchObject({ elapsedMs: 30_000, clockMs: 34_000 })
+    expect(notedClock(note, again.record)).toBeUndefined() // another position now
+    expect([undefined, 'x', '{}'].map((n) => notedClock(n, game.record))).toEqual([undefined, undefined, undefined])
+    again.close()
   })
 
   it('loses on time', async () => {

@@ -23,6 +23,17 @@ export interface Event {
 export interface Past { kind: Kind; date: string; place: number; of: number; winner: string }
 export interface Saved { event?: Event; past: Past[] }
 
+/** Whether a saved file can be used as it is. */
+export const isSaved = (saved: any): saved is Saved => {
+  const isMatch = (m: any) => typeof m?.white === 'string' && typeof m.black === 'string' && [undefined, 0, 0.5, 1].includes(m.score)
+  const isPast = (p: any) => p?.kind in KINDS && typeof p.date === 'string' && Number.isInteger(p.place) && Number.isInteger(p.of)
+  const isEvent = (e: any) =>
+    e?.kind in KINDS && Number.isFinite(e.control?.baseMs) && Number.isFinite(e.control.incrementMs) && Number.isFinite(e.elos?.[YOU]) &&
+    Array.isArray(e.rounds) && !!e.rounds.length && e.rounds.every((r: any) => Array.isArray(r) && !!r.length && r.every((m: any) => isMatch(m) && m.white in e.elos && m.black in e.elos)) &&
+    e.rounds.flat().some(mine)
+  return Array.isArray(saved?.past) && saved.past.every(isPast) && (saved.event === undefined || isEvent(saved.event))
+}
+
 const shuffled = <T>(list: T[], random: () => number) => {
   const all = [...list]
   for (let i = all.length - 1; i > 0; i--) {

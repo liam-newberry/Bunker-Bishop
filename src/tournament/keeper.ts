@@ -1,7 +1,7 @@
 // Keeps the running tournament, and ties your saved games to it. No DOM.
-import { outcome } from '../saved'
+import { botOf, mySide, outcome } from '../saved'
 import type { GameRecord, TimeControl } from '../types'
-import { advance, create, over, played, result, yourMatch, type Kind, type Saved, type Score } from './tournament'
+import { advance, create, over, played, result, YOU, yourMatch, type Kind, type Saved, type Score } from './tournament'
 
 export interface Files {
   read: () => Promise<Saved | undefined>
@@ -28,7 +28,13 @@ export function createKeeper(files: Files) {
     live = undefined
     keep({ event, past: over(event) ? [result(event), ...saved.past] : saved.past })
   }
-  const ours = (game: GameRecord) => game === live || (!!saved?.event?.file && files.fileOf(game) === saved.event.file)
+  /** Whether this game is the one to play now: the right bot, and the right color. */
+  function fits(game: GameRecord) {
+    const match = saved?.event && yourMatch(saved.event)
+    const white = mySide(game) === 'white'
+    return !!match && botOf(game)?.name === (white ? match.black : match.white) && (white ? match.white : match.black) === YOU
+  }
+  const ours = (game: GameRecord) => fits(game) && (game === live || (!!saved?.event?.file && files.fileOf(game) === saved.event.file))
 
   return {
     get saved() {
@@ -63,7 +69,7 @@ export function createKeeper(files: Files) {
       if (saved) keep({ past: saved.past })
     },
     /** Your game of this round is on the board. */
-    started: (game: GameRecord) => void (live = game),
+    started: (game: GameRecord) => void (live = fits(game) ? game : undefined),
     /** That game was just saved. */
     kept(game: GameRecord) {
       const file = files.fileOf(game)

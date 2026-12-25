@@ -22,7 +22,7 @@ vi.mock('@tauri-apps/plugin-fs', () => ({
   },
 }))
 
-const { deleteGame, keepReview, marked, saveGame, savedReview, setMark, setSummary, summaries } = await import('./library')
+const { deleteGame, keepReview, marked, readGame, saveGame, savedReview, setMark, setSummary, summaries } = await import('./library')
 
 describe('library', () => {
   beforeEach(() => disk.clear())
@@ -55,12 +55,33 @@ describe('library', () => {
   })
 
   it('sets a damaged list aside and says so', async () => {
-    for (const text of ['["a.pgn"', '{}']) {
+    for (const [text, aside] of [['["a.pgn"', 'favorites.json.damaged'], ['{}', 'favorites.json.2.damaged']]) {
       disk.set('favorites.json', text)
       await expect(marked('favorites')).rejects.toThrow('damaged')
-      expect(disk.get('favorites.json.damaged')).toBe(text)
+      expect(disk.get(aside)).toBe(text)
       expect((await marked('favorites')).size).toBe(0)
     }
+    expect(disk.get('favorites.json.damaged')).toBe('["a.pgn"') // the first one is still there
+  })
+
+  it('deletes a game even when its marks cannot be read', async () => {
+    disk.set('games/a.pgn', '1. e4 *')
+    await setMark('favorites', 'a.pgn', true)
+    locked.add('favorites.json')
+    await deleteGame('a.pgn')
+    locked.clear()
+    expect(disk.has('games/a.pgn')).toBe(false)
+  })
+
+  it('tells a missing game from a damaged one and one that cannot be read now', async () => {
+    disk.set('games/a.pgn', '1. e4 *')
+    disk.set('games/b.pgn', '1. e4 Ke4 *')
+    expect(await readGame('none.pgn')).toBeUndefined()
+    expect((await readGame('a.pgn'))?.game?.moves).toHaveLength(1)
+    expect(await readGame('b.pgn')).toEqual({})
+    locked.add('games/a.pgn')
+    await expect(readGame('a.pgn')).rejects.toThrow('locked')
+    locked.clear()
   })
 
   it('keeps the deepest review, and drops it with the game', async () => {

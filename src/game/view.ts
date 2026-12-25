@@ -28,7 +28,7 @@ import type { Rated } from '../rated/rated'
 import { changeText, record as tally } from '../rated/view'
 import { chosenControl, CUSTOM, CUSTOM_INCREMENTS, CUSTOM_SECONDS, TIME_CONTROLS, timeLabel } from './controls'
 import { botTakesDraw } from './draw'
-import { Game, resumeOptions, type GameOptions } from './game'
+import { clockNote, Game, notedClock, resumeOptions, type GameOptions } from './game'
 import { takenHtml } from './material'
 import { openingName } from './opening'
 import './opening.css'
@@ -633,6 +633,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
         coach.update(undefined)
       },
       saved,
+      saved && notedClock(getPref('clock'), saved),
     )
     render()
   }
@@ -740,6 +741,9 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
   setup.addEventListener('submit', (e) => (e.preventDefault(), newGame()))
   resign.addEventListener('click', () => game?.resign())
   const ticker = setInterval(renderClocks, 100)
+  const noter = setInterval(() => {
+    if (game && !game.over && !failed && !untimed()) setPref('clock', clockNote(game.record, game.timeLeft(game.pos.turn)))
+  }, 1000)
 
   showSetup()
   deps.bot.load().then(
@@ -784,6 +788,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     /** Call before removing the view. */
     close() {
       clearInterval(ticker)
+      clearInterval(noter)
       document.removeEventListener('keydown', onKey)
       game?.close()
       coach.close()
