@@ -14,7 +14,7 @@ import { winPercent } from '../review/analyse'
 import { lineSan } from '../review/explain'
 import { createLive } from '../review/live'
 import '../review/review.css'
-import { boardsFile, put, type Boards } from './boards'
+import { boardsFile, freeName, put, type Boards } from './boards'
 import { games, share, type Mine, type Side } from './mine'
 import { createTree, position, readFen } from './tree'
 import { getPref, setPref } from '../prefs'
@@ -149,6 +149,7 @@ export function mountExplore(root: HTMLElement, importPgn: () => void, mine: Min
 
   const shelf = el<HTMLDialogElement>('shelf')
   const title = el<HTMLInputElement>('title')
+  let editing: string | undefined // the saved board being worked on
   const named = () => (el('keep').textContent = kept?.boards.some((b) => b.name === title.value.trim()) ? 'Replace' : 'Save')
   async function store(boards: Boards['boards']) {
     const before = kept
@@ -161,6 +162,7 @@ export function mountExplore(root: HTMLElement, importPgn: () => void, mine: Min
       el('trouble').textContent = `Could not save: ${error instanceof Error ? error.message : error}`
     }
     drawShelf()
+    return kept !== before
   }
   function drawShelf() {
     named()
@@ -179,13 +181,14 @@ export function mountExplore(root: HTMLElement, importPgn: () => void, mine: Min
           } catch (error) {
             return void (el('trouble').textContent = (error as Error).message)
           }
-          title.value = board.name
+          editing = board.name
           shelf.close()
           draw()
         })
         bin.textContent = 'Delete'
         bin.addEventListener('click', () => {
           if (bin.textContent === 'Delete') return void (bin.textContent = 'Sure?')
+          if (editing === board.name) editing = undefined
           void store(kept!.boards.filter((b) => b !== board))
         })
         item.append(open, bin)
@@ -196,7 +199,7 @@ export function mountExplore(root: HTMLElement, importPgn: () => void, mine: Min
   }
   title.addEventListener('input', named)
   el('boards').addEventListener('click', () => {
-    title.value ||= tree.opening || 'My analysis'
+    title.value = editing ?? freeName(kept!.boards, tree.opening || 'My analysis')
     el('trouble').textContent = ''
     drawShelf()
     shelf.showModal()
@@ -205,7 +208,10 @@ export function mountExplore(root: HTMLElement, importPgn: () => void, mine: Min
   el('save').addEventListener('submit', (event) => {
     event.preventDefault()
     const name = title.value.trim()
-    if (name && kept) void store(put(kept.boards, { name, date: new Date().toLocaleDateString('sv').replaceAll('-', '.'), ...tree.board }))
+    if (!name || !kept) return
+    void store(put(kept.boards, { name, date: new Date().toLocaleDateString('sv').replaceAll('-', '.'), ...tree.board })).then((saved) => {
+      if (saved) editing = name
+    })
   })
   const ready = () => (el<HTMLButtonElement>('boards').disabled = false)
   if (kept) ready()
@@ -320,11 +326,16 @@ export function mountExplore(root: HTMLElement, importPgn: () => void, mine: Min
     ground.set({ orientation: to ? 'black' : 'white' })
   }
   el('flip').addEventListener('click', () => flip())
-  el('reset').addEventListener('click', () => (tree.reset(), draw()))
+  el('reset').addEventListener('click', () => {
+    editing = undefined
+    tree.reset()
+    draw()
+  })
   el('paste').addEventListener('submit', (event) => {
     event.preventDefault()
     try {
       tree.reset(readFen(el<HTMLInputElement>('fen').value))
+      editing = undefined
       draw()
     } catch (error) {
       el('problem').textContent = (error as Error).message

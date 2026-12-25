@@ -12,5 +12,12 @@ const isBoard = (b: any) => typeof b?.start === 'string' && Array.isArray(b.move
 export const boardsFile = jsonFile<Boards>('analysis.json', 'analysis', (saved) =>
   Array.isArray(saved?.boards) && saved.boards.every((b: any) => isBoard(b) && typeof b.name === 'string' && typeof b.date === 'string') && (saved.last === undefined || isBoard(saved.last)))
 
+/** A name no saved board has yet. */
+export function freeName(all: Named[], wanted: string): string {
+  let name = wanted
+  for (let n = 2; all.some((b) => b.name === name); n++) name = `${wanted} ${n}`
+  return name
+}
+
 /** The newest first. The same name replaces the old one. */
 export const put = (all: Named[], board: Named): Named[] => [board, ...all.filter((b) => b.name !== board.name)]

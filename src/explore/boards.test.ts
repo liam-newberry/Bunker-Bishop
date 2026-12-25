@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import { put, type Named } from './boards'
+import { freeName, put, type Named } from './boards'
 import { createTree } from './tree'
 
 vi.mock('@tauri-apps/plugin-fs', () => ({ BaseDirectory: {} }))
@@ -19,6 +19,11 @@ it('keeps what it can of a damaged one', () => {
   expect(tree.steps.map((s) => s.san)).toEqual([undefined, 'e4'])
   expect(tree.at).toBe(1)
   expect(() => tree.open({ start: 'nonsense', moves: [], at: 0 })).toThrow()
+})
+it('suggests a name that replaces nothing', () => {
+  const all = [{ name: 'Italian' }, { name: 'Italian 2' }] as Named[]
+  expect(freeName(all, 'Italian')).toBe('Italian 3')
+  expect(freeName(all, 'French')).toBe('French')
 })
 it('replaces a board of the same name', () => {
   const board = (name: string, at = 0) => ({ name, at }) as Named
