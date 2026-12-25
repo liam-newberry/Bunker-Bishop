@@ -5,6 +5,8 @@ import { changeText } from '../rated/view'
 import '../review/review.css'
 import '../practice/practice.css'
 import { chart } from '../screens'
+import { GOAL } from '../plan/plan'
+import { did } from '../plan/store'
 import { trained } from '../today/store'
 import { choose, daily, FRESH, run, score, solveDaily, themeName, type Puzzle, type Saved } from './puzzles'
 import { createRush, LENGTHS } from './rush'
@@ -72,6 +74,7 @@ export function mountPuzzles(root: HTMLElement) {
   }
 
   let dealt = today() // the day of the puzzle on the board, which may be solved after midnight
+  let onBoard: string | undefined
   const solver = createSolver(el('host'), {
     ready(p) {
       const side = p.fen.split(' ')[1] === 'w' ? 'Black' : 'White'
@@ -97,6 +100,10 @@ export function mountPuzzles(root: HTMLElement) {
     done(p, shown) {
       if (!shown) void trained().catch(() => {}) // a day missed in the count is no reason to stop
       if (rush.running) return
+      if (!shown) void did({ puzzle: p.id, themes: p.themes }).then((plan) => {
+        if (closed || !plan?.solved.includes(p.id) || onBoard !== p.id) return
+        el('about').textContent += `. ${plan.solved.length} of ${GOAL} for this week’s plan.`
+      }, (error) => closed || (el('about').textContent += `. Could not save your plan: ${error}`))
       if (mode === 'Daily' && !shown) keep(solveDaily(saved, dealt))
       paint()
       const elo = mode === 'Rated' && given ? ` ${given}` : ''
@@ -118,7 +125,7 @@ export function mountPuzzles(root: HTMLElement) {
     el('tools').hidden = mode === 'Rush'
     el('lengths').hidden = mode !== 'Rush'
     next.textContent = mode === 'Rush' ? 'Start' : 'Next puzzle'
-    given = undefined
+    given = onBoard = undefined
     missed = false
     verdict('')
     next.hidden = true
@@ -140,6 +147,7 @@ export function mountPuzzles(root: HTMLElement) {
     el('ask').textContent = 'Watch the last move…'
     // The theme would give it away, except where you chose it.
     el('about').textContent = mode === 'Daily' ? `Today's puzzle, rated ${p.rating}.` : mode === 'Rated' ? 'Find the best move. A wrong move, a hint or the answer counts as a miss.' : 'Find the best move.'
+    onBoard = p.id
     solver.load(p)
   }
 

@@ -21,3 +21,4 @@
 .today .week .tile:first-child { background: var(--card); border-color: var(--line); }
 .today .week .tile:first-child b { color: var(--text); }
 .today .tasks button.primary { padding-block: 8px; font-size: inherit; }
+.today .plan { display: grid; gap: 9px; }

@@ -14,19 +14,21 @@ import '../openings/openings.css'
 import { today, type Progress } from '../practice/puzzles'
 import '../practice/practice.css'
 import '../puzzles/puzzles.css'
+import { did } from '../plan/store'
 import { createStockfish, type Engine, type Evaluation } from '../review/engine'
 import '../review/review.css'
 import { askPromotion } from '../promote'
 import { playMove } from '../sound'
+import { trained } from '../today/store'
 import { DRILLS, ended, play, slipped, spot, type Drill } from './drills'
 
-const file = jsonFile<Progress>('endgames.json', 'endgames', (saved) =>
+export const endgamesFile = jsonFile<Progress>('endgames.json', 'endgames', (saved) =>
   saved && typeof saved === 'object' && !Array.isArray(saved) && Object.values(saved).every((p: any) => Number.isInteger(p?.level) && Number.isInteger(p?.due)))
 
 const REPLY_MS = 400 // long enough to see your own move land
 
-/** Call the returned function before removing it. */
-export function mountEndgames(root: HTMLElement) {
+/** `first` is an endgame to open right away. Call the returned function before removing it. */
+export function mountEndgames(root: HTMLElement, first?: string) {
   let progress: Progress = {}
   let closed = false
   let closeDrill: (() => void) | undefined
@@ -114,7 +116,7 @@ export function mountEndgames(root: HTMLElement) {
     }
     function keep(right: boolean) {
       progress = answered(progress, drill.id, right, today())
-      file.write(progress).catch((error) => closed || (el('ask').textContent = `Could not save: ${error}`))
+      endgamesFile.write(progress).catch((error) => closed || (el('ask').textContent = `Could not save: ${error}`))
     }
     /** From here on this run doesn't count as done on your own. */
     function help() {
@@ -147,7 +149,11 @@ export function mountEndgames(root: HTMLElement) {
       const end = ended(drill, start, position(now()), fens.filter((f) => spot(f) === spot(now())).length, Math.ceil(moves.length / 2), cp)
       if (!end) return false
       if (end.won) {
-        if (!helped) keep(true)
+        void trained().catch(() => {})
+        if (!helped) {
+          keep(true)
+          did({ drill: drill.id }).catch((error) => closed || (el('ask').textContent = `Could not save your plan: ${error}`))
+        }
       } else help()
       over = true
       draw()
@@ -240,11 +246,13 @@ export function mountEndgames(root: HTMLElement) {
   }
 
   root.innerHTML = '<p>Loading…</p>'
-  file.read().then(
+  endgamesFile.read().then(
     (saved) => {
       if (closed) return
       progress = saved ?? {}
-      list()
+      const wanted = DRILLS.find((d) => d.id === first)
+      if (wanted) open(wanted)
+      else list()
     },
     (error) => closed || (root.firstElementChild!.textContent = `Could not open your endgames: ${error instanceof Error ? error.message : error}`),
   )

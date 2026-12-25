@@ -10,8 +10,8 @@ const ICON: Record<Task['id'], string> = {
   improve: 'M12 3v3M12 18v3M3 12h3M18 12h3M12 8a4 4 0 100 8 4 4 0 000-8z',
   openings: 'M12 6c-2-2-5-2-8-1v13c3-1 6-1 8 1 2-2 5-2 8-1V5c-3-1-6-1-8 1zM12 6v13',
 }
-const TICK = 'M5 12.5l4.5 4.5L19 7.5'
-const drawing = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`
+export const TICK = 'M5 12.5l4.5 4.5L19 7.5'
+export const drawing = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`
 
 export function renderToday(root: HTMLElement, found: Found & { days: Set<number>; tries: Try[] }, day: number, open: (id: Task['id']) => void) {
   const list = tasks(found, day)
