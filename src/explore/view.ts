@@ -14,14 +14,16 @@ import { winPercent } from '../review/analyse'
 import { lineSan } from '../review/explain'
 import { createLive } from '../review/live'
 import '../review/review.css'
+import { games, share, type Mine, type Side } from './mine'
 import { createTree, position, readFen } from './tree'
+import { getPref, setPref } from '../prefs'
 import './explore.css'
 
 /** Kept while the app is open, so a look at another screen loses nothing. */
 const tree = createTree()
 
 /** `importPgn` asks for a file and reviews it. Call the returned function before removing it. */
-export function mountExplore(root: HTMLElement, importPgn: () => void) {
+export function mountExplore(root: HTMLElement, importPgn: () => void, mine: Mine) {
   root.innerHTML = `
     <div class="review explore">
       <div class="evalbar" data-id="evalbar" aria-hidden="true"><div data-id="fill"></div><span data-id="score"></span></div>
@@ -41,6 +43,11 @@ export function mountExplore(root: HTMLElement, importPgn: () => void) {
           <button data-id="forward" aria-label="Next move">›</button>
         </div>
         <label class="check"><input type="checkbox" data-id="arrow" checked /> Show the best move</label>
+        <section class="mine" data-id="mine">
+          <div class="mine-head"><b>Your games</b><fieldset class="chips" aria-label="You play">${(['white', 'black'] as const).map((s) => `<label><input type="radio" name="side" value="${s}" /><span>${s === 'white' ? 'White' : 'Black'}</span></label>`).join('')}</fieldset></div>
+          <p class="quiet" data-id="mine-note"></p>
+          <ul data-id="mine-moves"></ul>
+        </section>
         <div class="tools">
           <button data-id="flip">Flip board</button>
           <button data-id="reset">Start position</button>
@@ -108,8 +115,58 @@ export function mountExplore(root: HTMLElement, importPgn: () => void) {
     })
     el('moves').replaceChildren(...nodes)
     el('moves').querySelector('.shown')?.scrollIntoView({ block: 'nearest' })
+    drawMine()
     void look(fen)
   }
+
+  let side: Side = getPref('explorer-side') === 'black' ? 'black' : 'white'
+  let reading = '' // how far the counting is, or what went wrong
+  /** What you play here, or what is played against you. */
+  function drawMine() {
+    const { fen } = tree.now
+    const yours = (fen.split(' ')[1] === 'b') === (side === 'black')
+    const found = mine.at(side, fen)
+    const total = found.reduce((sum, t) => sum + games(t), 0)
+    el('mine-note').textContent = reading || (
+      !mine.size ? 'Play a few games, or add your username under Online games, to see what you usually play.'
+      : !found.length ? 'None of your games got here.'
+      : `${yours ? 'You played' : 'They played'}, in ${total} ${total === 1 ? 'game' : 'games'}: won, drew, lost.`)
+    el('mine-moves').replaceChildren(
+      ...found.map((t) => {
+        const item = document.createElement('li')
+        const button = document.createElement('button')
+        const n = games(t)
+        // SAN is written by our own reader from legal moves; the rest are numbers.
+        button.innerHTML = `<b>${t.san}</b><span>${n}</span><i style="--won:${(100 * t.won) / n}%;--drawn:${(100 * (t.won + t.drawn)) / n}%"></i><span>${share(t)}%</span>`
+        button.setAttribute('aria-label', `${t.san}: ${t.won} won, ${t.drawn} drawn, ${t.lost} lost`)
+        button.title = `${t.won} won, ${t.drawn} drawn, ${t.lost} lost`
+        button.addEventListener('click', () => {
+          if (tree.play(t.uci)) playMove(tree.now.san!)
+          draw()
+        })
+        item.append(button)
+        return item
+      }),
+    )
+  }
+  for (const box of root.querySelectorAll<HTMLInputElement>('[name=side]')) {
+    box.checked = box.value === side
+    box.addEventListener('change', () => {
+      side = box.value as Side
+      setPref('explorer-side', side)
+      flip(side === 'black')
+      drawMine()
+    })
+  }
+  reading = 'Reading your games…'
+  mine.load((done, total) => {
+    if (closed) return
+    reading = `Reading your games: ${done} of ${total}…`
+    el('mine-note').textContent = reading
+  }).then(
+    () => (reading = ''),
+    (error) => (reading = `Could not read your games: ${error instanceof Error ? error.message : error}`),
+  ).then(() => closed || drawMine())
 
   /** Asks Stockfish, and shows the answer if the board hasn't moved on. */
   async function look(fen: string) {
@@ -148,11 +205,12 @@ export function mountExplore(root: HTMLElement, importPgn: () => void) {
   el('back').addEventListener('click', () => go(tree.at - 1))
   el('forward').addEventListener('click', () => go(tree.at + 1))
   el('arrow').addEventListener('change', () => void look(tree.now.fen))
-  el('flip').addEventListener('click', () => {
-    const flipped = el('column').classList.toggle('flipped')
-    el('evalbar').classList.toggle('flipped', flipped)
-    ground.set({ orientation: flipped ? 'black' : 'white' })
-  })
+  function flip(to = !el('column').classList.contains('flipped')) {
+    el('column').classList.toggle('flipped', to)
+    el('evalbar').classList.toggle('flipped', to)
+    ground.set({ orientation: to ? 'black' : 'white' })
+  }
+  el('flip').addEventListener('click', () => flip())
   el('reset').addEventListener('click', () => (tree.reset(), draw()))
   el('paste').addEventListener('submit', (event) => {
     event.preventDefault()
@@ -169,6 +227,7 @@ export function mountExplore(root: HTMLElement, importPgn: () => void) {
       (error) => (el('status').textContent = String(error)),
     ),
   )
+  flip(side === 'black')
   draw()
 
   return () => {
