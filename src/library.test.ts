@@ -64,6 +64,28 @@ describe('library', () => {
     expect(await listGames()).toEqual([])
   })
 
+  it('notes what a new game is for before the game itself, once', async () => {
+    const game = fromPgn('1. e4 *')
+    const first = vi.fn(async () => expect(disk.size).toBe(0))
+    await saveGame(game, first)
+    expect(disk.size).toBe(1)
+    await saveGame(game, first)
+    expect(first).toHaveBeenCalledTimes(1)
+  })
+  it('shares one listing, but never an old one', async () => {
+    const game = fromPgn('1. e4 *')
+    await saveGame(game)
+    const before = listGames()
+    const both = await Promise.all([before, listGames()])
+    expect(both[0]).toEqual(both[1])
+    both[0].pop()
+    expect(both[1]).toHaveLength(1)
+    const slow = listGames()
+    await new Promise((done) => setTimeout(done, 5)) // files are named by the time
+    await saveGame(fromPgn('1. d4 *'))
+    expect(await listGames()).toHaveLength(2)
+    await slow
+  })
   it('remembers favorites', async () => {
     await Promise.all([setMark('favorites', 'a.pgn', true), setMark('favorites', 'b.pgn', true)])
     await setMark('favorites', 'a.pgn', false)

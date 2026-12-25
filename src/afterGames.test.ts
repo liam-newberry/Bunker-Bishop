@@ -36,6 +36,17 @@ it('writes a link at once', async () => {
   await files.write({ result: 0, link: true })
   expect(disk.data).toEqual({ result: 0, link: true })
 })
+it('lets a new game wait for its link, but not for an earlier result', async () => {
+  const { disk, files } = setup()
+  void files.write({ result: 0, link: true })
+  await files.linked()
+  expect(disk.data).toEqual({ result: 0, link: true })
+  disk.full = true
+  files.write({ result: 1 }).catch(() => {})
+  files.write({ result: 1, link: true }).catch(() => {})
+  await files.linked() // or the game and the result would wait for each other
+  expect(disk.data).toEqual({ result: 0, link: true })
+})
 it('tries a failed result again at once when the app closes', async () => {
   const { disk, files } = setup()
   disk.full = true

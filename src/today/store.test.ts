@@ -23,3 +23,10 @@ it('takes old days from the games once, so a game over midnight is one day', asy
   expect(later).not.toHaveBeenCalled()
   expect(JSON.parse(disk.get('days.json')!)).toHaveLength(2)
 })
+it('remembers the day a game ended', async () => {
+  const { endedOn, readEnds } = await import('./store')
+  await endedOn('a.pgn', '2026.12.25')
+  await endedOn('b.pgn', '2026.12.26')
+  expect(await readEnds()).toEqual({ 'a.pgn': '2026.12.25', 'b.pgn': '2026.12.26' })
+  expect(JSON.parse(disk.get('ended.json')!)).toEqual({ 'a.pgn': '2026.12.25', 'b.pgn': '2026.12.26' })
+})

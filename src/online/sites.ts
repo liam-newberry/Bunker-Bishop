@@ -68,7 +68,7 @@ const openingName = (url = '') => decodeURIComponent(url.split('/').pop()!).repl
 type Kind = 'new' | 'older'
 interface Source {
   /** The months to get, in order; whether they reach the player's first game; and how far they leave us up to date. */
-  plan(account: Account, kind: Kind, get: Get): Promise<{ months: Month[]; complete?: boolean; through?: Month }>
+  plan(account: Account, kind: Kind, get: Get, known: Set<string>): Promise<{ months: Month[]; complete?: boolean; through?: Month }>
   games(user: string, month: Month, get: Get, count: (n: number) => void): Promise<OnlineGame[]>
 }
 
@@ -90,20 +90,27 @@ const chesscom: Source = {
   },
 }
 
-const lichessUrl = (user: string, query: string) =>
-  `https://lichess.org/api/games/user/${user}?pgnInJson=true&clocks=true&opening=true&perfType=ultraBullet,bullet,blitz,rapid,classical,correspondence&${query}`
+const lichessUrl = (user: string, query: string, speeds = 'ultraBullet,bullet,blitz,rapid,classical,correspondence') =>
+  `https://lichess.org/api/games/user/${user}?pgnInJson=true&clocks=true&opening=true&perfType=${speeds}&${query}`
 
 type LichessGame = { id: string; createdAt: number; variant: string; speed: string; opening?: { name: string }; pgn: string }
 const lines = (text: string) => text.split('\n').filter((line) => line.trim()).map((line) => JSON.parse(line) as LichessGame)
 
+const playable = (g: LichessGame) => g.variant === 'standard' && !!g.pgn
+
 const lichess: Source = {
-  async plan({ user, oldest, latest }, kind, get) {
+  async plan({ user, oldest, latest }, kind, get, known) {
     if (kind === 'new' && latest) {
       // Games are filed by when they began, so a slow one from the month before may only now be over.
       const months = []
       const from = addMonths(latest, -1) < oldest! ? oldest! : addMonths(latest, -1)
       for (let m = from; m <= monthOf(Date.now()); m = addMonths(m, 1)) months.push(m)
-      return { months, through: monthOf(Date.now()) }
+      // Correspondence games can take far longer. Any from the past year that are not here yet are fetched with their month.
+      const year = addMonths(latest, -12)
+      const since = Math.max(startOf(year < oldest! ? oldest! : year), LICHESS_START)
+      const slow = since < startOf(from) ? lines(await get(lichessUrl(user, `since=${since}&until=${startOf(from) - 1}`, 'correspondence'))) : []
+      const late = slow.filter((g) => playable(g) && !known.has(g.id)).map((g) => monthOf(g.createdAt))
+      return { months: [...[...new Set(late)].sort(), ...months], through: monthOf(Date.now()) }
     }
     // Skip quiet years: start from the newest game not downloaded yet.
     const until = oldest ? startOf(oldest) - 1 : Date.now()
@@ -118,7 +125,7 @@ const lichess: Source = {
     let found = 0
     const text = await get(lichessUrl(user, `since=${since}&until=${startOf(addMonths(month, 1)) - 1}`), (piece) => count((found += piece.split('\n').length - 1)))
     return lines(text)
-      .filter((g) => g.variant === 'standard' && g.pgn)
+      .filter(playable)
       .map((g) => entry(g.id, g.createdAt, g.speed, g.opening?.name ?? '', g.pgn))
   },
 }
@@ -133,10 +140,11 @@ export async function download(
   get: Get,
   keep: (account: Account, month: Month, games: OnlineGame[]) => Promise<void>,
   progress: (month: Month, count: number) => void = () => {},
+  known = new Set<string>(), // the games already here
 ): Promise<Account> {
   const source = { chesscom, lichess }[account.site]
   let now = { ...account }
-  const { months, complete, through } = await source.plan(now, kind, get)
+  const { months, complete, through } = await source.plan(now, kind, get, known)
   for (const month of months) {
     progress(month, 0)
     const games = await source.games(now.user, month, get, (n) => progress(month, n))

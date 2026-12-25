@@ -2,7 +2,8 @@
 import { ask } from '@tauri-apps/plugin-dialog'
 import type { GameRecord } from '../types'
 import { getter, offline, OFFLINE } from './get'
-import { download, sideOf, SITES, toRecord, validUser, type Account, type Month, type OnlineGame, type Site } from './sites'
+import { onlineKey } from '../improve/study'
+import { download, playedBy, sideOf, SITES, toRecord, validUser, type Account, type Month, type OnlineGame, type Site } from './sites'
 import { keepMonth, listAccounts, readGames, removeAccount, same, setAccount } from './store'
 import './online.css'
 
@@ -36,7 +37,8 @@ async function run(accounts: Account[], kind: 'new' | 'older') {
     let had: number | undefined
     say(`${site}: looking for games…`)
     try {
-      had = (await readGames(account)).length
+      const here = await readGames(account)
+      had = here.length
       const done = await download(
         account,
         kind,
@@ -46,6 +48,7 @@ async function run(accounts: Account[], kind: 'new' | 'older') {
           await reload()
         },
         (month, n) => say(`${site}: getting ${monthName(month)}${n ? `, ${count(n)} so far` : ''}…`),
+        new Set(here.map((g) => g.id)),
       )
       await setAccount(done)
     } catch (error) {
@@ -62,7 +65,7 @@ async function run(accounts: Account[], kind: 'new' | 'older') {
   else say(got || (kind === 'older' ? 'No older games.' : 'No new games.'))
 }
 
-export function mountOnline(root: HTMLElement, open: (game: GameRecord) => void) {
+export function mountOnline(root: HTMLElement, open: (game: GameRecord, key?: string) => void) {
   let left = false
   let accounts: Account[] = []
   let games: { game: OnlineGame; account: Account }[] = []
@@ -174,7 +177,8 @@ export function mountOnline(root: HTMLElement, open: (game: GameRecord) => void)
         item.dataset.result = g.result === '1/2-1/2' ? 'draw' : g.result === '*' ? 'none' : (g.result === '1-0') === (side === 'white') ? 'win' : 'loss'
         const row = button('', () => {
           try {
-            open(toRecord(g, account.user))
+            const mine = playedBy(g, account.user)
+            open(toRecord(g, account.user), mine && onlineKey(account, g, mine))
           } catch (error) {
             say(`Could not open that game: ${message(error)}`, true)
           }

@@ -32,10 +32,10 @@ import { readLedger, writeLedger } from './rated/store'
 import { due, puzzles, today } from './practice/puzzles'
 import { readProgress } from './practice/store'
 import { known } from './improve/lessons'
-import { sources } from './improve/study'
+import { restudy, sources } from './improve/study'
 import { readBook } from './improve/store'
 import { LINES, state as lineState } from './openings/lines'
-import { backfill, readDays, trained } from './today/store'
+import { backfill, endedOn, readDays, readEnds, trained } from './today/store'
 import { renderToday } from './today/view'
 import { confetti } from './effects/effects'
 import { createKeeper } from './tournament/keeper'
@@ -185,7 +185,8 @@ function mark(id: string) {
 let graded: ReviewedMove[] | undefined
 other.addEventListener('reviewed', (event) => (graded = (event as CustomEvent<ReviewedMove[]>).detail))
 
-function review(game: GameRecord, name = fileOf(game)) {
+/** `key` is the game's name on the Improve screen. */
+function review(game: GameRecord, name = fileOf(game), key = name && `bot:${name}`) {
   show('other')
   const exporter = document.createElement('button')
   exporter.textContent = 'Export PGN'
@@ -205,6 +206,7 @@ function review(game: GameRecord, name = fileOf(game)) {
         await keepReview(game, reviewed, depth)
         await note(name, game, reviewed)
         void checkAwards()
+        if (key && depth > DEPTHS.Normal) await restudy(key, game, reviewed)
       }),
     (depth) => savedReview(game, depth),
     // Kept only to save time, so a failure doesn't matter.
@@ -257,6 +259,8 @@ function choose(games: string[]) {
 const marks = (mark: Mark) => marked(mark).catch((error) => (say(`Could not read your ${mark} games: ${error instanceof Error ? error.message : error}`), new Set<string>()))
 
 const asked = new Set<string>() // games already queued for a quiet review
+const PAGE = 100 // saved games shown at a time
+const QUIET = 20 // older games reviewed quietly each time the list opens
 
 async function saved() {
   show('other')
@@ -273,6 +277,7 @@ async function saved() {
       attempt('Could not list games', async () => {
         set(box.checked)
         brilliant = await marks('brilliant') // background checks may have added some
+        limit = PAGE
         draw()
       }),
     )
@@ -288,11 +293,15 @@ async function saved() {
   search.className = 'search'
   search.disabled = true
   const list = document.createElement('ul')
+  const more = document.createElement('button')
+  more.textContent = 'Show more'
+  more.hidden = true
+  let limit = PAGE
   const strip = document.createElement('p')
   strip.className = 'last10'
   const title = document.createElement('h2')
   title.textContent = 'Saved games'
-  other.append(title, strip, search, filters, list)
+  other.append(title, strip, search, filters, list, more)
   await settled()
   const games = await listGames()
   const starred = await marks('favorites')
@@ -301,13 +310,15 @@ async function saved() {
   const coachedNames = await marks('coached')
   if (here !== screen) return // the user moved on while the files loaded
 
+  const texts = new Map<string, string>() // what the search looks through
   function found({ name, game }: (typeof games)[number]) {
     const words = search.value.trim().toLowerCase()
     if (!words) return true
-    const text = game
+    let text = texts.get(name)
+    if (text === undefined) texts.set(name, (text = (game
       ? `${game.date} ${game.white} ${game.black} ${game.result} ${details[name]?.opening ?? ''} ${game.moves.map((m) => m.san).join(' ')}`
-      : name
-    return text.toLowerCase().includes(words)
+      : name).toLowerCase()))
+    return text.includes(words)
   }
 
   function draw() {
@@ -315,8 +326,9 @@ async function saved() {
       (g) => (!favoritesOnly || starred.has(g.name)) && (!brilliantOnly || brilliant.has(g.name)) && found(g),
     )
     menus.count(shown.length)
+    more.hidden = shown.length <= limit
     list.replaceChildren(
-      ...shown.map((entry) => {
+      ...shown.slice(0, limit).map((entry) => {
         const item = document.createElement('li')
         const star = document.createElement('button')
         const paint = () => {
@@ -407,7 +419,9 @@ async function saved() {
         : favoritesOnly ? 'No favorites yet.' : 'No saved games yet. Every game you play is kept here.'
     if (!games.length) list.insertAdjacentHTML('afterend', PLAY_BUTTON)
   }
-  const menus = filterMenus(games, draw)
+  const again = () => ((limit = PAGE), draw())
+  more.addEventListener('click', () => ((limit += PAGE), draw()))
+  const menus = filterMenus(games, again)
   if (games.length) filters.after(menus.row)
   // The newest ten finished games against the bot (coached games don't count, as in Stats).
   const lately = recent(games.flatMap((g) => (g.game && !coachedNames.has(g.name) ? [g.game] : [])))
@@ -423,15 +437,18 @@ async function saved() {
     }))
   }
   // Older games get their accuracy and opening filled in quietly, newest first.
+  let quiet = 0
   for (const g of games) {
+    if (quiet === QUIET) break // a big old library would keep the Mac busy for hours
     if (g.game && mySide(g.game) && g.game.result !== '*' && !details[g.name] && !asked.has(g.name)) {
       asked.add(g.name)
+      quiet++
       check(g.game, g.name)
     }
   }
   filters.querySelectorAll('input').forEach((box) => (box.disabled = false))
   search.disabled = false
-  search.addEventListener('input', draw)
+  search.addEventListener('input', again)
   draw()
 }
 
@@ -487,14 +504,14 @@ async function daily() {
   const or = <T>(what: Promise<T>, instead: T) => what.catch(() => instead)
   await settled()
   const listing = listGames()
-  const [games, days, solved, book, went, lines, mine] = await Promise.all([
-    listing, or(readDays(), new Set<number>()), or(readPuzzles(), undefined), or(readBook(), {}), or(readProgress(), {}), or(openingsFile.read(), undefined), or(sources(listing), []),
+  const [games, days, solved, book, went, lines, mine, ends] = await Promise.all([
+    listing, or(readDays(), new Set<number>()), or(readPuzzles(), undefined), or(readBook(), {}), or(readProgress(), {}), or(openingsFile.read(), undefined), or(sources(listing), []), or(readEnds(), {} as Record<string, string>),
   ])
   if (here !== screen) return
   if (!play.playingRated()) await rated.refresh().catch(() => {}) // it says who is waiting
   if (here !== screen) return
-  const played = games.flatMap(({ game }) => (game && botOf(game) ? [game] : []))
-  const finished = played.filter((g) => g.result !== '*')
+  // Each counts on the day it ended.
+  const finished = games.flatMap(({ name, game }) => (game && botOf(game) && game.result !== '*' ? [{ ...game, date: ends[name] ?? game.date }] : []))
   const day = today()
   const newest = games[0]?.game
   const rival = newest?.result === '*' && newest.moves.length ? rated.pendingIn(games[0].name)?.opponent ?? botOf(newest)?.name ?? (botOf(newest) && 'the bot') : undefined
@@ -599,8 +616,8 @@ function online() {
   say('')
   show('other')
   mark('online')
-  leave = mountOnline(other, (game) => {
-    review(game)
+  leave = mountOnline(other, (game, key) => {
+    review(game, undefined, key)
     const back = document.createElement('button')
     back.textContent = '‹ Online games'
     back.addEventListener('click', online)
@@ -622,7 +639,7 @@ el('improve').addEventListener('click', () => {
   leave = mountImprove(other)
 })
 
-const keep = (game: GameRecord) => attempt('Could not save the game', () => saveGame(game))
+const keep = (game: GameRecord) => attempt('Could not save the game', () => saveGame(game, () => Promise.all([ledgers.linked(), events.linked()])))
 
 /** Only the newest saved game is offered, so an old one never resurfaces. */
 async function unfinished() {
@@ -758,6 +775,8 @@ const play = mountGame(el('game'), {
     if (game.moves.length) {
       setPref('played', String(today()))
       void trained().catch(() => {})
+      const [name, date] = [fileOf(game), new Date().toLocaleDateString('sv').replaceAll('-', '.')]
+      if (name && date !== game.date) void endedOn(name, date).catch(() => {})
     }
     check(game)
     void checkAwards()

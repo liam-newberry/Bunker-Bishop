@@ -20,8 +20,17 @@ export async function readBook(): Promise<Book> {
   }
 }
 
+let writes: Promise<void> = Promise.resolve()
+/** One at a time, so no game's result is lost. Nothing is written if `make` gives nothing. */
+export const update = (key: string, make: (old?: Studied) => Promise<Studied | undefined>) =>
+  (writes = writes.catch(() => {}).then(async () => {
+    const book = await readBook()
+    const found = await make(book[key])
+    if (found) await writeBook({ ...book, [key]: found })
+  }))
+
 /** Writes beside the file, then swaps it in, so quitting can't cut it short. */
-export async function writeBook(games: Book) {
+async function writeBook(games: Book) {
   await mkdir('improve', { ...at, recursive: true })
   await writeTextFile(`${FILE}.tmp`, JSON.stringify({ version: VERSION, games }), at)
   await rename(`${FILE}.tmp`, FILE, { oldPathBaseDir: at.baseDir, newPathBaseDir: at.baseDir })

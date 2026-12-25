@@ -29,6 +29,22 @@ async function load() {
   return known
 }
 
+const endings = jsonFile<Record<string, string>>('ended.json', 'finish dates', (saved) => !!saved && typeof saved === 'object' && !Array.isArray(saved))
+let ends: Record<string, string> | undefined
+/** The day each saved game ended, "2026.12.25", for those that began on another day. */
+export async function readEnds() {
+  if (!ends) {
+    const saved = await endings.read()
+    ends ??= saved ?? {}
+  }
+  return ends
+}
+export async function endedOn(file: string, date: string) {
+  const all = await readEnds()
+  all[file] = date
+  await endings.write(all)
+}
+
 /** Call when something was finished. Only the first of the day is written. */
 export async function trained() {
   const day = today() // the day it was finished, however long the rest takes
