@@ -3,7 +3,11 @@ import type { GameRecord } from '../types'
 
 /** The time spent on each move in milliseconds, or nothing if the game doesn't say. */
 export function moveTimes({ moves, timeControl: { baseMs, incrementMs } }: GameRecord): number[] | undefined {
-  if (moves.some((m) => m.elapsedMs > 0)) return moves.map((m) => m.elapsedMs)
+  // Where only some moves say, the clocks fill in the rest. Not a first move: sites differ on whether it earns the increment.
+  if (moves.some((m) => m.elapsedMs > 0))
+    return moves.map((m, i) =>
+      m.elapsedMs || !baseMs || i < 2 || !m.clockMs || !moves[i - 2].clockMs ? m.elapsedMs : Math.max(0, moves[i - 2].clockMs + incrementMs - m.clockMs),
+    )
   // Games from other places often have only the clock after each move.
   if (!moves.length || !baseMs || !moves.every((m) => m.clockMs > 0)) return
   return moves.map((m, i) => Math.max(0, (i < 2 ? baseMs : moves[i - 2].clockMs) + incrementMs - m.clockMs))
