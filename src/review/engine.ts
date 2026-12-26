@@ -7,6 +7,7 @@ export interface Evaluation {
   pv?: string[] // the line the engine expects, best move first
 }
 export const MATE = 10_000
+/** For one look at one position. */
 const DEPTH = 14
 
 export interface Transport {
@@ -85,9 +86,9 @@ export function createEngine(transport: Transport, depth = DEPTH) {
 
 export type Engine = ReturnType<typeof createEngine>
 
-/** Stockfish in a worker of its own. */
-export function stockfishTransport(onError: (error: Error) => void): Transport {
-  const worker = new Worker('/stockfish/stockfish-19-lite-single.js')
+/** Stockfish in a worker of its own. The light one is weaker, but starts at once and takes far less memory. */
+export function stockfishTransport(onError: (error: Error) => void, light = false): Transport {
+  const worker = new Worker(`/stockfish/stockfish-19-${light ? 'lite-' : ''}single.js`)
   const transport: Transport = {
     send: (line) => worker.postMessage(line),
     onLine: () => {},
@@ -98,7 +99,7 @@ export function stockfishTransport(onError: (error: Error) => void): Transport {
   return transport
 }
 
-export function createStockfish(): Engine {
-  const engine: Engine = createEngine(stockfishTransport((error) => engine.fail(error)))
+export function createStockfish(light = false): Engine {
+  const engine: Engine = createEngine(stockfishTransport((error) => engine.fail(error), light))
   return engine
 }

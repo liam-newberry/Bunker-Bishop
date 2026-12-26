@@ -8,7 +8,7 @@ import { classify, newlyOffered, offered, sacrificed } from './classify'
 import data from './book.json'
 
 /** How deep the second look goes, for moves in doubt and moves that might be brilliant. */
-const DEEP = 18
+const DEEP = 16
 /**
  * A move that may lose this much gets a second look before it gets its label: a quick search is a few
  * points out, and now and then far out. Past the upper end there is no doubt.

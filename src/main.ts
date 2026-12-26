@@ -589,7 +589,7 @@ const coached = async (game: GameRecord) => (await marks('coached')).has(fileOf(
 
 /** A quick Stockfish look, for draw offers. */
 async function judge(fen: string) {
-  const engine = createStockfish()
+  const engine = createStockfish(true)
   try {
     return (await engine.evaluate(fen)).cp
   } finally {

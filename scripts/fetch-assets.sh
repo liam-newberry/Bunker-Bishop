@@ -24,4 +24,6 @@ if ! check "$model" "$hash"; then
 fi
 rm -f public/maia3/maia3_simplified.onnx # from before December 2026
 
-cp node_modules/stockfish/bin/stockfish-19-lite-single.js node_modules/stockfish/bin/stockfish-19-lite-single.wasm public/stockfish/
+for name in stockfish-19-single stockfish-19-lite-single; do
+  cp "node_modules/stockfish/bin/$name.js" "node_modules/stockfish/bin/$name.wasm" public/stockfish/
+done
