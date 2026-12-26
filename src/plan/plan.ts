@@ -33,6 +33,8 @@ const TEACH: Record<Theme, string[]> = {
   missedMate: ['support', 'back-rank', 'ladder', 'opera', 'arabian', 'f7', 'smothered', 'bishops', 'sacrifice'],
   quiet: ['outposts', 'files', 'trade', 'rook-endings', 'king-pawn'],
 }
+/** Puzzles that train against a weakness. */
+export const puzzlesFor = (theme: Theme) => TEACH[theme].map((id) => LESSONS.find((l) => l.id === id)?.theme).find(Boolean) ?? 'quietMove'
 const ENDINGS: Partial<Record<Theme, string>> = { mate: 'Checkmates', missedMate: 'Checkmates', pawn: 'Pawn endings' }
 
 export const mondayOf = (day: number) => day - ((day + 3) % 7) // day 0 was a Thursday

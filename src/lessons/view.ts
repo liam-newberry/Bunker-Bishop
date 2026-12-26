@@ -10,6 +10,11 @@ import { trained } from '../today/store'
 import { LESSONS, read, type Lesson } from './lessons'
 import './lessons.css'
 
+const PIECES: Record<string, string> = { N: 'knight', B: 'bishop', R: 'rook', Q: 'queen', K: 'king' }
+/** For someone who can't read chess notation yet: "the knight from g1 to f3". */
+const inWords = ({ san, uci }: ReturnType<typeof read>[number]) =>
+  `${san.startsWith('O-O') ? 'the king' : `the ${PIECES[san[0]] ?? 'pawn'}`} from ${uci.slice(0, 2)} to ${uci.slice(2, 4)}`
+
 /** How many steps of each lesson you have done. */
 type Done = Record<string, number>
 export const lessonsFile = jsonFile<Done>('lessons.json', 'lessons', (saved) =>
@@ -76,7 +81,7 @@ export function mountLessons(root: HTMLElement, practice: (theme: string) => voi
       ready(_, step) {
         now = step
         const { show, arrows, fen } = lesson.steps[at]
-        el('ask').textContent = show ? `Play ${moves[step].san}` : `Your move, as ${fen.split(' ')[1] === 'w' ? 'White' : 'Black'}`
+        el('ask').textContent = show ? `Play ${moves[step].san}: ${inWords(moves[step])}` : `Your move, as ${fen.split(' ')[1] === 'w' ? 'White' : 'Black'}`
         hint.disabled = false
         hint.textContent = 'Hint'
         if (show) solver.hint(true, step ? [] : arrows?.split(' '))

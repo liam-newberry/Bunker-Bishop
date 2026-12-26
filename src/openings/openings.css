@@ -9,6 +9,11 @@
 .trainer .quiet { color: var(--muted); font-size: 13px; line-height: 1.45; }
 .trainer .quiet:empty, .trainer .why:empty { display: none; }
 .guide-page h2 { margin: 2px 0 0; font-size: 24px; letter-spacing: -.5px; }
+.guide-page .top { position: sticky; top: -12px; z-index: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: -12px -14px 0; padding: 12px 14px 8px; background: var(--card); border-bottom: 1px solid var(--line); }
+.guide-page .top h2 { grid-column: 1 / -1; font-size: 20px; }
+.guide-page .top small { color: var(--muted); font-size: 13px; font-weight: 500; letter-spacing: 0; }
+.guide-page .top button { padding: 5px 4px; font-size: 12px; }
+.guide-page .report h3[tabindex] { scroll-margin-top: 96px; outline: none; }
 .guide-page .report h3 { margin-top: 8px; font-size: 16px; }
 .guide-page .report p, .guide-page li { line-height: 1.5; }
 .guide-page ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
@@ -25,6 +30,10 @@
 .openings .own li { display: flex; gap: 6px; }
 .openings .own .variation { flex: 1; min-width: 0; }
 .openings .own strong { overflow-wrap: anywhere; }
+.openings .own form { flex: 1; display: grid; gap: 8px; padding: 12px 14px; background: var(--card); border: 1px solid var(--accent-line); border-radius: 12px; }
+.openings .own label { display: grid; gap: 4px; color: var(--muted); font-size: 12.5px; }
+.openings .own input { padding: 7px 10px; background: var(--inset); border: 1px solid var(--line); border-radius: 8px; }
+.openings .own .tools { grid-template-columns: repeat(3, 1fr); }
 .openings .own:empty { display: none; }
 .openings [data-id='analyse'] { margin-left: 6px; padding: 4px 10px; font-size: 12.5px; }
 .variation { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; padding: 11px 13px; text-align: left; white-space: normal; }

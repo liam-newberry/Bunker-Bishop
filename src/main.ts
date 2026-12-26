@@ -12,8 +12,8 @@ import { afterGames } from './afterGames'
 import { leave as leaveApp, onClosing } from './closing'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { getPref, setPref } from './prefs'
-import { botOf, mySide, summarise } from './saved'
-import { mountSaved } from './savedGames/view'
+import { botOf, mySide, summarise, youMoved } from './saved'
+import { keepPlace, mountSaved } from './savedGames/view'
 import { applySettings, renderAbout, renderSettings, renderStats, showExport, showGuide } from './screens'
 import { playMove, setVolume, volume } from './sound'
 import { mountMatch } from './game/match'
@@ -113,6 +113,7 @@ app.innerHTML = `
       </div>
       <button data-id="more" aria-expanded="false">${glyph('M4 7h16M4 12h16M4 17h16')} More</button>
     </nav>
+    <button data-id="waiting" hidden><b></b><span></span><small></small></button>
     <button class="primary" data-id="update" hidden>Update ready</button>
     <label class="volume">Sound <input data-id="volume" type="range" min="0" max="1" step="0.05" /></label>
     <span data-id="message" role="alert"></span>
@@ -152,7 +153,9 @@ const background = createReview()
 let checking: Promise<unknown> = Promise.resolve()
 let busy: string | undefined // the game being reviewed quietly
 let onScreen: string | undefined // the game whose review is open, which does the same work
+const queued = new Set<string>()
 function check(game: GameRecord, name = fileOf(game)) {
+  if (name) queued.add(name)
   checking = checking
     .then(async () => {
       const found = await savedReview(game)
@@ -167,7 +170,12 @@ function check(game: GameRecord, name = fileOf(game)) {
       play.scorecard(game, undefined)
       if (!name || name !== onScreen) say(`Could not check the game: ${error}`)
     })
-    .finally(() => (busy = undefined))
+    .finally(() => {
+      busy = undefined
+      if (!name) return
+      queued.delete(name)
+      document.dispatchEvent(new CustomEvent('checked', { detail: name }))
+    })
 }
 /** Some awards depend on a review, so look once it is done. */
 const checkAwards = () =>
@@ -202,8 +210,39 @@ function show(view: 'game' | 'other') {
   el('game').hidden = view !== 'game'
   other.hidden = view === 'game'
   mark(view === 'game' ? 'play' : '')
+  app.querySelector('.screen')!.scrollTo(0, 0)
+  play.here(view === 'game')
+  if (view === 'other') toHeading()
+  showWaiting()
   if (view === 'game') void play.refresh()
 }
+
+/** For keyboards and screen readers: the new screen begins at its heading. Some screens draw it a little later. */
+const heading = new MutationObserver(() => toHeading())
+function toHeading() {
+  heading.disconnect()
+  const title = other.querySelector<HTMLElement>('h2')
+  if (!title) return heading.observe(other, { childList: true, subtree: true })
+  const at = document.activeElement
+  if (at && at !== document.body && !at.closest('nav')) return // you are busy elsewhere
+  title.tabIndex = -1
+  title.focus({ preventScroll: true })
+}
+
+/** The game that goes on while you look at something else, and the way back to it. */
+function showWaiting() {
+  const found = el('game').hidden ? play.away() : undefined
+  const button = el('waiting')
+  if (button.hidden === !!found) button.hidden = !found
+  if (!found) return
+  const [clock, text, hint] = button.children
+  const set = (node: Element, words: string) => node.textContent === words || (node.textContent = words)
+  set(clock, found.clock ?? '')
+  set(text, found.text)
+  set(hint, found.over ? 'See the result' : 'Back to the game')
+  button.classList.toggle('low', !!found.low)
+}
+el('waiting').addEventListener('click', () => (say(''), show('game')))
 
 function mark(id: string) {
   for (const button of app.querySelectorAll<HTMLElement>('nav button')) {
@@ -286,6 +325,7 @@ function choose(games: string[]) {
     attempt('Could not open', async () => {
       reviewImport(text)
       const back = document.createElement('button')
+      back.className = 'backlink'
       back.textContent = '‹ Games in this file'
       back.addEventListener('click', () => choose(games))
       other.querySelector('.report')!.prepend(back)
@@ -300,7 +340,7 @@ async function saved() {
   show('other')
   mark('saved')
   const here = screen
-  await mountSaved(other, { onScreen: () => here === screen, attempt, marks, check, remove, open: openSaved })
+  await mountSaved(other, { onScreen: () => here === screen, attempt, marks, check, remove, open: openSaved, queued })
 }
 
 function openSaved(game: GameRecord, name: string) {
@@ -308,6 +348,12 @@ function openSaved(game: GameRecord, name: string) {
   if (cups.saved?.event?.file === name && game.result === '*') return say('This tournament game is not over. Finish it first, then review it.')
   if (rated.ledger?.pending?.file === name) return say('This rated game is not over. Finish it first, then review it.')
   review(game, name)
+  mark('saved')
+  const back = document.createElement('button')
+  back.className = 'backlink'
+  back.textContent = '‹ Saved games'
+  back.addEventListener('click', () => attempt('Could not list games', saved))
+  other.querySelector('.report')!.prepend(back)
 }
 
 /** Deletes a saved game, unless the user says no. */
@@ -389,7 +435,7 @@ async function daily() {
   if (!play.playingRated()) await rated.refresh().catch(() => {}) // it says who is waiting
   if (here !== screen) return
   // Each counts on the day it ended.
-  const finished = games.flatMap(({ name, game }) => (game && botOf(game) && game.result !== '*' ? [{ ...game, date: ends[name] ?? game.date }] : []))
+  const finished = games.flatMap(({ name, game }) => (game && botOf(game) && game.result !== '*' && youMoved(game) ? [{ ...game, date: ends[name] ?? game.date }] : []))
   const day = today()
   const newest = games[0]?.game
   const rival = newest?.result === '*' && newest.moves.length ? rated.pendingIn(games[0].name)?.opponent ?? botOf(newest)?.name ?? (botOf(newest) && 'the bot') : undefined
@@ -407,7 +453,7 @@ async function daily() {
     {
       games: finished, playedToday: getPref('played') === String(day), unfinished: rival, days, tries: solved?.tries ?? [],
       dailyDone: solved?.daily?.day === day,
-      mistakes: { due: due(mistakes, went, day).length, all: mistakes.length },
+      mistakes: { due: due(mistakes, went, day).length, all: mistakes.length, checked: studied.length },
       lines: { due: states.filter((s) => s === 'due').length, started: states.filter((s) => s !== 'new').length },
     },
     day,
@@ -416,10 +462,11 @@ async function daily() {
       el(id === 'daily' ? 'puzzles' : id).click()
     },
   )
-  if (plan === null) return
+  if (plan === null || !days.size) return
   renderPlan(other, plan, studied.length, (step) => {
     say('')
-    if (step === 'lesson') lessons(plan!.lesson)
+    if (step === 'check') el('improve').click()
+    else if (step === 'lesson') lessons(plan!.lesson)
     else if (step === 'drill') endgames(plan!.drill)
     else practiceTheme(plan!.puzzles)
   })
@@ -457,12 +504,13 @@ function lessons(first?: string) {
 }
 el('lessons').addEventListener('click', () => (say(''), lessons()))
 
-function openings() {
+/** `line` is one of your own, to practice right away. */
+function openings(line?: string) {
   show('other')
   mark('openings')
   const body = document.createElement('div')
   other.append(body)
-  leave = mountOpenings(body, ownMoves, explore)
+  leave = mountOpenings(body, ownMoves, explore, line)
 }
 el('openings').addEventListener('click', () => (say(''), openings()))
 
@@ -489,7 +537,7 @@ function explore() {
   mark('explore')
   const body = document.createElement('div')
   other.append(body)
-  leave = mountExplore(body, importPgn, ownMoves)
+  leave = mountExplore(body, importPgn, ownMoves, openings)
 }
 el('explore').addEventListener('click', () => (say(''), explore()))
 
@@ -524,7 +572,7 @@ el('improve').addEventListener('click', () => {
   say('')
   show('other')
   mark('improve')
-  leave = mountImprove(other)
+  leave = mountImprove(other, practiceTheme)
 })
 
 const keep = (game: GameRecord) => attempt('Could not save the game', () => saveGame(game, () => Promise.all([ledgers.linked(), events.linked()])))
@@ -659,8 +707,11 @@ const play = mountGame(el('game'), {
     el('last').hidden = false
     setTimeout(match.refresh) // once this game is on its way to disk
     keep(game)
+    showWaiting()
+    // It says a game is waiting, or counts today's.
+    if (app.querySelector('nav [data-id="today"][aria-current]')) setTimeout(() => el('today').click())
     if (cups.finished(game) && app.querySelector('nav [data-id="tournaments"][aria-current]')) el('tournaments').click()
-    if (game.moves.length) {
+    if (youMoved(game)) {
       setPref('played', String(today()))
       void trained().catch(() => {})
       const [name, date] = [fileOf(game), new Date().toLocaleDateString('sv').replaceAll('-', '.')]
@@ -677,6 +728,7 @@ other.addEventListener('playfrom', (event) => {
   say('')
   show('game')
 })
+setInterval(showWaiting, 250) // it does nothing on the Play screen
 el('today').click()
 el('play').addEventListener('click', () => (say(''), show('game')))
 // Empty screens offer a way on.
@@ -723,6 +775,7 @@ if (!android) installUpdates(el('update')) // a phone gets them from its store
 el('stats').addEventListener('click', () => attempt('Could not list games', stats))
 el('settings').addEventListener('click', () => (say(''), settings()))
 applySettings()
+document.addEventListener('goto', (event) => el((event as CustomEvent<string>).detail).click())
 if (!getPref('guided')) showGuide()
-el('saved').addEventListener('click', () => attempt('Could not list games', saved))
+el('saved').addEventListener('click', () => (keepPlace(false), attempt('Could not list games', saved)))
 el('last').addEventListener('click', () => lastGame && review(lastGame))

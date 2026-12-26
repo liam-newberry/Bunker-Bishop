@@ -21,6 +21,9 @@ export function botOf(game: GameRecord): { name?: string; elo: number } | undefi
   return bot ? { name: bot[1], elo: Number(bot[2]) } : undefined
 }
 
+/** Whether you made a move in it. A game left before that says nothing about you. */
+export const youMoved = (game: GameRecord) => game.moves.some((m) => m.fenBefore.split(' ')[1] === (mySide(game) === 'black' ? 'b' : 'w'))
+
 /** How a finished game went for you. */
 export function outcome(game: GameRecord): Outcome | undefined {
   const side = mySide(game)
@@ -69,7 +72,8 @@ export const countOf = (game: GameRecord, reviewed: ReviewedMove[], cls: MoveCla
 export function summarise(game: GameRecord, reviewed: ReviewedMove[]): Summary {
   const opening = reviewed.map((m) => m.opening).filter(Boolean).pop()
   const mine = myMoves(game, reviewed)
-  const accuracy = mine.length ? Math.round(gameAccuracy(mine) * 10) / 10 : undefined
+  // Playing from a book says nothing about you, though it is 100% right.
+  const accuracy = mine.some((m) => m.cls !== 'book') ? Math.round(gameAccuracy(mine) * 10) / 10 : undefined
   return { accuracy, opening, scale: 2 }
 }
 

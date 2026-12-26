@@ -30,7 +30,7 @@ export const LESSONS: Lesson[] = [
   {
     id: 'opening', group: 'First moves', name: 'How to start a game', about: 'Center, pieces out, king safe.',
     steps: [
-      { fen: START, line: 'e4', show: true, say: 'Start with a pawn in the center. It takes up space, and lets your bishop and queen out.', after: 'The pawn on e4 also keeps enemy pieces off d5 and f5.' },
+      { fen: START, line: 'e4', show: true, say: 'Move the king’s pawn two squares. In the center it takes up space, and lets your bishop and queen out.', after: 'The pawn on e4 also keeps enemy pieces off d5 and f5.' },
       { fen: 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2', line: 'Nf3', show: true, arrows: 'f3e5', say: 'Now bring pieces out, knights and bishops first. Best of all is a move that also attacks something.', after: 'The knight is out, and Black has to look after the pawn on e5.' },
       { fen: 'r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3', line: 'Bc4', show: true, arrows: 'c4f7', say: 'Next a bishop. From c4 it looks at f7, the weakest square near Black’s king: only the king guards it.', after: 'Two pieces are out, and nothing is left between your king and rook.' },
       { fen: 'r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4', line: 'O-O', show: true, say: 'Castle early. Move the king two squares toward the rook.', after: 'One move did two jobs: the king is safe behind pawns, and the rook is in play.' },

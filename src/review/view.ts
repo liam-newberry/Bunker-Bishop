@@ -6,6 +6,7 @@ import 'chessground/assets/chessground.base.css'
 import 'chessground/assets/chessground.brown.css'
 import 'chessground/assets/chessground.cburnett.css'
 import type { GameRecord, MoveClass, ReviewedMove } from '../types'
+import { barText } from './score'
 import { winPercent, type Evidenced } from './analyse'
 import { Chess, normalizeMove } from 'chessops/chess'
 import { chessgroundDests } from 'chessops/compat'
@@ -24,7 +25,7 @@ import { playMove, playSound } from '../sound'
 import { icon, iconShapes } from './icons'
 import { createOdds } from './odds'
 import { gameAccuracy } from './accuracy'
-import { gameRatings, type Ratings, type Scale } from './rating'
+import { gameRatings, MIN_MOVES, type Ratings, type Scale } from './rating'
 import { phaseGrades } from './phases'
 import { mountTimes } from './timesView'
 import { solves } from './retry'
@@ -64,6 +65,7 @@ export function mountReview(
         </div>
       </div>
       <div class="panel report">
+        <p class="where" data-id="where"></p>
         <p class="status" data-id="status" role="status">Starting Stockfish…</p>
         <svg class="graph" data-id="graph" viewBox="0 0 100 100" preserveAspectRatio="none" role="img"
           aria-label="White's winning chances over the game"></svg>
@@ -72,8 +74,9 @@ export function mountReview(
         <p data-id="opening"></p>
         <div class="steps">
           <button class="primary" data-id="key" disabled>Next key moment</button>
-          <button data-id="retry" disabled>Retry mistakes</button>
+          <button data-id="better" disabled>Show better move</button>
           <button data-id="follow" disabled>Show follow-up</button>
+          <button data-id="retry" disabled>Retry mistakes</button>
           <button data-id="answer" hidden>Show answer</button>
           <button data-id="skip" hidden>Next mistake</button>
         </div>
@@ -151,6 +154,7 @@ export function mountReview(
   /** Puts the end of a line on the board, to look around from there. */
   function playLine(from: string, moves: string[]) {
     if (closed || retry || from !== fen) return
+    aside()
     const pos = Chess.fromSetup(parseFen(from).unwrap()).unwrap()
     const sans = lineSan(from, moves, moves.length)
     for (const uci of moves.slice(0, sans.length)) pos.play(normalizeMove(pos, parseUci(uci)!))
@@ -169,9 +173,15 @@ export function mountReview(
   /** `cp` is from White's side. */
   function setBar(cp: number) {
     el('fill').style.height = `${winPercent(cp)}%`
-    el('score').textContent = Math.abs(cp) >= 10_000 ? '#' : `${cp > 0 ? '+' : ''}${(cp / 100).toFixed(1)}`
+    el('score').textContent = barText(cp)
   }
 
+  const [, , , , , begun] = (game.moves[0]?.fenBefore ?? '').split(' ')
+  /** "4.Nxe5", or "4…Nf6" for Black. */
+  const numbered = (i: number) => {
+    const half = i + (blackToMove(positions[0]) ? 1 : 0)
+    return `${(Number(begun) || 1) + (half >> 1)}${half % 2 ? '…' : '.'}${game.moves[i].san}`
+  }
   const blackToMove = (at: string) => at.split(' ')[1] === 'b'
 
   /** What the review saw in position number `i`, so the line agrees with the arrow and the grades. */
@@ -214,6 +224,7 @@ export function mountReview(
   /** Plays the engine's line from the move on screen, one move per press. */
   async function followUp() {
     if (retry || trying && !followed) return
+    if (better) show(current)
     const i = current
     const from = positions[i + 1]
     const found = await lookAt(i + 1)
@@ -224,6 +235,7 @@ export function mountReview(
     const pos = Chess.fromSetup(parseFen(from).unwrap()).unwrap()
     for (const uci of line.slice(0, ++followed)) pos.play(normalizeMove(pos, parseUci(uci)!))
     trying = true
+    aside()
     playMove(sans[followed - 1])
     ground.setAutoShapes([])
     place(makeFen(pos.toSetup()), line[followed - 1])
@@ -231,6 +243,41 @@ export function mountReview(
     el('status').textContent = `Follow-up: ${sans.slice(0, followed).join(' ')}`
     el('follow').textContent = followed < sans.length ? 'Next move' : 'Back to game'
     bubble.show('This is how play could go on. The arrows take you back.')
+  }
+
+  let better = false // the board shows what to play instead of the move on screen
+  /** The board has left the game, so what was said about the place in it goes. */
+  function aside() {
+    better = false
+    el('where').textContent = ''
+    el('better').textContent = 'Show better move'
+    ;(el('better') as HTMLButtonElement).disabled = true
+  }
+
+  /** Goes back to before the move, with the better one drawn beside it. */
+  function showBetter() {
+    if (better) return show(current)
+    const [i, move] = [current, game.moves[current]]
+    const best = results[i]?.bestUci
+    if (!move || !best || retry) return
+    clearTimeout(cleanup)
+    better = true
+    followed = 0
+    place(positions[i], game.moves[i - 1]?.uci)
+    ground.setAutoShapes([
+      { orig: square(move.uci, 0), dest: square(move.uci, 2), brush: 'red' },
+      { orig: square(best, 0), dest: square(best, 2), brush: 'green' },
+    ])
+    const san = lineSan(positions[i], [best])[0] ?? best
+    el('where').textContent = `Before ${numbered(i)} · Green: better · Red: played`
+    el('status').textContent = `${san} was better than ${move.san}`
+    el('better').textContent = 'Back to the move'
+    el('line').textContent = ''
+    void lookAt(i).then((found) => {
+      if (closed || !better || current !== i) return
+      const line = lineSan(positions[i], found.pv ?? [])
+      if (line.length) el('line').textContent = `Better line: ${line.join(' ')}`
+    }, lost)
   }
 
   /** The next move worth stopping at, going round to the start. Without any, the first move. */
@@ -262,6 +309,7 @@ export function mountReview(
         el('status').textContent = 'Stockfish could not check that.'
       })
     trying = true
+    aside()
     place(makeFen(pos.toSetup()), uci)
     ground.setAutoShapes([])
     el('line').textContent = ''
@@ -273,6 +321,7 @@ export function mountReview(
 
   function ask() {
     if (!retry) return
+    aside()
     tries++
     const i = retry.list[retry.at]
     current = i - 1
@@ -373,7 +422,7 @@ export function mountReview(
       }
     }
     current = to
-    trying = false
+    trying = better = false
     setRetry(undefined)
     const move = game.moves[current]
     const best = results[current]?.bestUci
@@ -381,7 +430,7 @@ export function mountReview(
     el('line').textContent = ''
     followed = 0
     el('follow').textContent = 'Show follow-up'
-    bubble.show(move ? '' : summary(results, mySide()))
+    bubble.show(move ? '' : `${summary(results, mySide())} ${costliest()}`.trim())
     if (move) void explainMove(current).catch(lost)
     void showLine().catch(lost)
     // The arrow is Stockfish's choice for whoever moves next.
@@ -403,6 +452,10 @@ export function mountReview(
     el('graph').querySelector('.cursor')?.setAttribute('x1', at)
     el('graph').querySelector('.cursor')?.setAttribute('x2', at)
     times.show(current)
+    const over = game.result !== '*' && current === results.length - 1
+    el('where').textContent = `${move ? `After ${numbered(current)}` : 'Before the first move'} · ${over ? 'End of the game' : `${blackToMove(positions[current + 1]) ? 'Black' : 'White'} to move${next ? ' · Arrow: best move' : ''}`}`
+    el('better').textContent = 'Show better move'
+    ;(el('better') as HTMLButtonElement).disabled = !move || !best || best === move.uci || results[current].cls === 'book'
     if (!move) el('status').textContent = 'Start. Use the arrows.'
     else {
       const { cls } = results[current]
@@ -413,6 +466,14 @@ export function mountReview(
       b.setAttribute('aria-current', String(n === current))
       if (n === current) b.scrollIntoView({ block: 'nearest', inline: 'center' })
     })
+  }
+
+  /** Your move that lost the most, if one lost much. */
+  function costliest() {
+    const mine = mySide()
+    const list = results.flatMap((m, i) => (mine !== undefined && i % 2 === mine && m.winDrop >= 10 ? [{ i, drop: m.winDrop }] : []))
+    const worst = list.sort((a, b) => b.drop - a.drop)[0]
+    return worst ? `The move that cost you most was ${numbered(worst.i)}.` : ''
   }
 
   /** Steps through the game by itself, until the end or until you do something else. */
@@ -478,7 +539,7 @@ export function mountReview(
     const white = game.moves[0]?.fenBefore.split(' ')[1] === 'b' ? 1 : 0
     const average = (parity: number) => {
       const side = reviewed.filter((_, i) => i % 2 === parity)
-      return side.length ? gameAccuracy(side).toFixed(1) : '-'
+      return side.some((m) => m.cls !== 'book') ? gameAccuracy(side).toFixed(1) : '–'
     }
     const opening = reviewed.map((m) => m.opening).filter(Boolean).pop()
     el('opening').textContent = opening ?? ''
@@ -524,6 +585,8 @@ export function mountReview(
     el('moves').replaceChildren(
       ...reviewed.map((m, i) => {
         const item = document.createElement('li')
+        const [number] = numbered(i).split(/(?<=[.…])/)
+        if (i === 0 || number.endsWith('.')) item.append(number)
         const button = document.createElement('button')
         button.append(`${game.moves[i].san} `) // as text: SAN can come from a file
         button.insertAdjacentHTML('beforeend', icon(m.cls))
@@ -548,7 +611,9 @@ export function mountReview(
     }
     if (closed) return
     const boxes = el('ratings').querySelectorAll('b')
-    for (const [i, side] of (['white', 'black'] as const).entries()) boxes[i].textContent = String(found?.[side] ?? '-')
+    for (const [i, side] of (['white', 'black'] as const).entries()) boxes[i].textContent = String(found?.[side] ?? '–')
+    if (found && Object.values(found).some((r) => r === undefined))
+      el('ratings').insertAdjacentHTML('afterend', `<tr><td colspan="3" class="too-short">Needs ${MIN_MOVES} moves past the opening.</td></tr>`)
   }
 
   el('prev').addEventListener('click', () => results.length && show(current - 1))
@@ -573,6 +638,7 @@ export function mountReview(
   el('flip').addEventListener('click', () => flip())
   el('auto').addEventListener('click', () => (auto ? stopAuto() : startAuto()))
   el('key').addEventListener('click', nextKey)
+  el('better').addEventListener('click', showBetter)
   el('follow').addEventListener('click', () => void followUp().catch(lost))
   el('retry').addEventListener('click', () => {
     if (retry) return show(current)
@@ -618,7 +684,7 @@ export function mountReview(
       if (closed) return
       draw(reviewed)
       if (fresh) onDone?.(reviewed, depth)
-      rate(reviewed).catch(() => closed || el('ratings').querySelectorAll('b').forEach((b) => (b.textContent = '-')))
+      rate(reviewed).catch(() => closed || el('ratings').querySelectorAll('b').forEach((b) => (b.textContent = '–')))
     },
     (error) => void (closed || (el('status').textContent = String(error))),
   )

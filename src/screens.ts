@@ -174,16 +174,20 @@ export function showGuide() {
   guide.innerHTML = `
     <h2>Welcome</h2>
     <ul>
-      <li><b>New to chess?</b> Open Learn and start with Lessons.</li>
-      <li><b>Casual</b> lets you choose how strong the bot is. <b>Bots</b> are characters to beat. <b>Rated</b> games change your Elo.</li>
-      <li>Click or drag a piece to move it. The arrows look back at earlier moves and undo nothing.</li>
-      <li>After a game, press Review game to see your best and worst moves.</li>
-      <li>Everything stays on this device. Your games are under My games.</li>
+      <li><b>Play</b> a bot as weak or as strong as you like.</li>
+      <li><b>Review</b> each game to see your best and worst moves.</li>
+      <li><b>Learn</b> from short lessons, puzzles and your own mistakes.</li>
+      <li>It all works offline, and your games stay on this device.</li>
     </ul>
-    <form method="dialog"><button class="primary">Got it</button></form>`
+    <form method="dialog">
+      <button class="primary" value="play">Play a bot</button>
+      <button value="lessons">New to chess? Start a lesson</button>
+      <button value="">Look around</button>
+    </form>`
   guide.addEventListener('close', () => {
     setPref('guided', 'yes')
     guide.remove()
+    if (guide.returnValue) document.dispatchEvent(new CustomEvent('goto', { detail: guide.returnValue }))
   })
   document.body.append(guide)
   guide.showModal()

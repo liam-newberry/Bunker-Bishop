@@ -11,11 +11,12 @@
 .cast input:checked + .face { box-shadow: 0 0 0 3px var(--gold); }
 .cast input:focus-visible + .face { outline: 2px solid var(--focus); outline-offset: 4px; }
 .cast label:has(:checked) small { color: var(--gold-ink); font-weight: 650; }
-/* Always room for two lines, so the form keeps its height as you pick. */
-.about-bot { margin: 12px 0 8px; min-height: 8.4em; font-size: 13px; line-height: 1.4; }
+/* Always room for two lines and the stars, so the form keeps its height as you pick. */
+.about-bot { margin: 10px 0 0; min-height: 5.8em; font-size: 13px; line-height: 1.4; }
 .about-bot b { font-size: 15px; }
 .about-bot span { color: var(--muted); }
 .about-bot ul { list-style: none; margin: 6px 0 0; padding: 0; color: var(--muted); }
+.about-bot summary { margin-top: 6px; color: var(--gold-ink); font-weight: 600; cursor: pointer; }
 .about-bot li::before { content: '☆ '; }
 .about-bot li.won { color: var(--gold-ink); }
 .about-bot li.won::before { content: '★ '; }

@@ -15,6 +15,8 @@ export interface SavedDeps {
   attempt: (what: string, action: () => Promise<unknown>) => Promise<unknown>
   marks: (mark: Mark) => Promise<Set<string>>
   open: (game: GameRecord, name: string) => void
+  /** The games waiting for a quiet review. A `checked` event with the name follows each. */
+  queued: Set<string>
   /** Reviews it quietly. */
   check: (game: GameRecord, name: string) => void
   /** Asks first. False if the user said no. */
@@ -35,11 +37,16 @@ const BIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h
 const asked = new Set<string>() // games already queued for a quiet review
 let favoritesOnly = false
 let brilliantOnly = false
+let words = '' // typed in the search
+let place: { scroll: number; limit: number } | undefined // where the list was when a game was opened
 const PAGE = 100 // saved games shown at a time
 const QUIET = 20 // older games reviewed quietly each time the list opens
 
+/** Shows the list as it was, instead of from the top. */
+export const keepPlace = (keep: boolean) => void (keep || (place = undefined))
+
 /** Fills `root`. Nothing more happens once `onScreen` says the user moved on. */
-export async function mountSaved(root: HTMLElement, { onScreen, attempt, marks, open, check, remove }: SavedDeps) {
+export async function mountSaved(root: HTMLElement, { onScreen, attempt, marks, open, check, remove, queued }: SavedDeps) {
   const filters = document.createElement('p')
   filters.className = 'ticks'
   const tick = (label: string, checked: boolean, set: (on: boolean) => void) => {
@@ -67,6 +74,7 @@ export async function mountSaved(root: HTMLElement, { onScreen, attempt, marks, 
   search.setAttribute('aria-label', 'Search saved games')
   search.className = 'search'
   search.disabled = true
+  search.value = words
   const line = document.createElement('div')
   line.className = 'find'
   const panel = document.createElement('div')
@@ -92,7 +100,7 @@ export async function mountSaved(root: HTMLElement, { onScreen, attempt, marks, 
   const more = document.createElement('button')
   more.textContent = 'Show more'
   more.hidden = true
-  let limit = PAGE
+  let limit = place?.limit ?? PAGE
   const strip = document.createElement('p')
   strip.className = 'last10'
   const title = document.createElement('h2')
@@ -106,6 +114,7 @@ export async function mountSaved(root: HTMLElement, { onScreen, attempt, marks, 
   const coachedNames = await marks('coached')
   if (!onScreen()) return // the user moved on while the files loaded
 
+  const rows = new Map<string, HTMLElement>() // those on the page
   const texts = new Map<string, string>() // what the search looks through
   function found({ name, game }: (typeof games)[number]) {
     const words = search.value.trim().toLowerCase()
@@ -147,24 +156,30 @@ export async function mountSaved(root: HTMLElement, { onScreen, attempt, marks, 
       const turns = Math.ceil(moves.length / 2)
       const info = details[entry.name]
       const button = document.createElement('button')
-      const meta = [mine && (mine === 'white' ? 'As White' : 'As Black'), timeLabel(timeControl), info?.opening, `${turns} ${turns === 1 ? 'move' : 'moves'}`, shortDate(date)]
+      const meta = [mine && (mine === 'white' ? 'As White' : 'As Black'), timeLabel(timeControl), `${turns} ${turns === 1 ? 'move' : 'moves'}`, shortDate(date)]
       const head = part('span', '', 'head')
       head.append(part('b', name))
       if (ended) head.append(part('span', ended))
-      button.append(head, part('span', meta.filter(Boolean).join('  ·  '), 'meta'))
+      const about = part('span', '', 'meta')
+      if (info?.opening) about.append(part('b', info.opening), '  ·  ')
+      about.append(meta.filter(Boolean).join('  ·  '))
+      button.append(head, about)
       if (info?.accuracy !== undefined) {
         const pill = part('span', `${info.accuracy.toFixed(1)}%`, 'accuracy')
         pill.title = 'Your accuracy'
         button.append(pill)
-      }
+      } else if (queued.has(entry.name)) button.append(part('span', 'Checking…', 'accuracy waiting'))
       item.dataset.result = how ?? 'none'
-      button.setAttribute('aria-label', `${name}, ${ended || result}, ${meta.filter(Boolean).join(', ')}`)
+      button.setAttribute('aria-label', `${name}, ${ended || result}, ${[info?.opening, ...meta].filter(Boolean).join(', ')}`)
       if (brilliant.has(entry.name)) {
         button.title = 'has a brilliant move'
         head.querySelector('b')!.insertAdjacentHTML('beforeend', icon('brilliant'))
       }
       button.className = 'open'
-      button.addEventListener('click', () => open(entry.game, entry.name))
+      button.addEventListener('click', () => {
+        place = { scroll: root.closest('.screen')?.scrollTop ?? 0, limit }
+        open(entry.game!, entry.name)
+      })
       item.append(button)
     } else item.append(`${entry.name}: ${entry.error}`)
     const bin = document.createElement('button')
@@ -189,14 +204,15 @@ export async function mountSaved(root: HTMLElement, { onScreen, attempt, marks, 
     menus.count(shown.length)
     label()
     more.hidden = shown.length <= limit
-    list.replaceChildren(...shown.slice(0, limit).map(row))
+    rows.clear()
+    list.replaceChildren(...shown.slice(0, limit).map((entry) => (rows.set(entry.name, row(entry)), rows.get(entry.name)!)))
     if (!shown.length)
       list.textContent = search.value.trim() || filter.result !== ANY.result || filter.bot !== ANY.bot ? 'No games match.' : brilliantOnly
         ? 'No brilliant moves found yet. Finished and reviewed games are checked.'
         : favoritesOnly ? 'No favorites yet.' : 'No saved games yet. Every game you play is kept here.'
     if (!games.length) list.insertAdjacentHTML('afterend', PLAY_BUTTON)
   }
-  const again = () => ((limit = PAGE), draw())
+  const again = () => ((limit = PAGE), (words = search.value), draw())
   more.addEventListener('click', () => ((limit += PAGE), draw()))
   const menus = filterMenus(games, again)
   if (games.length) {
@@ -230,4 +246,20 @@ export async function mountSaved(root: HTMLElement, { onScreen, attempt, marks, 
   search.disabled = opener.disabled = false
   search.addEventListener('input', again)
   draw()
+  if (place) root.closest('.screen')?.scrollTo(0, place.scroll)
+  // A check that finishes changes its own row and nothing else, so the list stays where you are.
+  document.addEventListener('checked', async function show(event) {
+    if (!onScreen()) return document.removeEventListener('checked', show)
+    const { detail: name } = event as CustomEvent<string>
+    Object.assign(details, await summaries().catch(() => ({})))
+    brilliant = await marks('brilliant')
+    texts.delete(name)
+    const [old, entry] = [rows.get(name), games.find((g) => g.name === name)]
+    if (!old || !entry || !onScreen()) return
+    const at = [...old.querySelectorAll('button')].indexOf(document.activeElement as HTMLButtonElement)
+    const fresh = row(entry)
+    old.replaceWith(fresh)
+    rows.set(name, fresh)
+    fresh.querySelectorAll('button')[at]?.focus()
+  })
 }
