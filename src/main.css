@@ -40,6 +40,7 @@ aside [data-id='message']:not(:empty) { position: sticky; bottom: -16px; margin:
 [data-id='other'] > ul li button.open { flex: 1; min-width: 0; text-align: left; padding: 9px 10px; }
 [data-id='other'] > ul li button:last-child:not(.open) { color: var(--muted); font-size: 13px; }
 [data-id='other'] > ul li button:last-child:not(.open):hover { color: var(--error); }
+[data-id='other'] > ul li button svg { display: block; width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 [data-id='other'] > ul li[data-result='win'] { border-left-color: #4caf50; }
 [data-id='other'] > ul li[data-result='loss'] { border-left-color: #e5534b; }
 [data-id='other'] > ul li[data-result='draw'] { border-left-color: #8b8b8b; }
@@ -47,6 +48,9 @@ button.open { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-
 button.open .head { grid-column: 1; grid-row: 1; display: flex; align-items: center; min-width: 0; }
 button.open .head b { flex: 1; font-size: 15px; font-weight: 650; letter-spacing: -.2px; overflow-wrap: anywhere; }
 button.open .accuracy { grid-column: 2; grid-row: 1 / 3; align-self: center; display: grid; place-items: center; box-sizing: border-box; min-width: 80px; padding: 9px 12px; background: var(--tint); color: var(--gold-ink); border-radius: 9px; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; white-space: nowrap; }
+button.open .head:has(span) { gap: 9px; }
+button.open .head:has(span) b { flex: 0 1 auto; }
+button.open .head span { color: var(--muted); font-size: 13px; font-weight: 600; }
 button.open .meta { grid-column: 1; grid-row: 2; color: var(--muted); font-size: 12px; line-height: 1.5; font-weight: 400; overflow-wrap: anywhere; }
 .last10 { display: flex; align-items: center; gap: 5px; max-width: 720px; margin: 2px 0 16px; }
 .last10 span { flex: 1; font-size: 17px; font-weight: 650; letter-spacing: -.3px; font-variant-numeric: tabular-nums; }

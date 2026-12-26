@@ -3,7 +3,7 @@ import { ANY, pick } from '../filters/filters'
 import { filter, filterMenus } from '../filters/view'
 import { listGames, setMark, settled, summaries, type Listed, type Mark } from '../library'
 import { icon } from '../review/icons'
-import { mySide, outcome, recent, timeLabel } from '../saved'
+import { mySide, outcome, recent, timeLabel, titleOf } from '../saved'
 import { PLAY_BUTTON } from '../screens'
 import type { GameRecord } from '../types'
 
@@ -28,6 +28,9 @@ const part = (tag: string, text: string, className = '') => {
   return node
 }
 
+const WORDS = { win: 'Win', loss: 'Loss', draw: 'Draw' }
+const BIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>'
+
 const asked = new Set<string>() // games already queued for a quiet review
 let favoritesOnly = false
 let brilliantOnly = false
@@ -37,6 +40,7 @@ const QUIET = 20 // older games reviewed quietly each time the list opens
 /** Fills `root`. Nothing more happens once `onScreen` says the user moved on. */
 export async function mountSaved(root: HTMLElement, { onScreen, attempt, marks, open, check, remove }: SavedDeps) {
   const filters = document.createElement('p')
+  filters.className = 'ticks'
   const tick = (label: string, checked: boolean, set: (on: boolean) => void) => {
     const wrap = document.createElement('label')
     const box = document.createElement('input')
@@ -62,6 +66,27 @@ export async function mountSaved(root: HTMLElement, { onScreen, attempt, marks, 
   search.setAttribute('aria-label', 'Search saved games')
   search.className = 'search'
   search.disabled = true
+  const line = document.createElement('div')
+  line.className = 'find'
+  const panel = document.createElement('div')
+  panel.className = 'filters'
+  panel.hidden = true
+  const opener = document.createElement('button')
+  opener.disabled = true
+  opener.setAttribute('aria-expanded', 'false')
+  opener.addEventListener('click', () => {
+    panel.hidden = !panel.hidden
+    opener.setAttribute('aria-expanded', String(!panel.hidden))
+  })
+  /** Filters stay on while the app is open, so the button says how many are. */
+  const label = () => {
+    const on = [favoritesOnly, brilliantOnly, ...(['result', 'bot', 'sort'] as const).map((k) => filter[k] !== ANY[k])].filter(Boolean).length
+    opener.textContent = on ? `Filter (${on})` : 'Filter'
+    opener.classList.toggle('on', on > 0)
+  }
+  label()
+  line.append(search, opener)
+  panel.append(filters)
   const list = document.createElement('ul')
   const more = document.createElement('button')
   more.textContent = 'Show more'
@@ -71,7 +96,7 @@ export async function mountSaved(root: HTMLElement, { onScreen, attempt, marks, 
   strip.className = 'last10'
   const title = document.createElement('h2')
   title.textContent = 'Saved games'
-  root.append(title, strip, search, filters, list, more)
+  root.append(title, strip, line, panel, list, more)
   await settled()
   const games = await listGames()
   const starred = await marks('favorites')
@@ -115,21 +140,24 @@ export async function mountSaved(root: HTMLElement, { onScreen, attempt, marks, 
     paint()
     item.append(star)
     if (entry.game) {
-      const { white, black, result, date, moves, timeControl } = entry.game
+      const { result, date, moves, timeControl } = entry.game
+      const [name, how, mine] = [titleOf(entry.game), outcome(entry.game), mySide(entry.game)]
+      const ended = result === '*' ? 'Unfinished' : how ? WORDS[how] : ''
       const turns = Math.ceil(moves.length / 2)
       const info = details[entry.name]
       const button = document.createElement('button')
-      const meta = [timeLabel(timeControl), info?.opening, `${turns} ${turns === 1 ? 'move' : 'moves'}`, date]
+      const meta = [mine && (mine === 'white' ? 'As White' : 'As Black'), timeLabel(timeControl), info?.opening, `${turns} ${turns === 1 ? 'move' : 'moves'}`, date]
       const head = part('span', '', 'head')
-      head.append(part('b', `${white} vs ${black}${result === '*' ? ' (unfinished)' : ''}`))
+      head.append(part('b', name))
+      if (ended) head.append(part('span', ended))
       button.append(head, part('span', meta.filter(Boolean).join('  ·  '), 'meta'))
       if (info?.accuracy !== undefined) {
         const pill = part('span', `${info.accuracy.toFixed(1)}%`, 'accuracy')
         pill.title = 'Your accuracy'
         button.append(pill)
       }
-      item.dataset.result = outcome(entry.game) ?? 'none'
-      button.setAttribute('aria-label', `${white} vs ${black}, ${result === '*' ? 'unfinished' : result}, ${meta.filter(Boolean).join(', ')}`)
+      item.dataset.result = how ?? 'none'
+      button.setAttribute('aria-label', `${name}, ${ended || result}, ${meta.filter(Boolean).join(', ')}`)
       if (brilliant.has(entry.name)) {
         button.title = 'has a brilliant move'
         head.querySelector('b')!.insertAdjacentHTML('beforeend', icon('brilliant'))
@@ -139,7 +167,9 @@ export async function mountSaved(root: HTMLElement, { onScreen, attempt, marks, 
       item.append(button)
     } else item.append(`${entry.name}: ${entry.error}`)
     const bin = document.createElement('button')
-    bin.textContent = 'Delete'
+    bin.innerHTML = BIN
+    bin.title = 'Delete'
+    bin.setAttribute('aria-label', 'Delete')
     bin.addEventListener('click', () =>
       attempt('Could not delete the game', async () => {
         if (!(await remove(entry))) return
@@ -156,6 +186,7 @@ export async function mountSaved(root: HTMLElement, { onScreen, attempt, marks, 
       (g) => (!favoritesOnly || starred.has(g.name)) && (!brilliantOnly || brilliant.has(g.name)) && found(g),
     )
     menus.count(shown.length)
+    label()
     more.hidden = shown.length <= limit
     list.replaceChildren(...shown.slice(0, limit).map(row))
     if (!shown.length)
@@ -167,14 +198,17 @@ export async function mountSaved(root: HTMLElement, { onScreen, attempt, marks, 
   const again = () => ((limit = PAGE), draw())
   more.addEventListener('click', () => ((limit += PAGE), draw()))
   const menus = filterMenus(games, again)
-  if (games.length) filters.after(menus.row)
+  if (games.length) {
+    panel.append(menus.row)
+    panel.after(menus.counter)
+  } else line.hidden = true
   // The newest ten finished games against the bot (coached games don't count, as in Stats).
   const lately = recent(games.flatMap((g) => (g.game && !coachedNames.has(g.name) ? [g.game] : [])))
   if (lately.length) {
     const tally = (kind: string) => lately.filter((o) => o === kind).length
-    const label = document.createElement('span')
-    label.textContent = `Last ${lately.length}: ${tally('win')} W, ${tally('draw')} D, ${tally('loss')} L`
-    strip.append(label, ...lately.map((o) => {
+    const tallies = document.createElement('span')
+    tallies.textContent = `Last ${lately.length}: ${tally('win')} W, ${tally('draw')} D, ${tally('loss')} L`
+    strip.append(tallies, ...lately.map((o) => {
       const dot = document.createElement('i')
       dot.dataset.result = o
       dot.title = o
@@ -192,7 +226,7 @@ export async function mountSaved(root: HTMLElement, { onScreen, attempt, marks, 
     }
   }
   filters.querySelectorAll('input').forEach((box) => (box.disabled = false))
-  search.disabled = false
+  search.disabled = opener.disabled = false
   search.addEventListener('input', again)
   draw()
 }

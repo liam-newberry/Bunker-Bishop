@@ -29,6 +29,14 @@ export function outcome(game: GameRecord): Outcome | undefined {
   return (game.result === '1-0') === (side === 'white') ? 'win' : 'loss'
 }
 
+/** What a game is called in the list: who you played, or both names for an imported game. */
+export function titleOf(game: GameRecord) {
+  const side = mySide(game)
+  if (!side) return `${game.white} vs ${game.black}`
+  const bot = botOf(game)
+  return bot ? `${bot.name ?? 'Bot'} (${bot.elo})` : side === 'white' ? game.black : game.white
+}
+
 /** The usual family name of a clock, from how long a 40-move game would last. */
 export function clockKind({ baseMs, incrementMs }: TimeControl) {
   if (!baseMs) return 'No clock'

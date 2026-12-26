@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { countOf, outcome, recent, summarise, timeLabel } from './saved'
+import { countOf, outcome, recent, summarise, timeLabel, titleOf } from './saved'
 import type { GameRecord, ReviewedMove } from './types'
 
 const tc = { baseMs: 300_000, incrementMs: 0 }
@@ -15,6 +15,12 @@ describe('saved game rows', () => {
     expect(outcome(game('Bot (1500)', 'You', '1/2-1/2'))).toBe('draw')
     expect(outcome(game('You', 'Bot (1500)', '*'))).toBeUndefined()
     expect(outcome(game('A', 'B', '1-0'))).toBeUndefined()
+  })
+  it('is called after your opponent', () => {
+    expect(titleOf(game('You', 'Bot (1500)', '1-0'))).toBe('Bot (1500)')
+    expect(titleOf(game('Bot Rosie (1000)', 'You', '*'))).toBe('Rosie (1000)')
+    expect(titleOf(game('You', 'someone', '0-1'))).toBe('someone')
+    expect(titleOf(game('A', 'B', '1-0'))).toBe('A vs B')
   })
   it('names the time control', () => {
     expect(timeLabel({ baseMs: 0, incrementMs: 0 })).toBe('No clock')
