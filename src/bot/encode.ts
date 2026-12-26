@@ -93,6 +93,12 @@ export function thinkMs(logits: ArrayLike<number>, random: () => number = Math.r
   return answer < 10 ? random() * 1000 : 1000 * 10 ** ((answer - 10 + random()) / 10)
 }
 
+/** How likely people of these ratings are to lose from here. */
+export function losing(result: ArrayLike<number>): number {
+  const [loss, draw, win] = Array.from(result, Math.exp)
+  return loss / (loss + draw + win)
+}
+
 /** The moves worth considering. In a wide-open position even the best ones can be rare. */
 export function considered(probabilities: Record<string, number>, least = MIN_PROBABILITY) {
   const all = Object.entries(probabilities)

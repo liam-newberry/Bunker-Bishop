@@ -8,7 +8,7 @@ import { kingCastlesTo, makeSquare, makeUci, opposite, parseUci } from 'chessops
 import type { Color, NormalMove } from 'chessops/types'
 import { characterNamed } from '../characters/characters'
 import { botOf, mySide } from '../saved'
-import { handSpeed, modelElo, pressureElo } from './human'
+import { handSpeed, modelElo, pressureElo, resigns } from './human'
 import type { GameRecord, TimeControl } from '../types'
 
 export interface GameOptions {
@@ -286,15 +286,24 @@ export class Game {
       const timed = !!timeControl.baseMs
       const before = this.record.moves.slice(-7).map((move) => move.fenBefore)
       const clock = timed ? { ...timeControl, leftMs: this.timeLeft(color) } : NO_CLOCK
-      const { uci, probabilities, thinkMs = 0 } = inStyle(fen, await this.bot.move(fen, elo, playerElo, before, clock), this.options.style)
+      const { uci, probabilities, thinkMs = 0, losing = 0 } = inStyle(fen, await this.bot.move(fen, elo, playerElo, before, clock), this.options.style)
       if (stale()) return
       const clockMs = timed ? this.timeLeft(color) : clock.leftMs
       // Even a move with nothing to decide takes a moment to make, and no think takes most of the clock.
       const think = Object.keys(probabilities).length > 1 ? Math.min(thinkMs, clockMs / 3) : 0
       const wanted = Math.max(handSpeed(clockMs), think)
+      // Rated opponents stand in for people. The other bots play on, so you can practice winning.
+      let givesUp = !!this.options.rated && ply >= 20 && Math.random() < resigns(losing, this.timeLeft(opposite(color)))
+      if (givesUp) {
+        // Losing on time is no reason to resign, so ask again as if the clock were full.
+        const calm = await this.bot.move(fen, elo, playerElo, before, { ...timeControl, leftMs: timeControl.baseMs })
+        if (stale()) return
+        givesUp = resigns(calm.losing ?? 0, 60_000) > 0
+      }
       const wait = Math.min((timed ? wanted : Math.min(PATIENCE_MS, wanted)) - (Date.now() - this.turnStart), clockMs - 100)
       this.botTimer = setTimeout(() => {
         if (stale() || this.checkFlag()) return
+        if (givesUp) return this.finish(opposite(color), 'resignation')
         if (!this.apply(uci)) this.fail(new Error(`Bot chose an illegal move: ${uci}`))
       }, Math.max(0, wait))
     } catch (error) {
