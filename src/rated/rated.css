@@ -19,6 +19,5 @@ body[data-mode='Light'] .change.up { color: var(--muted); }
 .rated { display: grid; gap: 12px; }
 .rated h3 b { color: var(--gold-ink); }
 .rated .up, .rated .down { font-variant-numeric: tabular-nums; }
-/* Room for the switch, so New game stays in view in the smallest window. */
 .card[data-id='setup'] { gap: 13px; }
 .card .chips.mode { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }

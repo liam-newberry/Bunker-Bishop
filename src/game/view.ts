@@ -31,6 +31,7 @@ import { chosenControl, CUSTOM, CUSTOM_INCREMENTS, CUSTOM_SECONDS, TIME_CONTROLS
 import { botTakesDraw } from './draw'
 import { Game, noteClock, notedClock, resumeOptions, type GameOptions } from './game'
 import { takenHtml } from './material'
+import { setupLine } from './setupLine'
 import { openingName } from './opening'
 import './opening.css'
 import './game.css'
@@ -91,9 +92,15 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
         <p class="status" data-id="status" role="status">Loading bot…</p>
         <form class="card" data-id="setup">
           <fieldset class="chips mode" aria-label="Kind of game">${chips('mode', ['Casual', 'Bots', ...(deps.rated ? ['Rated'] : [])], 'Casual')}</fieldset>
+          <div class="summary"><p><b data-id="setup-title"></b><span data-id="setup-details"></span></p><button type="button" data-id="change-setup" aria-expanded="false">Change</button></div>
+          <small class="about" data-id="rated-note" hidden>Starting another game before you finish counts as a loss.</small>
+          <button class="primary">Play</button>
+          <small class="about" data-id="warning" hidden></small>
+          <button type="button" data-id="resume" hidden>Continue last game</button>
+          <div class="options" data-id="options" hidden>
           <div class="fields" data-id="rated" hidden>
             <div class="elo clocks">${CLOCKS.map((c) => `<span data-clock="${c}">${c}<b>…</b></span>`).join('')}<small data-id="my-record"></small></div>
-            <small class="about">You get an opponent near your Elo, played by the bot. Starting another game before you finish counts as a loss.</small>
+            <small class="about">Your opponents are played by the bot.</small>
             <fieldset class="chips times"><legend>Time</legend>${chips('ratedtime', Object.keys(TIME_CONTROLS).filter((t) => TIME_CONTROLS[t].baseMs), '5+0')}</fieldset>
           </div>
           <div class="fields" data-id="casual">
@@ -121,9 +128,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
             </label>
           </div>
           </div>
-          <button class="primary">New game</button>
-          <small class="about" data-id="warning" hidden></small>
-          <button type="button" data-id="resume" hidden>Continue last game</button>
+          </div>
         </form>
         <div data-id="coach" hidden></div>
         <div class="card" data-id="live" hidden>
@@ -724,7 +729,14 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     const character = picked()
     el('casual').classList.toggle('named', !!character)
     aboutBot()
-    begin.textContent = isRated ? 'Find opponent' : 'New game'
+    begin.textContent = isRated ? 'Find opponent' : 'Play'
+    el('rated-note').hidden = !isRated
+    const line = setupLine({
+      name: character?.name, elo: character?.elo ?? Number(data.get('elo')), style: style(), color: String(data.get('color')), coach: coaching(), control: timeControl,
+      ...(isRated && { rated: { clock: clockOf(timeControl), rating: myElo(timeControl) } }),
+    })
+    el('setup-title').textContent = line.title
+    el('setup-details').textContent = line.details
     begin.disabled = !ready || (isRated && !ledger)
     if (ledger) {
       const clock = clockOf(timeControl)
@@ -746,12 +758,23 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     el('top').hidden = el('bottom').hidden = !timeControl.baseMs
     el('top').textContent = el('bottom').textContent = formatClock(timeControl.baseMs)
   }
-  setup.addEventListener('input', () => {
-    showSetup()
+  function remember() {
     setPref('coach', coachBox.checked ? 'on' : 'off')
     const data = new FormData(setup)
     for (const name of REMEMBERED) setPref(`setup-${name}`, String(data.get(name)))
+  }
+  setup.addEventListener('input', () => {
+    showSetup()
+    remember()
   })
+  function unfold(on: boolean) {
+    el('options').hidden = !on
+    el('change-setup').textContent = on ? 'Done' : 'Change'
+    el('change-setup').setAttribute('aria-expanded', String(on))
+  }
+  el('change-setup').addEventListener('click', () => unfold(!!el('options').hidden))
+  // Open the first time, so nobody meets a bot they did not choose.
+  unfold(getPref('setup-mode') === undefined)
   setup.addEventListener('submit', async (e) => {
     e.preventDefault()
     if (deps.rated?.unsure) {
@@ -760,6 +783,8 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
       if (deps.rated.unsure) return void (el('status').textContent = 'Your last rated game could not be read just now. Try again in a moment.')
       if (deps.rated.ledger?.pending || (game && !game.over && !failed)) return // now the warning shows
     }
+    remember()
+    unfold(false)
     newGame()
   })
   resign.addEventListener('click', () => game?.resign())
