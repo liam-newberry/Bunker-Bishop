@@ -5,11 +5,13 @@ import 'chessground/assets/chessground.base.css'
 import 'chessground/assets/chessground.brown.css'
 import 'chessground/assets/chessground.cburnett.css'
 import { chessgroundDests } from 'chessops/compat'
+import { INITIAL_FEN } from 'chessops/fen'
 import { parseSquare } from 'chessops/util'
 import { copyText } from '../clipboard'
 import { onClosing } from '../closing'
 import { takenHtml } from '../game/material'
 import '../game/game.css'
+import { keep, ownFile, trimmed } from '../openings/own'
 import { askPromotion } from '../promote'
 import { playMove } from '../sound'
 import { winPercent } from '../review/analyse'
@@ -58,6 +60,7 @@ export function mountExplore(root: HTMLElement, importPgn: () => void, mine: Min
         </section>
         <div class="tools">
           <button data-id="boards" disabled>Save or open…</button>
+          <button data-id="as-line">Save as opening line…</button>
           <button data-id="flip">Flip board</button>
           <button data-id="reset">Start position</button>
         </div>
@@ -74,6 +77,17 @@ export function mountExplore(root: HTMLElement, importPgn: () => void, mine: Min
       <p class="problem" data-id="trouble" role="alert"></p>
       <ul data-id="list"></ul>
       <form method="dialog"><button>Close</button></form>
+    </dialog>
+    <dialog class="boards own-line" data-id="line-dialog">
+      <h2>Save as opening line</h2>
+      <p data-id="line-moves"></p>
+      <form data-id="line-form">
+        <label>Name<input data-id="line-name" maxlength="60" autocomplete="off" required /></label>
+        <label>Why you play it, if you like<input data-id="line-note" maxlength="200" autocomplete="off" /></label>
+        <fieldset class="chips" aria-label="You play">${(['white', 'black'] as const).map((s) => `<label><input type="radio" name="line-side" value="${s}" /><span>As ${s === 'white' ? 'White' : 'Black'}</span></label>`).join('')}</fieldset>
+        <p class="problem" data-id="line-trouble" role="alert"></p>
+        <div class="tools"><button class="primary" data-id="line-keep">Save</button><button type="button" data-id="line-close">Cancel</button></div>
+      </form>
     </dialog>`
   const el = <T extends HTMLElement = HTMLElement>(id: string) => root.querySelector<T>(`[data-id="${id}"]`)!
   const ground = Chessground(el('board'), { movable: { free: false, events: { after: (from, to) => void moved(from, to) } } })
@@ -237,6 +251,44 @@ export function mountExplore(root: HTMLElement, importPgn: () => void, mine: Min
     void store(put(kept.boards, { name, date: written(), ...tree.board })).then((saved) => {
       if (saved) editing = name
     })
+  })
+  // The moves up to the one on screen, as a line to drill under Openings.
+  const lineBox = el<HTMLDialogElement>('line-dialog')
+  const lineSide = () => root.querySelector<HTMLInputElement>('[name=line-side]:checked')!.value as Side
+  const lineMoves = () => (tree.steps[0].fen === INITIAL_FEN ? trimmed(tree.steps.slice(1, tree.at + 1).map((s) => s.san!), lineSide()) : [])
+  function drawLine() {
+    const sans = lineMoves()
+    el<HTMLButtonElement>('line-keep').disabled = !sans.length
+    el('line-moves').textContent = sans.length
+      ? sans.map((san, i) => (i % 2 ? san : `${i / 2 + 1}. ${san}`)).join(' ')
+      : tree.steps[0].fen !== INITIAL_FEN ? 'A line has to begin at the start position.' : 'Play some moves on the board first, up to one of yours.'
+  }
+  el('as-line').addEventListener('click', () => {
+    root.querySelector<HTMLInputElement>(`[name=line-side][value=${side}]`)!.checked = true
+    el<HTMLInputElement>('line-name').value = (tree.opening || 'My line').slice(0, 60)
+    el<HTMLInputElement>('line-note').value = el('line-trouble').textContent = ''
+    drawLine()
+    lineBox.showModal()
+  })
+  for (const box of root.querySelectorAll('[name=line-side]')) box.addEventListener('change', drawLine)
+  el('line-close').addEventListener('click', () => lineBox.close())
+  el('line-form').addEventListener('submit', async (event) => {
+    event.preventDefault()
+    const name = el<HTMLInputElement>('line-name').value.trim()
+    const sans = lineMoves()
+    const button = el<HTMLButtonElement>('line-keep')
+    if (!name || !sans.length || button.disabled) return
+    button.disabled = true
+    try {
+      const line = { name, note: el<HTMLInputElement>('line-note').value.trim(), side: lineSide(), moves: sans.join(' ') }
+      await ownFile.write(keep((await ownFile.read()) ?? [], line, String(Date.now())))
+      if (closed) return
+      lineBox.close()
+      el('status').textContent = 'Saved. Learn it on the Openings screen.'
+    } catch (error) {
+      if (!closed) el('line-trouble').textContent = `Could not save: ${error instanceof Error ? error.message : error}`
+    }
+    button.disabled = false
   })
   const ready = () => (el<HTMLButtonElement>('boards').disabled = false)
   if (kept) ready()
