@@ -72,7 +72,25 @@ export function explain(fen: string, played: string, before: Evaluation, after: 
   }
   if (!better) return ''
   if (found.how === 'missed' && found.kind === 'mate') return `You had a forced mate: ${better} ${found.text === 'is checkmate' ? 'was checkmate' : found.text}.`
-  return found.text ? `${better} was stronger: it ${found.text}.` : `${better} was stronger.`
+  const said = found.text ? `${better} was stronger: it ${found.text}.` : `${better} was stronger.`
+  return `${said} ${found.how === 'quiet' ? consequence(fen, found.nextFen, before, after) : ''}`.trim()
+}
+
+/** Reasons a player can see on the board. The others, like getting ready for a move, say little about a mistake. */
+const PLAIN = /^(attacks|threatens|takes the|pushes a pawn|puts the rook)/
+
+/** What a costly quiet move led to: the answer, if it does something plain, or else who is better now. */
+function consequence(fen: string, nextFen: string, before: Evaluation, after: Evaluation): string {
+  const [was, now] = [-before.cp, after.cp] // for the other side
+  if (now - was < 80) return ''
+  const reply = after.best && lineSan(nextFen, [after.best])[0]
+  const does = reply && purpose(nextFen, lineOf(after))
+  if (does && PLAIN.test(does)) return `The answer is ${reply}, which ${does}.`
+  const them = position(fen).turn === 'white' ? 'Black' : 'White'
+  if (now >= 300 && was < 300) return `Now ${them} is winning.`
+  if (now >= 120 && was < 120) return `Now ${them} is clearly better.`
+  if (was <= -150 && Math.abs(now) < 60) return 'A clear advantage is gone.'
+  return ''
 }
 
 /** What a sound move does, as a sentence, or nothing. `last` is the square the other side just captured on. */
