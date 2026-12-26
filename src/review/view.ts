@@ -579,7 +579,7 @@ export function mountReview(
     el('counts').innerHTML =
       '<tr class="sides"><td>White</td><th></th><td>Black</td></tr>' +
       boxes('Accuracy', average(white), average(1 - white)) +
-      boxes('Game rating ±200', '…', '…', ` data-id="ratings" title="The rating whose players would most likely have chosen these moves, on the scale of ${scale ? 'Chess.com' : 'Lichess'}. Half come within 200 of the player’s real rating: people play above and below it."`) +
+      boxes(`Game rating ±${scale ? 200 : 150}`, '…', '…', ` data-id="ratings" title="The rating whose players would most likely have chosen these moves, on the scale of ${scale ? 'Chess.com' : 'Lichess'}. Half come within ${scale ? 200 : 150} of the player’s real rating: people play above and below it."`) +
       KEY.filter((cls) => reviewed.some((m) => m.cls === cls)).map(row).join('')
     el('others').innerHTML = OTHERS.map(row).join('') + phaseRows(white)
     const eventful = reviewed.some((m) => KEY.includes(m.cls))
