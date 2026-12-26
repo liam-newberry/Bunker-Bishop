@@ -1,73 +1,69 @@
 // The rating a side played like in one game. No DOM, no engine.
 import type { GameRecord, ReviewedMove } from '../types'
+import nets from './rating.json'
 
 /** Moves past the opening that a guess needs. */
 export const MIN_MOVES = 5
 /** The ratings Maia is asked about. */
 export const LEVELS = [1000, 1800, 2600]
-/** Moves less likely than this all count the same. */
-const RAREST = 1e-6
-/** Fifteen minutes. Slower games, and games without a clock, count as this. */
-const SLOW = 900
+/** Moves and thinking times less likely than this all count the same. */
+const [RAREST, RAREST_TIME] = [1e-6, 1e-4]
+/** Seconds. Slower games, and games without a clock, count as fifteen minutes. */
+const [FAST, SLOW] = [30, 900]
+/** Losses are counted from here on: before it, everyone knows the moves. */
+const OPENING = 8
 
 export type Ratings = Record<'white' | 'black', number | undefined>
 
 /** The site whose ratings to follow. Games from anywhere else, and against the bots, follow Lichess, as the bots do. */
 export type Scale = 'chesscom' | undefined
 
-/**
- * Chess.com rates each speed apart, and most players lower than Lichess does. A curve for each, through the
- * same answers from Maia, fitted on about 2,000 games (December 2026). On 2,000 others half came within 200 of
- * the player's rating; the Lichess numbers were 315 out. Rating = a + b * x + c * x², with x = (level - 1600) / 500.
- */
-const CHESSCOM = { bullet: [1660, 480, 2.9], blitz: [1377, 513, 37.5], rapid: [1418, 470, 23.8] }
+/** For each move, how likely players at each of LEVELS were to choose it, and to think about it that long if the game says how long. */
+export interface Odds { move: number[]; time?: number[] }
 
-/**
- * Asks which rating these moves look most like. `odds[i][n]` is how likely a player rated LEVELS[n]
- * was to choose move i, by Maia. The numbers were fitted on 984 performances in rated Lichess games
- * (October 2026) and checked on 786 others: half came within 200 of the player's rating.
- */
-export function gameRatings(game: GameRecord, reviewed: ReviewedMove[], odds: number[][], scale?: Scale): Ratings {
+/** A few weighted sums of the clues, bent by tanh. */
+export interface Net { mean: number[]; spread: number[]; hidden: number[][]; bend: number[]; out: number[]; direct: number[]; base: number }
+
+const average = (list: number[]) => list.reduce((a, b) => a + b, 0) / list.length
+
+/** What three answers a move say: how well the middle level explains them all, and which way the others lean, per move and in all. */
+function lean(odds: number[][], least: number) {
+  const [low, mid, high] = LEVELS.map((_, n) => average(odds.map((o) => Math.log(Math.max(least, o[n])))))
+  const [slope, curve, much] = [high - low, high + low - 2 * mid, Math.sqrt(odds.length)]
+  return [mid, slope, curve, slope * much, curve * much]
+}
+
+/** `drops` are the winning chances lost by each move past the opening. */
+export function clues(moves: number[][], drops: number[], seconds: number, times?: number[][]) {
+  const share = (test: (drop: number) => boolean) => drops.filter(test).length / drops.length
+  return [
+    ...lean(moves, RAREST),
+    Math.log1p(average(drops)), share((d) => d < 1), share((d) => d > 10), share((d) => d > 20),
+    Math.log(moves.length / 30),
+    Math.log(Math.min(SLOW, Math.max(FAST, seconds)) / 300),
+    ...(times ? lean(times, RAREST_TIME) : []),
+  ]
+}
+
+export function run(net: Net, x: number[]) {
+  const z = x.map((v, i) => Math.max(-3, Math.min(3, (v - net.mean[i]) / net.spread[i])))
+  const dot = (weights: number[]) => weights.reduce((sum, w, i) => sum + w * z[i], 0)
+  return 1600 + 500 * (net.base + dot(net.direct) + net.hidden.reduce((sum, weights, n) => sum + net.out[n] * Math.tanh(net.bend[n] + dot(weights)), 0))
+}
+
+/** Asks which rating these moves, their mistakes and the time spent on them look most like. The weights come from real games: see rating.json. */
+export function gameRatings(game: GameRecord, reviewed: ReviewedMove[], odds: Odds[], scale?: Scale): Ratings {
+  const { baseMs, incrementMs } = game.timeControl
+  const seconds = baseMs ? (baseMs + 40 * incrementMs) / 1000 : SLOW
   const rate = (side: 'white' | 'black') => {
     const mine = game.moves.flatMap((m, i) => ((m.fenBefore.split(' ')[1] === 'b') === (side === 'black') ? [i] : []))
     // Book moves say little about how well someone played.
-    const drops = mine.filter((i) => reviewed[i].cls !== 'book').map((i) => reviewed[i].winDrop)
-    if (drops.length < MIN_MOVES) return undefined
-    const [a, b, c] = LEVELS.map((_, n) => mine.reduce((sum, i) => sum + Math.log(Math.max(RAREST, odds[i][n])), 0))
-
-    // A curve through the three answers says how well every rating in between fits. The best guess is
-    // their average by fit, leaning to the middle when a short game says little.
-    let [sum, total] = [0, 0]
-    const fits: [number, number][] = []
-    for (let elo = 200; elo <= 3000; elo += 25) {
-      const x = (elo - LEVELS[1]) / (LEVELS[2] - LEVELS[1])
-      const fit = b + ((c - a) / 2) * x + ((a + c) / 2 - b) * x * x
-      fits.push([elo, 0.5 * fit - ((elo - 1600) / 1000) ** 2 / 2])
-    }
-    const top = Math.max(...fits.map(([, fit]) => fit))
-    for (const [elo, fit] of fits) {
-      const weight = Math.exp(fit - top)
-      sum += elo * weight
-      total += weight
-    }
-
-    const { baseMs, incrementMs } = game.timeControl
-    if (scale === 'chesscom') {
-      const long = baseMs ? (baseMs + 40 * incrementMs) / 1000 : SLOW
-      const [p, q, r] = CHESSCOM[long < 180 ? 'bullet' : long < 600 ? 'blitz' : 'rapid']
-      const x = (sum / total - 1600) / 500
-      return Math.min(3000, Math.max(100, Math.round((p + q * x + r * x * x) / 50) * 50))
-    }
-    // The same play is worth more with less time to think.
-    const seconds = baseMs ? Math.min(SLOW, Math.max(30, (baseMs + 40 * incrementMs) / 1000)) : SLOW
-    const time = Math.log(seconds / 300)
-    const guess = 532.8 + 0.6824 * (sum / total) - 117.6 * time + 52.8 * time * time
-
-    // Maia knows people. Play worse or better than people manage is Stockfish's to judge.
-    const drop = drops.reduce((x, y) => x + y, 0) / drops.length
-    const hopeless = 40 * Math.max(0, drop - 12)
-    const flawless = (300 * Math.max(0, 1.3 - drop)) / 1.3 * (mine.length / (mine.length + 20))
-    const rating = 1600 + 1.2 * (guess - 1600) + flawless - hopeless
+    if (mine.filter((i) => reviewed[i].cls !== 'book').length < MIN_MOVES) return undefined
+    const drops = mine.filter((i) => i >= OPENING).map((i) => reviewed[i].winDrop)
+    const times = mine.flatMap((i) => (odds[i].time ? [odds[i].time!] : []))
+    const timed = baseMs > 0 && times.length > mine.length / 2
+    const { [timed ? 'timed' : 'untimed']: net } = nets[scale ?? 'lichess']
+    const rating = run(net, clues(mine.map((i) => odds[i].move), drops.length ? drops : [0], seconds, timed ? times : undefined))
     return Math.min(3000, Math.max(100, Math.round(rating / 50) * 50))
   }
   return { white: rate('white'), black: rate('black') }

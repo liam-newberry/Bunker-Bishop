@@ -8,7 +8,7 @@ import type { GameRecord, MoveClass, ReviewedMove } from '../types'
 /** Raise this when grading changes, so old results are worked out again. */
 const VERSION = 5
 /** Raise this when the game rating changes. */
-const RATINGS_VERSION = 3
+const RATINGS_VERSION = 4
 
 /** How far Stockfish looks at each move, by the name shown in Settings. */
 export const DEPTHS: Record<string, number> = { Normal: 12, Deep: 14, Deepest: 16 }
@@ -36,7 +36,7 @@ export const packReview = (game: GameRecord, moves: ReviewedMove[], depth: numbe
 
 /** The rating leans on what the review found, so a deeper one makes a new rating. */
 export const packRatings = (game: GameRecord, reviewed: ReviewedMove[], ratings: Ratings, scale?: Scale) =>
-  JSON.stringify({ version: RATINGS_VERSION, scale, game: contents(game), clock: game.timeControl, drops: reviewed.map((m) => (m.cls === 'book' ? -1 : m.winDrop)), ...ratings })
+  JSON.stringify({ version: RATINGS_VERSION, scale, game: contents(game), clock: game.timeControl, spent: game.moves.map((m) => m.clockMs || m.elapsedMs), drops: reviewed.map((m) => (m.cls === 'book' ? -1 : m.winDrop)), ...ratings })
 
 /** The saved ratings, or nothing if they are damaged, old or about another game. */
 export function unpackRatings(text: string, game: GameRecord, reviewed: ReviewedMove[], scale?: Scale): Ratings | undefined {

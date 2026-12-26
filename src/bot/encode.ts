@@ -93,6 +93,16 @@ export function thinkMs(logits: ArrayLike<number>, random: () => number = Math.r
   return answer < 10 ? random() * 1000 : 1000 * 10 ** ((answer - 10 + random()) / 10)
 }
 
+/** How likely that much thinking was, by the same 30 answers. Counted in whole seconds, as most games are. */
+export function thought(logits: ArrayLike<number>, ms: number): number {
+  const seconds = Math.round(ms / 1000)
+  // Five seconds sits on the border, and belongs above it.
+  const answer = seconds < 1 ? 0 : seconds === 5 ? 17 : Math.min(29, Math.floor(10 + 10 * Math.log10(seconds * 1.0001)))
+  const top = Math.max(...Array.from(logits))
+  const weights = Array.from(logits, (z) => Math.exp(z - top))
+  return weights[answer] / weights.reduce((a, b) => a + b, 0)
+}
+
 /** How likely people of these ratings are to lose from here. */
 export function losing(result: ArrayLike<number>): number {
   const [loss, draw, win] = Array.from(result, Math.exp)
