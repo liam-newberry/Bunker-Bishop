@@ -1,4 +1,5 @@
 // The coach's words. Every claim comes from a check that came out true.
+import { gameAccuracy } from '../review/accuracy'
 import type { Color } from 'chessops/types'
 import { opposite } from 'chessops/util'
 import type { MoveClass, ReviewedMove } from '../types'
@@ -107,11 +108,11 @@ export function summary(reviewed: ReviewedMove[], side?: number): string {
   const moves = reviewed.filter((_, i) => side === undefined || i % 2 === side)
   if (!moves.length) return ''
   const count = (...classes: MoveClass[]) => moves.filter((m) => classes.includes(m.cls)).length
-  const average = moves.reduce((sum, m) => sum + m.accuracy, 0) / moves.length
+  const accuracy = gameAccuracy(moves)
   const first =
     side === undefined
-      ? `This game had ${average >= 80 ? 'mostly strong moves' : 'plenty of ups and downs'}.`
-      : `You ${average >= 90 ? 'played superbly' : average >= 80 ? 'played well' : average >= 65 ? 'had good moments' : 'had a tough one'}.`
+      ? `This game had ${accuracy >= 58 ? 'mostly strong moves' : 'plenty of ups and downs'}.`
+      : `You ${accuracy >= 77 ? 'played superbly' : accuracy >= 58 ? 'played well' : accuracy >= 31 ? 'had good moments' : 'had a tough one'}.`
   const bad = count('blunder')
   const slips = count('mistake', 'miss')
   const stars = count('brilliant', 'great')

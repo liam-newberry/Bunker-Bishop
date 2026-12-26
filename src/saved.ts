@@ -1,9 +1,11 @@
 // What the saved-games list shows about a game. No DOM.
 import { INITIAL_BOARD_FEN } from 'chessops/fen'
+import { gameAccuracy } from './review/accuracy'
 import type { GameRecord, MoveClass, ReviewedMove, TimeControl } from './types'
 
 export type Outcome = 'win' | 'loss' | 'draw'
-export interface Summary { accuracy?: number; opening?: string }
+/** `scale` is missing in summaries from before accuracy was matched to Chess.com's. */
+export interface Summary { accuracy?: number; opening?: string; scale?: 2 }
 
 /** Whether a game began at the usual start. Games from a position don't count in your results. */
 export const fromStart = ({ moves }: GameRecord) => !moves[0]?.fenBefore || moves[0].fenBefore.startsWith(INITIAL_BOARD_FEN)
@@ -55,12 +57,12 @@ function myMoves(game: GameRecord, reviewed: ReviewedMove[]) {
 export const countOf = (game: GameRecord, reviewed: ReviewedMove[], cls: MoveClass) =>
   myMoves(game, reviewed).filter((m) => m.cls === cls).length
 
-/** Your average accuracy and the opening reached, from a review. */
+/** Your accuracy and the opening reached, from a review. */
 export function summarise(game: GameRecord, reviewed: ReviewedMove[]): Summary {
   const opening = reviewed.map((m) => m.opening).filter(Boolean).pop()
   const mine = myMoves(game, reviewed)
-  const accuracy = mine.length ? Math.round((mine.reduce((s, m) => s + m.accuracy, 0) / mine.length) * 10) / 10 : undefined
-  return { accuracy, opening }
+  const accuracy = mine.length ? Math.round(gameAccuracy(mine) * 10) / 10 : undefined
+  return { accuracy, opening, scale: 2 }
 }
 
 /** Wins, draws and losses of the newest games, newest first. */

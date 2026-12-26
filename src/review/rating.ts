@@ -11,12 +11,22 @@ const SLOW = 900
 
 export type Ratings = Record<'white' | 'black', number | undefined>
 
+/** The site whose ratings to follow. Games from anywhere else, and against the bots, follow Lichess, as the bots do. */
+export type Scale = 'chesscom' | undefined
+
+/**
+ * Chess.com rates each speed apart, and most players lower than Lichess does. A curve for each, through the
+ * same answers from Maia, fitted on about 2,000 games (December 2026). On 2,000 others half came within 200 of
+ * the player's rating; the Lichess numbers were 315 out. Rating = a + b * x + c * x², with x = (level - 1600) / 500.
+ */
+const CHESSCOM = { bullet: [1660, 480, 2.9], blitz: [1377, 513, 37.5], rapid: [1418, 470, 23.8] }
+
 /**
  * Asks which rating these moves look most like. `odds[i][n]` is how likely a player rated LEVELS[n]
  * was to choose move i, by Maia. The numbers were fitted on 984 performances in rated Lichess games
  * (October 2026) and checked on 786 others: half came within 200 of the player's rating.
  */
-export function gameRatings(game: GameRecord, reviewed: ReviewedMove[], odds: number[][]): Ratings {
+export function gameRatings(game: GameRecord, reviewed: ReviewedMove[], odds: number[][], scale?: Scale): Ratings {
   const rate = (side: 'white' | 'black') => {
     const mine = game.moves.flatMap((m, i) => ((m.fenBefore.split(' ')[1] === 'b') === (side === 'black') ? [i] : []))
     // Book moves say little about how well someone played.
@@ -40,8 +50,14 @@ export function gameRatings(game: GameRecord, reviewed: ReviewedMove[], odds: nu
       total += weight
     }
 
-    // The same play is worth more with less time to think.
     const { baseMs, incrementMs } = game.timeControl
+    if (scale === 'chesscom') {
+      const long = baseMs ? (baseMs + 40 * incrementMs) / 1000 : SLOW
+      const [p, q, r] = CHESSCOM[long < 180 ? 'bullet' : long < 600 ? 'blitz' : 'rapid']
+      const x = (sum / total - 1600) / 500
+      return Math.min(3000, Math.max(100, Math.round((p + q * x + r * x * x) / 50) * 50))
+    }
+    // The same play is worth more with less time to think.
     const seconds = baseMs ? Math.min(SLOW, Math.max(30, (baseMs + 40 * incrementMs) / 1000)) : SLOW
     const time = Math.log(seconds / 300)
     const guess = 532.8 + 0.6824 * (sum / total) - 117.6 * time + 52.8 * time * time

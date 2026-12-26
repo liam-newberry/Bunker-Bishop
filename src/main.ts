@@ -22,6 +22,7 @@ import { mountMatch } from './game/match'
 import { history } from './stats/stats'
 import { createStockfish } from './review/engine'
 import { annotatedPgn } from './review/annotate'
+import type { Scale } from './review/rating'
 import { icon } from './review/icons'
 import { mountOnline } from './online/view'
 import { mountImprove } from './improve/view'
@@ -195,7 +196,7 @@ let graded: ReviewedMove[] | undefined
 other.addEventListener('reviewed', (event) => (graded = (event as CustomEvent<ReviewedMove[]>).detail))
 
 /** `key` is the game's name on the Improve screen. */
-function review(game: GameRecord, name = fileOf(game), key = name && `bot:${name}`) {
+function review(game: GameRecord, name = fileOf(game), key = name && `bot:${name}`, scale?: Scale) {
   show('other')
   const exporter = document.createElement('button')
   exporter.textContent = 'Export PGN'
@@ -219,7 +220,8 @@ function review(game: GameRecord, name = fileOf(game), key = name && `bot:${name
       }),
     (depth) => savedReview(game, depth),
     // Kept only to save time, so a failure doesn't matter.
-    { saved: (reviewed) => savedRatings(game, reviewed), keep: (reviewed, found) => void keepRatings(game, reviewed, found).catch(() => {}) },
+    { saved: (reviewed) => savedRatings(game, reviewed, scale), keep: (reviewed, found) => void keepRatings(game, reviewed, found, scale).catch(() => {}) },
+    scale,
   )
   leave = () => {
     close()
@@ -245,7 +247,7 @@ const importPgn = () =>
 
 /** Imports open from Analysis, so that stays marked. */
 function reviewImport(text: string) {
-  review(fromPgn(text))
+  review(fromPgn(text), undefined, undefined, /^\[(Site|Link) "[^"]*chess\.com/im.test(text) ? 'chesscom' : undefined)
   mark('explore')
 }
 
@@ -649,8 +651,8 @@ function online() {
   say('')
   show('other')
   mark('online')
-  leave = mountOnline(other, (game, key) => {
-    review(game, undefined, key)
+  leave = mountOnline(other, (game, site, key) => {
+    review(game, undefined, key, site === 'chesscom' ? site : undefined)
     const back = document.createElement('button')
     back.textContent = '‹ Online games'
     back.addEventListener('click', online)

@@ -22,7 +22,8 @@ import { askPromotion } from '../promote'
 import { playMove, playSound } from '../sound'
 import { icon, iconShapes } from './icons'
 import { createOdds } from './odds'
-import { gameRatings, type Ratings } from './rating'
+import { gameAccuracy } from './accuracy'
+import { gameRatings, type Ratings, type Scale } from './rating'
 import { phaseGrades } from './phases'
 import { mountTimes } from './timesView'
 import { solves } from './retry'
@@ -44,6 +45,8 @@ export function mountReview(
   kept?: (depth: number) => Promise<ReviewedMove[] | undefined>,
   /** Where the game ratings are kept: they take a few seconds to work out. */
   ratings?: { saved(reviewed: ReviewedMove[]): Promise<Ratings | undefined>; keep(reviewed: ReviewedMove[], ratings: Ratings): void },
+  /** Whose ratings the game ratings follow. */
+  scale?: Scale,
 ) {
   const depth = chosenDepth()
   root.innerHTML = `
@@ -467,7 +470,7 @@ export function mountReview(
     const white = game.moves[0]?.fenBefore.split(' ')[1] === 'b' ? 1 : 0
     const average = (parity: number) => {
       const side = reviewed.filter((_, i) => i % 2 === parity)
-      return side.length ? (side.reduce((s, m) => s + m.accuracy, 0) / side.length).toFixed(1) : '-'
+      return side.length ? gameAccuracy(side).toFixed(1) : '-'
     }
     const opening = reviewed.map((m) => m.opening).filter(Boolean).pop()
     el('opening').textContent = opening ?? ''
@@ -499,7 +502,7 @@ export function mountReview(
         }
         return `<tr>${cell(white)}<th>${icon(cls)} ${cls}</th>${cell(1 - white)}</tr>`
       }).join('') +
-      boxes('Game rating (estimate)', '…', '…', ' data-id="ratings" title="The rating whose players would most likely have chosen these moves"') +
+      boxes('Game rating ±200', '…', '…', ` data-id="ratings" title="The rating whose players would most likely have chosen these moves, on the scale of ${scale ? 'Chess.com' : 'Lichess'}. Half come within 200 of the player’s real rating: people play above and below it."`) +
       phaseRows(white)
     ;(el('start') as HTMLButtonElement).disabled = !reviewed.length
     ;(el('retry') as HTMLButtonElement).disabled = !mistakes().length
@@ -529,7 +532,7 @@ export function mountReview(
   async function rate(reviewed: ReviewedMove[]) {
     let found = await ratings?.saved(reviewed)
     if (!found && !closed) {
-      found = gameRatings(game, reviewed, await odds.of(game).finally(odds.close))
+      found = gameRatings(game, reviewed, await odds.of(game).finally(odds.close), scale)
       ratings?.keep(reviewed, found)
     }
     if (closed) return

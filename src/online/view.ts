@@ -65,7 +65,7 @@ async function run(accounts: Account[], kind: 'new' | 'older') {
   else say(got || (kind === 'older' ? 'No older games.' : 'No new games.'))
 }
 
-export function mountOnline(root: HTMLElement, open: (game: GameRecord, key?: string) => void) {
+export function mountOnline(root: HTMLElement, open: (game: GameRecord, site: Account['site'], key?: string) => void) {
   let left = false
   let accounts: Account[] = []
   let games: { game: OnlineGame; account: Account }[] = []
@@ -178,7 +178,7 @@ export function mountOnline(root: HTMLElement, open: (game: GameRecord, key?: st
         const row = button('', () => {
           try {
             const mine = playedBy(g, account.user)
-            open(toRecord(g, account.user), mine && onlineKey(account, g, mine))
+            open(toRecord(g, account.user), account.site, mine && onlineKey(account, g, mine))
           } catch (error) {
             say(`Could not open that game: ${message(error)}`, true)
           }

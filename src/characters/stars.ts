@@ -3,7 +3,7 @@ import { KIND, type Award, type Finished } from '../awards/awards'
 import { botOf, fromStart, outcome } from '../saved'
 import { CHARACTERS } from './characters'
 
-const SHARP = 80 // accuracy, in percent
+const SHARP = 55 // accuracy, in percent
 
 const GOALS: { about: string; met: (f: Finished) => boolean }[] = [
   { about: 'Win', met: () => true },

@@ -26,8 +26,8 @@ describe('saved game rows', () => {
   })
   it('averages only your moves', () => {
     const reviewed = [90, 50, 70, 30].map((accuracy) => ({ accuracy }) as ReviewedMove)
-    expect(summarise(game('You', 'Bot (1500)', '1-0'), reviewed).accuracy).toBe(80)
-    expect(summarise(game('Bot (1500)', 'You', '1-0'), reviewed).accuracy).toBe(40)
+    expect(summarise(game('You', 'Bot (1500)', '1-0'), reviewed).accuracy).toBe(57.9)
+    expect(summarise(game('Bot (1500)', 'You', '1-0'), reviewed).accuracy).toBe(0)
     expect(summarise(game('A', 'B', '1-0'), reviewed).accuracy).toBeUndefined()
   })
   it('counts only your grades', () => {
