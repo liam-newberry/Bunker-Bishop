@@ -139,7 +139,7 @@ describe('labels', () => {
         return { cp: depth || !fen.includes(' b ') || !fen.includes('P6P') ? 0 : 200, best: '' }
       },
     }, () => {})
-    expect(asked).toContain(16)
+    expect(asked).toContain(18)
     expect(reviewed[2].cls).toBe('excellent')
     expect(reviewed[2].after?.cp).toBe(0) // the look it was graded on, not the quick one
   })

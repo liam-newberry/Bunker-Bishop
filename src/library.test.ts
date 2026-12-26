@@ -101,7 +101,14 @@ describe('library', () => {
     await expect(setSummary('b.pgn', { accuracy: 80 })).rejects.toThrow('locked')
     locked.clear()
     expect([...(await marked('favorites'))]).toEqual(['a.pgn'])
-    expect(await summaries()).toEqual({ 'a.pgn': { accuracy: 90 } })
+    expect(await summaries()).toEqual({ 'a.pgn': { accuracy: 77.2, scale: 2 } })
+  })
+
+  it('brings old accuracy up to date, once', async () => {
+    disk.set('summaries.json', JSON.stringify({ old: { accuracy: 100, opening: 'Ruy Lopez' }, none: {} }))
+    await setSummary('new', { accuracy: 90, scale: 2 })
+    await setSummary('newer', { accuracy: 80, scale: 2 })
+    expect(await summaries()).toEqual({ old: { accuracy: 100, opening: 'Ruy Lopez', scale: 2 }, none: { scale: 2 }, new: { accuracy: 90, scale: 2 }, newer: { accuracy: 80, scale: 2 } })
   })
 
   it('sets a damaged list aside and says so', async () => {

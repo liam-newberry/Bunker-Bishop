@@ -2,13 +2,13 @@
 import { getPref } from '../prefs'
 import type { Evidenced } from './analyse'
 import type { Evaluation } from './engine'
-import type { Ratings } from './rating'
+import type { Ratings, Scale } from './rating'
 import type { GameRecord, MoveClass, ReviewedMove } from '../types'
 
 /** Raise this when grading changes, so old results are worked out again. */
-const VERSION = 3
+const VERSION = 4
 /** Raise this when the game rating changes. */
-const RATINGS_VERSION = 2
+const RATINGS_VERSION = 3
 
 /** How far Stockfish looks at each move, by the name shown in Settings. */
 export const DEPTHS: Record<string, number> = { Normal: 14, Deep: 16, Deepest: 18 }
@@ -35,14 +35,14 @@ export const packReview = (game: GameRecord, moves: ReviewedMove[], depth: numbe
   JSON.stringify({ version: VERSION, depth, game: contents(game), moves })
 
 /** The rating leans on what the review found, so a deeper one makes a new rating. */
-export const packRatings = (game: GameRecord, reviewed: ReviewedMove[], ratings: Ratings) =>
-  JSON.stringify({ version: RATINGS_VERSION, game: contents(game), clock: game.timeControl, drops: reviewed.map((m) => (m.cls === 'book' ? -1 : m.winDrop)), ...ratings })
+export const packRatings = (game: GameRecord, reviewed: ReviewedMove[], ratings: Ratings, scale?: Scale) =>
+  JSON.stringify({ version: RATINGS_VERSION, scale, game: contents(game), clock: game.timeControl, drops: reviewed.map((m) => (m.cls === 'book' ? -1 : m.winDrop)), ...ratings })
 
 /** The saved ratings, or nothing if they are damaged, old or about another game. */
-export function unpackRatings(text: string, game: GameRecord, reviewed: ReviewedMove[]): Ratings | undefined {
+export function unpackRatings(text: string, game: GameRecord, reviewed: ReviewedMove[], scale?: Scale): Ratings | undefined {
   try {
     const { white, black, ...about } = JSON.parse(text)
-    const { white: _w, black: _b, ...wanted } = JSON.parse(packRatings(game, reviewed, { white: 0, black: 0 }))
+    const { white: _w, black: _b, ...wanted } = JSON.parse(packRatings(game, reviewed, { white: 0, black: 0 }, scale))
     const fine = [white, black].every((n) => n === undefined || isNumber(n))
     if (fine && JSON.stringify(about) === JSON.stringify(wanted)) return { white, black }
   } catch {

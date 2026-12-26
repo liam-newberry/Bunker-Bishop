@@ -10,11 +10,11 @@ import data from './book.json'
 /** How deep the search goes for moves that might be brilliant. */
 const DEEP = 18
 /**
- * Before a move is called a mistake or a blunder it gets a second look, this deep: a quick search is a
- * point or two out, and now and then far out. Past the upper end there is no doubt.
+ * A move that may lose this much gets a second look before it gets its label: a quick search is a few
+ * points out, and now and then far out. Past the upper end there is no doubt.
  */
-const DOUBT = [8.5, 30]
-const SECOND = 16
+const DOUBT = [3, 30]
+const SECOND = 18
 /** At most this many moves per game, to keep the review quick. */
 const MAX_DEEP = 12
 
