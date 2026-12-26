@@ -12,6 +12,8 @@ nav [data-id='more'] { display: none; }
   aside.open { border-radius: 18px 18px 0 0; box-shadow: 0 0 0 100vmax #0009; }
   .brand, aside:not(.open) .volume { display: none; }
   nav { display: grid; grid-template-columns: repeat(20, 1fr); gap: 0; } /* 5 in the bar, 4 to a row above it */
+  .group, .sub, .foot { display: contents; }
+  nav [data-group] { display: none; }
   nav button, aside nav button { flex-direction: column; justify-content: center; gap: 3px; height: 58px; grid-column: span 5; font-size: 11px; line-height: 1.2; text-align: center; border: 0; border-radius: 12px; }
   nav button svg { width: 21px; height: 21px; }
   nav button[aria-current='page'], nav button[aria-current='page']:hover:enabled { background: none; box-shadow: none; }

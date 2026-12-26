@@ -117,7 +117,7 @@ export function mountImprove(root: HTMLElement): () => void {
     loaded = true
     const done = all.flatMap((s) => (book[s.key] ? [book[s.key]] : []))
     el('about').textContent = !all.length
-      ? 'Play the bot, or add your username under Online games. Then come back to see what costs you the most.'
+      ? 'Play the bot, or add your username in My games, Online games. Then come back to see what costs you the most.'
       : done.length
         ? `From ${done.length} of your ${plural(all.length, 'game')}, newest first.`
         : 'Finds what your mistakes have in common. Each game takes up to half a minute, and you can keep using the app.'

@@ -13,6 +13,20 @@ nav button[aria-current='page'], nav button[aria-current='page']:hover:enabled {
   background: var(--tint); color: var(--gold-ink); border-color: transparent; box-shadow: inset 3px 0 var(--gold); font-weight: 650;
 }
 nav button[aria-current='page'] svg { color: inherit; }
+/* On a phone the menu is a grid of every screen instead: see phone.css. */
+@media (min-width: 1001px) {
+  nav { flex: 1; }
+  .group, .sub { display: flex; flex-direction: column; gap: 2px; }
+  .group:not(.open) .sub { display: none; }
+  .group.open > [data-group] { font-weight: 650; }
+  .group.open > [data-group] svg { color: var(--gold-ink); }
+  .sub { margin: 0 0 6px 20px; padding-left: 8px; border-left: 1px solid var(--line); }
+  .sub button { padding-block: 7px; font-size: 13px; }
+  .sub svg { display: none; }
+  .foot { display: flex; gap: 2px; margin-top: auto; }
+  .foot button { flex: 1; gap: 6px; padding: 7px 6px; font-size: 12px; color: var(--muted); }
+  .foot svg { width: 15px; height: 15px; }
+}
 aside [data-id='message'] { color: var(--error); }
 /* Always in view, also when a small window makes the sidebar scroll. */
 aside [data-id='message']:not(:empty) { position: sticky; bottom: -16px; margin: 0 -10px -16px; padding: 10px 14px 14px; background: var(--card); border-top: 1px solid var(--line); overflow-wrap: anywhere; }
@@ -42,7 +56,7 @@ button.open .meta { grid-column: 1; grid-row: 2; color: var(--muted); font-size:
 .last10 i[data-result='draw'] { background: #8b8b8b; }
 button.open .grade { width: 18px; height: 18px; vertical-align: -4px; margin-left: 4px; }
 [data-id='other'] > ul li button[aria-pressed='true'] { color: var(--gold-ink); }
-.volume { display: flex; flex-direction: column; gap: 9px; margin-top: auto; padding: 14px 8px 0; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; font-weight: 550; }
+.volume { display: flex; flex-direction: column; gap: 9px; padding: 14px 8px 0; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; font-weight: 550; }
 .volume input { width: 100%; margin: 0; accent-color: var(--gold); }
 .about { max-width: 720px; }
 .about code { user-select: text; }
@@ -141,5 +155,4 @@ label > input[type='checkbox']:checked { background-color: var(--gold); border-c
 label > input[type='checkbox']:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { label > input[type='checkbox'] { transition: none; } }
 /* A long menu in a low window. */
-@media (max-height: 860px) { aside { gap: 14px; padding-block: 14px 10px; } nav { gap: 1px; } nav button { padding-block: 7px; } }
-@media (max-height: 740px) { nav button { padding-block: 5px; } }
+@media (max-height: 860px) { aside { gap: 14px; padding-block: 14px 10px; } }

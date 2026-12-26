@@ -73,22 +73,43 @@ app.innerHTML = `
     <div class="brand">${glyph('M6 21h12M8 18h8M9 18c-4-4-2-9 3-13 5 4 7 9 3 13M12 5V3M10.5 12.5l3-3')} <span>Bunker Bishop<small>Offline chess</small></span></div>
     <nav>
       <button data-id="today">${glyph('M5 5h14v15H5zM5 10h14M9 3v4M15 3v4M9 15l2 2 4-4')} Today</button>
-      <button data-id="play">${glyph('M7 5l12 7-12 7z')} Play</button>
-      <button data-id="tournaments">${glyph('M4 4v5h6V4M4 15v5h6v-5M10 6.5h4v11h-4M14 12h6')} Tournaments</button>
+      <div class="group">
+        <button data-id="play">${glyph('M7 5l12 7-12 7z')} Play</button>
+        <div class="sub">
+          <button data-id="tournaments">${glyph('M4 4v5h6V4M4 15v5h6v-5M10 6.5h4v11h-4M14 12h6')} Tournaments</button>
+        </div>
+      </div>
       <button data-id="puzzles">${glyph('M9 5a2.5 2.5 0 015 0h5v5a2.5 2.5 0 010 5v5H5v-5a2.5 2.5 0 000-5V5z')} Puzzles</button>
-      <button data-id="lessons">${glyph('M3 9l9-4 9 4-9 4zM7 11v5c3 2 7 2 10 0v-5M21 9v6')} Lessons</button>
-      <button data-id="openings">${glyph('M12 6c-2-2-5-2-8-1v13c3-1 6-1 8 1 2-2 5-2 8-1V5c-3-1-6-1-8 1zM12 6v13')} Openings</button>
-      <button data-id="endgames">${glyph('M12 3v4M10 5h4M12 7c-4 0-6 3-4 7l1 3h6l1-3c2-4 0-7-4-7zM7 20h10')} Endgames</button>
-      <button data-id="vision">${glyph('M2 12c5-8 15-8 20 0-5 8-15 8-20 0zM12 9a3 3 0 100 6 3 3 0 000-6z')} Board vision</button>
-      <button data-id="saved">${glyph('M6 4h12v16l-6-4-6 4z')} Saved games</button>
-      <button data-id="online">${glyph('M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18')} Online games</button>
-      <button data-id="improve">${glyph('M12 3v3M12 18v3M3 12h3M18 12h3M12 8a4 4 0 100 8 4 4 0 000-8z')} Improve</button>
-      <button data-id="explore">${glyph('M11 4a7 7 0 100 14 7 7 0 000-14zM16 16l5 5M11 8v6M8 11h6')} Analysis</button>
-      <button data-id="last" hidden>${glyph('M4 20V11M12 20V4M20 20v-6')} Last game</button>
-      <button data-id="stats">${glyph('M4 19h16M6 15l4-5 3 3 5-7')} Stats</button>
-      <button data-id="awards">${glyph('M8 4h8v5a4 4 0 01-8 0zM8 5H4c0 4 2 5 4 5M16 5h4c0 4-2 5-4 5M12 13v4M8 20h8M10 17h4')} Awards</button>
-      <button data-id="settings">${glyph('M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4')} Settings</button>
-      <button data-id="about">${glyph('M12 3a9 9 0 100 18 9 9 0 000-18zM12 11v6M12 7.5v.5')} About</button>
+      <div class="group">
+        <button data-group aria-expanded="false">${glyph('M3 9l9-4 9 4-9 4zM7 11v5c3 2 7 2 10 0v-5M21 9v6')} Learn</button>
+        <div class="sub">
+          <button data-id="lessons">${glyph('M3 9l9-4 9 4-9 4zM7 11v5c3 2 7 2 10 0v-5M21 9v6')} Lessons</button>
+          <button data-id="openings">${glyph('M12 6c-2-2-5-2-8-1v13c3-1 6-1 8 1 2-2 5-2 8-1V5c-3-1-6-1-8 1zM12 6v13')} Openings</button>
+          <button data-id="endgames">${glyph('M12 3v4M10 5h4M12 7c-4 0-6 3-4 7l1 3h6l1-3c2-4 0-7-4-7zM7 20h10')} Endgames</button>
+          <button data-id="vision">${glyph('M2 12c5-8 15-8 20 0-5 8-15 8-20 0zM12 9a3 3 0 100 6 3 3 0 000-6z')} Board vision</button>
+        </div>
+      </div>
+      <div class="group">
+        <button data-group aria-expanded="false">${glyph('M6 4h12v16l-6-4-6 4z')} My games</button>
+        <div class="sub">
+          <button data-id="saved">${glyph('M6 4h12v16l-6-4-6 4z')} Saved games</button>
+          <button data-id="online">${glyph('M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18')} Online games</button>
+          <button data-id="explore">${glyph('M11 4a7 7 0 100 14 7 7 0 000-14zM16 16l5 5M11 8v6M8 11h6')} Analysis</button>
+          <button data-id="improve">${glyph('M12 3v3M12 18v3M3 12h3M18 12h3M12 8a4 4 0 100 8 4 4 0 000-8z')} Improve</button>
+          <button data-id="last" hidden>${glyph('M4 20V11M12 20V4M20 20v-6')} Last game</button>
+        </div>
+      </div>
+      <div class="group">
+        <button data-group aria-expanded="false">${glyph('M4 19h16M6 15l4-5 3 3 5-7')} Progress</button>
+        <div class="sub">
+          <button data-id="stats">${glyph('M4 19h16M6 15l4-5 3 3 5-7')} Stats</button>
+          <button data-id="awards">${glyph('M8 4h8v5a4 4 0 01-8 0zM8 5H4c0 4 2 5 4 5M16 5h4c0 4-2 5-4 5M12 13v4M8 20h8M10 17h4')} Awards</button>
+        </div>
+      </div>
+      <div class="foot">
+        <button data-id="settings">${glyph('M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4')} Settings</button>
+        <button data-id="about">${glyph('M12 3a9 9 0 100 18 9 9 0 000-18zM12 11v6M12 7.5v.5')} About</button>
+      </div>
       <button data-id="more" aria-expanded="false">${glyph('M4 7h16M4 12h16M4 17h16')} More</button>
     </nav>
     <label class="volume">Sound <input data-id="volume" type="range" min="0" max="1" step="0.05" /></label>
@@ -110,6 +131,9 @@ document.addEventListener('click', (event) => {
   // These change the board, which is further up the page there.
   if (matchMedia('(max-width: 1000px)').matches && target.closest('.opening-card, [data-id="start"], .report .tools button:not([data-id^="copy"], [data-id="boards"])')) app.querySelector('.screen')!.scrollTo(0, 0)
 })
+// A group opens on its first screen, and stays unfolded while you are in it.
+for (const head of app.querySelectorAll<HTMLElement>('[data-group]'))
+  head.addEventListener('click', () => head.parentElement!.querySelector<HTMLElement>('.sub button')!.click())
 let leave: (() => void) | undefined
 let lastGame: GameRecord | undefined
 let screen = 0
@@ -183,6 +207,12 @@ function mark(id: string) {
   for (const button of app.querySelectorAll<HTMLElement>('nav button')) {
     if (button.dataset.id === id) button.setAttribute('aria-current', 'page')
     else button.removeAttribute('aria-current')
+  }
+  if (!id) return // a game opened from a list: its group stays open
+  for (const group of app.querySelectorAll('nav .group')) {
+    const open = !!group.querySelector('[aria-current]')
+    group.classList.toggle('open', open)
+    group.querySelector('[data-group]')?.setAttribute('aria-expanded', String(open))
   }
 }
 
