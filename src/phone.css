@@ -29,7 +29,7 @@ nav [data-id='more'] { display: none; }
   .game, .review { flex-wrap: wrap; gap: 8px 4px; }
   .panel, .report { width: 100%; max-width: 560px; }
   .report { max-height: none; overflow: visible; -webkit-mask-image: none; mask-image: none; padding-bottom: 14px; }
-  .review.puzzles { --board: min(calc(100vw - 2 * var(--edge)), calc(100dvh - 250px)); }
+  .review.puzzles, .review.guide-page { --board: min(calc(100vw - 2 * var(--edge)), calc(100dvh - 250px)); }
   .review:not(.puzzles), .game:has(.evalbar:not([hidden])) { gap: 8px 4px; --board: min(calc(100vw - 2 * var(--edge) - 24px), calc(100dvh - 250px)); }
   .status { min-height: 34px; }
   /* Setting up a game needs the room more than an empty board does. */

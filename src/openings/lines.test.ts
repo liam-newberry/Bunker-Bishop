@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { Progress } from '../practice/puzzles'
-import { answered, choose, LINES, readLine, spot, state, yours } from './lines'
+import { answered, choose, LINES, named, readLines, readMoves, spot, state, yours } from './lines'
 import { OPENINGS } from './openings'
 
 describe('the opening lines', () => {
-  it('are all legal, named, and end on your move', () => {
+  it('are all legal, explained, and end on your move', () => {
     expect(LINES.length).toBe(OPENINGS.flatMap((o) => o.lines).length)
     for (const line of LINES) {
-      expect(line.name).not.toBe('')
+      expect([line.name, yours(line).filter((m) => !m.why).map((m) => m.san)]).toEqual([line.name, []])
       expect(yours(line).at(-1)).toBe(line.moves.at(-1))
     }
   })
@@ -21,15 +21,33 @@ describe('the opening lines', () => {
       }
   })
   it('have no line twice, and no two openings with one id', () => {
-    expect(new Set(OPENINGS.flatMap((o) => o.lines.map((l) => o.id + l))).size).toBe(LINES.length)
+    expect(new Set(OPENINGS.flatMap((o) => o.lines.map((l) => o.id + readMoves(l.line).map((m) => m.san)))).size).toBe(LINES.length)
+    for (const o of OPENINGS) expect(new Set(o.lines.map((l) => l.name)).size).toBe(o.lines.length)
     expect(new Set(OPENINGS.map((o) => o.id)).size).toBe(OPENINGS.length)
   })
   it('write castling the way the board does', () => {
-    expect(readLine(OPENINGS[0], 'e4 e5 Nf3 Nc6 Bc4 Bc5 O-O').moves.at(-1)!.uci).toBe('e1g1')
+    expect(readMoves('e4 e5 Nf3 Nc6 Bc4 Bc5 O-O').at(-1)!.uci).toBe('e1g1')
   })
   it('say so when a move is illegal', () => {
-    expect(() => readLine(OPENINGS[0], 'e4 e5 Ke3')).toThrow('Ke3')
+    expect(() => readMoves('e4 e5 Ke3')).toThrow('Ke3')
   })
+  it('share the reason for a move', () => {
+    const [a, b] = readLines({ ...OPENINGS[0], lines: [{ name: 'a', about: '', line: 'e4 {Center.} e5' }, { name: 'b', about: '', line: 'e4 c5 {Side.}' }] })
+    expect([a, b].map((l) => l.moves.map((m) => m.why))).toEqual([['Center.', undefined], ['Center.', 'Side.']])
+  })
+  it('keep other ways to play apart from the main lines', () => {
+    const [main, alt] = [LINES.find((l) => !l.alt)!, LINES.find((l) => l.alt)!]
+    expect(spot(main, main.moves[0])).toBe('italian rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -') // as saved since beta 1
+    expect(spot(alt, alt.moves[0])).toContain(`italian/${alt.alt} `)
+  })
+  it('find the named variations, by a legal way there', () => {
+    for (const o of OPENINGS) {
+      const all = named(o)
+      expect(all.length).toBeGreaterThan(5)
+      for (const v of all) readMoves(v.moves.map((m) => m.san).join(' '))
+    }
+    expect(named(OPENINGS[0]).map((v) => v.name)).toContain('Italian Game: Evans Gambit')
+  }, 60_000)
 })
 
 describe('progress', () => {
