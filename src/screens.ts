@@ -11,6 +11,7 @@ import { lineChart } from './stats/lineChart'
 import { mainRating } from './stats/progress'
 import { progressHtml } from './stats/progressView'
 import { history, totals, type Played } from './stats/stats'
+import { shortDate } from './dates'
 import { ACCENTS, BOARDS, PIECE_SETS, themeCss } from './themes/themes'
 import './settings.css'
 
@@ -19,7 +20,7 @@ export const chart = (played: Played[], label = 'Your estimated rating after eac
   lineChart(
     played.map((p, i) => ({
       value: p.rating,
-      tip: `Game ${i + 1}, ${p.date.replace(/[<>&]/g, '')}: ${p.rating} (${p.score === 1 ? 'won' : p.score ? 'drew' : 'lost'} against ${p.botElo})`,
+      tip: `Game ${i + 1}, ${shortDate(p.date).replace(/[<>&]/g, '')}: ${p.rating} (${p.score === 1 ? 'won' : p.score ? 'drew' : 'lost'} against ${p.botElo})`,
     })),
     label,
     { width },

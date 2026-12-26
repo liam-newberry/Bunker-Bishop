@@ -7,6 +7,7 @@ import 'chessground/assets/chessground.cburnett.css'
 import { chessgroundDests } from 'chessops/compat'
 import { INITIAL_FEN } from 'chessops/fen'
 import { parseSquare } from 'chessops/util'
+import { shortDate } from '../dates'
 import { copyText } from '../clipboard'
 import { onClosing } from '../closing'
 import { takenHtml } from '../game/material'
@@ -257,7 +258,7 @@ export function mountExplore(root: HTMLElement, importPgn: () => void, mine: Min
         const [open, bin] = [document.createElement('button'), document.createElement('button')]
         const [name, about] = [document.createElement('b'), document.createElement('small')]
         name.textContent = board.name // as text: you typed it
-        about.textContent = `${board.moves.length} ${board.moves.length === 1 ? 'move' : 'moves'} · ${board.lines ? `${board.lines.length} lines · ` : ''}${board.date}`
+        about.textContent = `${board.moves.length} ${board.moves.length === 1 ? 'move' : 'moves'} · ${board.lines ? `${board.lines.length} lines · ` : ''}${shortDate(board.date)}`
         open.append(name, about)
         open.addEventListener('click', () => {
           let whole

@@ -1,6 +1,5 @@
 .online { margin-bottom: 16px; }
 .online form { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; }
-.online select { background: var(--card); color: inherit; border: 1px solid var(--control-line); border-radius: 11px; padding: 8px 12px; font: inherit; font-weight: 600; }
 .online .accounts { display: grid; gap: 8px; }
 .online .accounts:empty { display: none; }
 .online .account { display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; }

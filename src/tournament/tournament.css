@@ -2,6 +2,8 @@
 .tournament form fieldset { width: 100%; }
 .tournament form .primary { min-width: 180px; }
 .page .tournament .chips, .tournament .chips { max-width: none; }
+.tournament .times { grid-template-columns: repeat(5, 1fr); }
+.tournament .times button { padding: 0; font-size: 13.5px; }
 .tournament .kinds { grid-template-columns: repeat(3, 1fr); }
 .tournament .kinds span { display: grid; gap: 5px; align-content: start; height: 100%; box-sizing: border-box; padding: 14px; text-align: left; white-space: normal; }
 .tournament .kinds b { font-size: 15px; }

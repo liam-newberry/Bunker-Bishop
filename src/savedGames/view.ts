@@ -1,4 +1,5 @@
 // The Saved games screen.
+import { shortDate } from '../dates'
 import { ANY, pick } from '../filters/filters'
 import { filter, filterMenus } from '../filters/view'
 import { listGames, setMark, settled, summaries, type Listed, type Mark } from '../library'
@@ -111,7 +112,7 @@ export async function mountSaved(root: HTMLElement, { onScreen, attempt, marks, 
     if (!words) return true
     let text = texts.get(name)
     if (text === undefined) texts.set(name, (text = (game
-      ? `${game.date} ${game.white} ${game.black} ${game.result} ${details[name]?.opening ?? ''} ${game.moves.map((m) => m.san).join(' ')}`
+      ? `${game.date} ${shortDate(game.date)} ${game.white} ${game.black} ${game.result} ${details[name]?.opening ?? ''} ${game.moves.map((m) => m.san).join(' ')}`
       : name).toLowerCase()))
     return text.includes(words)
   }
@@ -146,7 +147,7 @@ export async function mountSaved(root: HTMLElement, { onScreen, attempt, marks, 
       const turns = Math.ceil(moves.length / 2)
       const info = details[entry.name]
       const button = document.createElement('button')
-      const meta = [mine && (mine === 'white' ? 'As White' : 'As Black'), timeLabel(timeControl), info?.opening, `${turns} ${turns === 1 ? 'move' : 'moves'}`, date]
+      const meta = [mine && (mine === 'white' ? 'As White' : 'As Black'), timeLabel(timeControl), info?.opening, `${turns} ${turns === 1 ? 'move' : 'moves'}`, shortDate(date)]
       const head = part('span', '', 'head')
       head.append(part('b', name))
       if (ended) head.append(part('span', ended))

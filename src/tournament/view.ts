@@ -2,6 +2,7 @@
 // Names, numbers and dates are our own; what comes from the saved file goes in as text.
 import { face, FACES } from '../characters/faces'
 import { characterNamed } from '../characters/characters'
+import { shortDate } from '../dates'
 import { TIME_CONTROLS } from '../game/controls'
 import { getPref, setPref } from '../prefs'
 import { timeLabel } from '../saved'
@@ -15,6 +16,7 @@ export interface Actions {
   quit: () => void
 }
 
+const USUAL = ['3+2', '5+0', '10+0', '15+10'] // the rest are behind More
 const CUP = 'M8 4h8v5a4 4 0 01-8 0zM8 5H4c0 4 2 5 4 5M16 5h4c0 4-2 5-4 5M12 13v4M8 20h8M10 17h4'
 const medal = (place: number) => `<span class="medal place-${Math.min(place, 4)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${CUP}"/></svg></span>`
 const known = (name: string) => name === YOU || name in FACES
@@ -54,14 +56,19 @@ function ending(event: Event) {
   return `<section class="next end">${medal(place)}<div><small>${event.kind}</small><b>${said}</b><p>${place === 1 ? 'The cup goes on your shelf.' : `${label(winner)} took it this time.`}</p></div><button class="primary" data-id="again">New tournament</button></section>`
 }
 
+const chip = (name: string, value: string, on: boolean, more = '') => `<label><input type="radio" name="${name}" value="${value}"${on ? ' checked' : ''} /><span>${more || value}</span></label>`
+
+/** The clocks to pick from: the usual four, or `all` of them. */
+const times = (picked: string, all: boolean) =>
+  `<fieldset class="chips times"><legend>Time</legend>${(all ? Object.keys(TIME_CONTROLS) : USUAL).map((t) => chip('time', t, t === picked)).join('')}${all ? '' : '<button type="button" data-id="more-times">More</button>'}</fieldset>`
+
 function entry() {
   const kind = getPref('cup-kind') ?? 'League'
   const time = getPref('cup-time') ?? '5+0'
-  const chip = (name: string, value: string, on: boolean, more = '') => `<label><input type="radio" name="${name}" value="${value}"${on ? ' checked' : ''} /><span>${more || value}</span></label>`
   return `
     <form data-id="enter">
       <fieldset class="chips kinds"><legend>Kind</legend>${Object.entries(KINDS).map(([k, { about }]) => chip('kind', k, k === kind, `<b>${k}</b><small>${about}</small>`)).join('')}</fieldset>
-      <fieldset class="chips"><legend>Time</legend>${Object.keys(TIME_CONTROLS).map((t) => chip('time', t, t === time)).join('')}</fieldset>
+      ${times(time, !USUAL.includes(time))}
       <p class="quiet">You meet the bots closest to your level. Play the games whenever you like; the bots play theirs meanwhile.</p>
       <button class="primary">Start</button>
     </form>`
@@ -77,15 +84,20 @@ export function renderTournament(root: HTMLElement, { event, past }: Saved, wait
       ${past.length ? `<h3>Your results</h3><ul class="past">${past.map((p) => `<li>${medal(p.place)}<b>${p.place === 1 ? 'Won' : placeName(p.place)}</b><span>${p.kind}, ${p.of} players</span><small></small></li>`).join('')}</ul>` : ''}
     </div>`
   root.querySelector('[data-id=about]')!.textContent = event ? `${event.kind}, ${timeLabel(event.control)}` : shelf ? `${shelf} won so far.` : 'Play the bots for a cup.'
-  root.querySelectorAll('.past small').forEach((small, i) => (small.textContent = past[i].date))
+  root.querySelectorAll('.past small').forEach((small, i) => (small.textContent = shortDate(past[i].date)))
   const on = (id: string, action: () => void) => root.querySelector(`[data-id="${id}"]`)?.addEventListener('click', action)
   on('go', actions.play)
   on('leave', actions.quit)
   on('again', actions.quit)
+  on('more-times', () => {
+    const picked = root.querySelector<HTMLInputElement>('[name=time]:checked')!.value
+    root.querySelector('.times')!.outerHTML = times(picked, true)
+    root.querySelector<HTMLInputElement>('[name=time]:checked')!.focus()
+  })
   root.querySelector('form')?.addEventListener('submit', (submitted) => {
     submitted.preventDefault()
     const data = new FormData(submitted.target as HTMLFormElement)
-    root.querySelector<HTMLButtonElement>('form button')!.disabled = true // once is enough
+    root.querySelector<HTMLButtonElement>('form .primary')!.disabled = true // once is enough
     const [kind, time] = [String(data.get('kind')) as Kind, String(data.get('time'))]
     setPref('cup-kind', kind)
     setPref('cup-time', time)
