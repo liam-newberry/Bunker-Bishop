@@ -91,9 +91,9 @@ describe('famous sacrifices', () => {
       const saved: Record<string, Evaluation> = existsSync(FILE) ? JSON.parse(readFileSync(FILE, 'utf8')) : {}
       let engine: ReturnType<typeof createEngine> | undefined
       if (REGEN) {
-        const child = spawn('node', ['node_modules/stockfish/bin/stockfish-19-lite-single.js'])
+        const child = spawn('node', ['node_modules/stockfish/bin/stockfish-19-single.js'])
         const t: Transport = { send: (l) => void child.stdin.write(`${l}\n`), onLine: () => {}, close: () => void child.kill() }
-        engine = createEngine(t, 14)
+        engine = createEngine(t, 12)
         createInterface({ input: child.stdout }).on('line', (l) => t.onLine(l))
       }
       const source = {

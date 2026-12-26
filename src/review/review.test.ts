@@ -154,7 +154,7 @@ describe('labels', () => {
         return { cp: depth || !fen.includes(' b ') || !fen.includes('P6P') ? 0 : 200, best: '' }
       },
     }, () => {})
-    expect(asked).toContain(18)
+    expect(asked).toContain(16)
     expect(reviewed[2].cls).toBe('excellent')
     expect(reviewed[2].after?.cp).toBe(0) // the look it was graded on, not the quick one
   })
@@ -229,7 +229,7 @@ describe('analyse', () => {
   })
 
   it('finds the blunder with the real Stockfish', { timeout: 60_000 }, async () => {
-    const process_ = spawn('node', ['node_modules/stockfish/bin/stockfish-19-lite-single.js'])
+    const process_ = spawn('node', ['node_modules/stockfish/bin/stockfish-19-single.js'])
     const t: Transport = {
       send: (l) => void process_.stdin.write(`${l}\n`),
       onLine: () => {},

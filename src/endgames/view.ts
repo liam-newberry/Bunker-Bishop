@@ -98,7 +98,7 @@ export function mountEndgames(root: HTMLElement, first?: string) {
       const game = upTo ? `${drill.fen} moves ${moves.slice(0, upTo).join(' ')}` : drill.fen
       let result = known.get(game)
       if (!result) {
-        result = (engine ??= createStockfish()).evaluate(game, upTo % 2 ? undefined : drill.depth)
+        result = (engine ??= createStockfish(true)).evaluate(game, upTo % 2 ? undefined : drill.depth)
         known.set(game, result)
         result.catch(() => {
           known.delete(game)

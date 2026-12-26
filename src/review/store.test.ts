@@ -32,7 +32,7 @@ describe('kept reviews', () => {
     const drawn = { ...game, result: '1/2-1/2' as const }
     expect(unpackReview(packReview(drawn, moves, 14), game)).toBeUndefined()
     expect(unpackReview(text, drawn)).toBeUndefined()
-    expect(unpackReview(text.replace('"version":4', '"version":3'), game)).toBeUndefined() // graded by older rules
+    expect(unpackReview(text.replace('"version":5', '"version":4'), game)).toBeUndefined() // graded by older rules
   })
 
   it('are ignored when damaged or tampered with', () => {
