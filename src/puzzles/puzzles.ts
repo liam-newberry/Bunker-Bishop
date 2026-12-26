@@ -28,12 +28,23 @@ export function parse(text: string): Puzzle[] {
 const NAMES: Record<string, string> = {
   attackingF2F7: 'Attack on f2 or f7', xRayAttack: 'X-ray attack', queenRookEndgame: 'Queen and rook endgame',
   collinearMove: 'Move along the line', capturingDefender: 'Capture the defender', intermezzo: 'In-between move', underPromotion: 'Underpromotion',
+  anastasiaMate: 'Anastasia’s mate', bodenMate: 'Boden’s mate', morphysMate: 'Morphy’s mate', pillsburysMate: 'Pillsbury’s mate',
 }
 /** For example "Back rank mate". */
 export const themeName = (theme: string) => {
   if (NAMES[theme]) return NAMES[theme]
   const words = theme.replace(/([A-Z]|\d+)/g, ' $1').toLowerCase()
   return words[0].toUpperCase() + words.slice(1)
+}
+
+/** The ones to learn first, in that order. */
+const COMMON = ['fork', 'pin', 'skewer', 'discoveredAttack', 'hangingPiece', 'mateIn1', 'mateIn2', 'backRankMate', 'deflection', 'sacrifice']
+
+/** For the list of themes: the common ones, then the rest by kind and name. */
+export function themeGroups(themes: string[]): [title: string, themes: string[]][] {
+  const kind = (t: string) => (COMMON.includes(t) ? 'Common' : /mate/i.test(t) ? 'Checkmates' : /endgame/i.test(t) ? 'Endgames' : 'More ideas')
+  const byName = [...themes].sort((a, b) => COMMON.indexOf(a) - COMMON.indexOf(b) || themeName(a).localeCompare(themeName(b), 'en', { numeric: true }))
+  return ['Common', 'More ideas', 'Checkmates', 'Endgames'].map((title): [string, string[]] => [title, byName.filter((t) => kind(t) === title)]).filter(([, list]) => list.length)
 }
 
 /** One you have not had, as near your rating as there is. */

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { normalizeMove } from 'chessops/chess'
 import { parseUci } from 'chessops/util'
 import { position } from '../coach/facts'
-import { choose, daily, FRESH, parse, run, score, solveDaily, solves, themeName, type Puzzle } from './puzzles'
+import { choose, daily, FRESH, parse, run, score, solveDaily, solves, themeGroups, themeName, type Puzzle } from './puzzles'
 
 const all = parse(readFileSync('public/puzzles.csv', 'utf8'))
 const puzzle = (id: string, rating: number, ...themes: string[]): Puzzle => ({ id, rating, themes, fen: '', moves: [] })
@@ -76,6 +76,13 @@ describe('your puzzle Elo', () => {
     expect(solveDaily(one, 12).daily).toEqual({ day: 12, streak: 1 })
   })
   it('names themes in plain words', () => {
-    expect(['backRankMate', 'mateIn1', 'fork'].map(themeName)).toEqual(['Back rank mate', 'Mate in 1', 'Fork'])
+    expect(['backRankMate', 'mateIn1', 'fork', 'morphysMate'].map(themeName)).toEqual(['Back rank mate', 'Mate in 1', 'Fork', 'Morphy’s mate'])
+  })
+
+  it('lists the common themes first and loses none', () => {
+    const themes = ['zugzwang', 'rookEndgame', 'mateIn3', 'pin', 'endgame', 'bodenMate', 'fork', 'attraction']
+    const groups = themeGroups(themes)
+    expect(groups).toEqual([['Common', ['fork', 'pin']], ['More ideas', ['attraction', 'zugzwang']], ['Checkmates', ['bodenMate', 'mateIn3']], ['Endgames', ['endgame', 'rookEndgame']]])
+    expect(themeGroups(['pin'])).toHaveLength(1)
   })
 })
