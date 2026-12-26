@@ -49,6 +49,7 @@ export interface Lesson {
 
 /** Everything kept about one game. */
 export interface Studied {
+  old?: true // graded the old way: still shown, but to be studied again
   at: string // the day it was played
   against: string
   lessons: Lesson[]

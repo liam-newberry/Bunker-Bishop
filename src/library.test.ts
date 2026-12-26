@@ -40,6 +40,18 @@ describe('library', () => {
     expect(fromPgn([...disk.values()][0]).moves).toHaveLength(2)
   })
 
+  it('keeps a new game back until what it is for is noted', async () => {
+    const game = fromPgn('1. e4 *')
+    const note = vi.fn(async () => {}).mockRejectedValueOnce(new Error('full')).mockRejectedValueOnce(new Error('full'))
+    await expect(saveGame(game, note)).rejects.toThrow('full')
+    await expect(saveGame(game, note)).rejects.toThrow('full') // also the next save
+    expect(disk.size).toBe(0)
+    await flush()
+    expect(disk.size).toBe(1)
+    await saveGame(game, note)
+    expect(note).toHaveBeenCalledTimes(3)
+  })
+
   it('tries a failed save again before anything is counted', async () => {
     const game = fromPgn('1. e4 *')
     await saveGame(game)

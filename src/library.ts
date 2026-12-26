@@ -25,6 +25,7 @@ const cancelled = (error: unknown) => {
 const names = new WeakMap<GameRecord, string>() // so each game keeps one file
 const deleted = new Set<string>() // a game deleted mid-play stays deleted
 const unsaved = new Map<string, string>() // the newest text of each game, until it is on disk
+const firsts = new Map<string, () => Promise<unknown>>() // what has to be on disk before a new game's file
 const ended = new Map<string, GameRecord>() // finished games already read: they don't change any more
 let writes: Promise<void> = Promise.resolve()
 
@@ -40,9 +41,11 @@ async function replace(path: string, text: string) {
 /** Resolves once everything asked for so far is on disk (errors go to the caller of the write). */
 export const settled = () => writes.catch(() => {})
 
-const write = (name: string, first?: () => Promise<unknown>) =>
+const write = (name: string) =>
   queue(async () => {
-    await first?.()
+    if (deleted.has(name)) return
+    await firsts.get(name)?.() // if it fails, the next save asks again
+    firsts.delete(name)
     const text = unsaved.get(name)
     if (text === undefined || deleted.has(name)) return // a newer save already took it along
     await mkdir(DIR, { ...inAppData, recursive: true })
@@ -67,7 +70,8 @@ export function saveGame(game: GameRecord, first?: () => Promise<unknown>) {
   const name = known ?? `${new Date().toISOString().replace(/[:.]/g, '-')}.pgn`
   names.set(game, name)
   unsaved.set(name, toPgn(game)) // copied now; the game keeps changing
-  return write(name, known ? undefined : first)
+  if (!known && first) firsts.set(name, first)
+  return write(name)
 }
 
 /** Lists of saved file names: favorites, and games with a brilliant move, and coached games. */
@@ -174,6 +178,7 @@ export async function deleteGame(name: string, game?: GameRecord, gone = () => {
     throw error
   }
   unsaved.delete(name)
+  firsts.delete(name)
   ended.delete(name)
   listing = undefined
   gone()

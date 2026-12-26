@@ -78,7 +78,7 @@ export function mountReview(
           <button data-id="skip" hidden>Next mistake</button>
         </div>
         <table data-id="counts"></table>
-        <button data-id="toggle" aria-expanded="false" hidden>More details</button>
+        <button data-id="toggle" aria-expanded="false">More details</button>
         <div class="details" data-id="details" hidden>
           <div data-id="lines" hidden></div>
           <table data-id="others"></table>
@@ -516,7 +516,6 @@ export function mountReview(
     const eventful = reviewed.some((m) => KEY.includes(m.cls))
     el('key').textContent = eventful ? 'Next key moment' : 'Start review'
     ;(el('key') as HTMLButtonElement).disabled = !reviewed.length
-    el('toggle').hidden = !reviewed.length
     detail(getPref('review-details') === 'on')
     ;(el('retry') as HTMLButtonElement).disabled = !mistakes().length
     ;(el('follow') as HTMLButtonElement).disabled = !reviewed.length
@@ -563,7 +562,7 @@ export function mountReview(
     detail(!detailed())
     setPref('review-details', detailed() ? 'on' : 'off')
     showLines()
-    void showLine().catch(lost) // the line above goes while the engine's lines show
+    if (results.length) void showLine().catch(lost) // the line above goes while the engine's lines show
   })
   el('graph').addEventListener('click', (event) => {
     if (!results.length) return

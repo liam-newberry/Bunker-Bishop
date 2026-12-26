@@ -39,7 +39,9 @@ Never run this again once an app with the public half is out: a new key cannot u
    It checks the key's place, permissions and password, the version, that the code is on main, Apple's signature, and that the stamp matches the public half in the app. Then it writes `latest.json`.
 6. Make a **draft** release tagged `v` and the version, such as `v0.3.0`, with nothing after it. Upload the DMG, the `.app.tar.gz` and `latest.json`.
 7. The owner publishes it with **Set as the latest release** on and **Set as a pre-release** off. GitHub hides pre-releases from the address the app uses, so nobody would be offered the update.
-8. Open the previous version and update it from inside the app. If that fails, turn on "pre-release" for the new release: that takes the offer back at once.
+8. Open the previous version and update it from inside the app. If that fails, turn on "pre-release" for the new release: that takes the offer back. Apps that already downloaded it ask again before installing, but one that is offline then still installs it.
+
+   Version 0.2.0 has no updater, so for the first release with one, open a test build with a lower version number and the same updater settings instead.
 
 ## If something goes wrong
 

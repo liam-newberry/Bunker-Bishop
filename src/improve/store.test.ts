@@ -25,3 +25,11 @@ it('leaves a game alone that was never studied', async () => {
   await update('a', async (old) => old && studied('Bo'))
   expect((await readBook()).a.against).toBe('Bo')
 })
+it('keeps what was found under the old grading, to be studied again', async () => {
+  disk.set('improve/games.json', JSON.stringify({ version: 2, games: { a: studied('Ann'), b: studied('Bo') } }))
+  expect(await readBook()).toEqual({ a: { against: 'Ann', old: true }, b: { against: 'Bo', old: true } })
+  await update('a', async () => studied('Ann'))
+  expect(await readBook()).toEqual({ a: { against: 'Ann' }, b: { against: 'Bo', old: true } })
+  disk.set('improve/games.json', JSON.stringify({ version: 1, games: { a: studied('Ann') } }))
+  expect(await readBook()).toEqual({})
+})

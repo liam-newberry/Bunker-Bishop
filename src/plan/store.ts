@@ -8,7 +8,7 @@ const file = jsonFile<Plan>('plan.json', 'plan', (p) =>
   [p?.week, p?.count, p?.games].every(Number.isInteger) && [p.theme, p.lesson, p.puzzles, p.drill].every((s) => typeof s === 'string') && Array.isArray(p.solved))
 
 let last: Promise<unknown> = Promise.resolve()
-onClosing(() => last.catch(() => {})) // a write that failed is the file's to repeat
+onClosing(() => last.catch(file.settled)) // first the change itself: it may still be reading, with nothing to write yet
 /** One change at a time, so two quick ones can't replace each other. */
 function change(to: (plan?: Plan) => Plan | undefined): Promise<Plan | undefined> {
   const next = last.catch(() => {}).then(async () => {

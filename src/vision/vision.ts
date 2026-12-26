@@ -5,7 +5,7 @@ import { position } from '../coach/facts'
 
 export const DRILLS = {
   squares: { name: 'Squares', ask: 'Find the square', about: 'You get a name, such as f6. Tap that square.' },
-  loose: { name: 'Loose pieces', ask: 'Find the loose pieces', about: 'Tap every piece, of either color, that is attacked and that nothing protects. Kings and pins don’t count.' },
+  loose: { name: 'Loose pieces', ask: 'Find the loose pieces', about: 'Tap every piece, of either color, that is attacked and that nothing protects. A king is never the answer, but it can attack and protect. Ignore pins.' },
   knight: { name: 'Knight', ask: 'Jump to the marked square', about: 'Tap where the knight should go next. Always take a shortest way.' },
 } as const
 export type Drill = keyof typeof DRILLS

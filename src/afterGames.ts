@@ -26,15 +26,16 @@ export function afterGames<T>(flush: () => Promise<void>, write: (data: T) => Pr
         throw error
       }
     }))
+  /** Waits for the writing. One that failed is tried again now. */
+  const settled = () => (failed ? attempt() : chain)
   return {
     write(data: T) {
       latest = data
       owed ||= !linking(data)
       return attempt()
     },
-    /** Waits for data that only ties a game to its file. Results wait for the games themselves, so it doesn't wait for those. */
-    linked: () => (owed ? Promise.resolve() : chain.catch(() => {})),
-    /** Waits for the writing. One that failed is tried again now. */
-    settled: () => (failed ? attempt() : chain),
+    /** Waits for data that only ties a game to its file, and throws if it can't be written. Results wait for the games themselves, so it doesn't wait for those. */
+    linked: () => (owed ? Promise.resolve() : settled()),
+    settled,
   }
 }

@@ -7,20 +7,43 @@ export function onClosing(job: () => unknown) {
   return () => void jobs.delete(job)
 }
 
-let last: (() => Promise<unknown>) | undefined
+let last: ((saved: boolean) => Promise<unknown>) | undefined
 
-/** One more thing, for when all of that is done. */
-export const onClosed = (job: () => Promise<unknown>) => void (last = job)
+/** One more thing, just before the app ends. It is told whether everything was saved. */
+export const onClosed = (job: (saved: boolean) => Promise<unknown>) => void (last = job)
 
-let closing: Promise<void> | undefined
+let leaving: Promise<void> | undefined
 
-/** Everything there is to do before the window goes. Asked twice, it is still done once. */
-export function closeDown() {
+/** Saves, does the last thing, then ends the app. If something can't be saved, you decide. Asked twice, it is still done once. */
+export const leave = (end: () => unknown, decide = notSaved) => (leaving ??= goodbye(end, decide).finally(() => (leaving = undefined)))
+
+async function goodbye(end: () => unknown, decide: () => Promise<string>) {
+  let saved = await finishUp()
+  while (!saved) {
+    const answer = await decide()
+    if (answer === 'leave') break
+    if (answer !== 'again') return
+    saved = await finishUp()
+  }
   // No time limit on the last one: it replaces the app, and must not be cut off halfway.
-  return (closing ??= finishUp()
-    .then(async (saved) => void (saved && (await last?.())))
-    .catch(() => {})
-    .finally(() => (closing = undefined)))
+  await last?.(saved).catch(() => {})
+  await end()
+}
+
+function notSaved() {
+  const box = document.createElement('dialog')
+  box.innerHTML = `
+    <h2>Not everything is saved</h2>
+    <p>Your latest progress could not be saved. This device may be full.</p>
+    <form method="dialog"><button class="primary" value="again">Try again</button> <button value="">Stay</button> <button value="leave">Close anyway</button></form>`
+  document.body.append(box)
+  box.showModal()
+  return new Promise<string>((done) =>
+    box.addEventListener('close', () => {
+      box.remove()
+      done(box.returnValue)
+    }),
+  )
 }
 
 /**

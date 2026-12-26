@@ -23,8 +23,11 @@ export function jsonFile<T>(file: string, what: string, valid: (saved: any) => b
       await writeTextFile(`${file}.tmp`, newest, at)
       await rename(`${file}.tmp`, file, { oldPathBaseDir: at.baseDir, newPathBaseDir: at.baseDir })
     }))
-  onClosing(() => writes.catch(put))
+  /** Waits for the writing. One that failed is tried again now. */
+  const settled = () => writes.catch(put)
+  onClosing(settled)
   return {
+    settled,
     /** Nothing if there is none yet. A damaged file is set aside, never overwritten, so the next try starts fresh. */
     async read(): Promise<T | undefined> {
       await writes.catch(() => {})
