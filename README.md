@@ -7,7 +7,7 @@ A free, offline chess app for the Mac, with a bot that plays like a person. **Th
 - Puzzles, Puzzle Rush, lessons, openings and endgame drills.
 - Improve: finds what your mistakes have in common, then drills them.
 
-Everything runs on your computer and your games stay there. It goes online only if you ask it to download your own games from Chess.com or Lichess.
+Everything runs on your computer and your games stay there. It goes online only to look for updates on GitHub, which you can turn off in Settings, and if you ask it to download your own games from Chess.com or Lichess.
 
 ## Install
 

@@ -130,14 +130,16 @@ export function renderSettings(root: HTMLElement) {
     <div class="page">
       <h2>Settings</h2>
       <div class="settings">
-        <section class="card">
-          <h3>Board</h3>
-          <div class="sample cg-wrap">${sample}</div>
-          ${swatches('board', board)}
-          ${chips('pieces')}
-          ${toggle('coords', getPref('coords') !== 'off', 'Letters and numbers')}
-          ${toggle('effects', document.body.dataset.effects === 'On', 'Board effects')}
-        </section>
+        <div class="column">
+          <section class="card">
+            <h3>Board</h3>
+            <div class="sample cg-wrap">${sample}</div>
+            ${swatches('board', board)}
+            ${chips('pieces')}
+            ${toggle('coords', getPref('coords') !== 'off', 'Letters and numbers')}
+            ${toggle('effects', document.body.dataset.effects === 'On', 'Board effects')}
+          </section>
+        </div>
         <div class="column">
           <section class="card">
             <h3>App</h3>
@@ -234,7 +236,7 @@ export function renderAbout(root: HTMLElement) {
       <p>Found a bug? Tell us at <code>https://github.com/liam-newberry/Bunker-Bishop/issues</code></p>
       <p>Copyright © 2026 the Bunker Bishop authors. Free software under the GNU General Public License, version 3 or later.</p>
       <p>It comes with ABSOLUTELY NO WARRANTY. You may share and change it under that license.</p>
-      <p>Everything runs on this device. The app goes online only when you ask for your games from Chess.com or Lichess.</p>
+      <p>Everything runs on this device. The app goes online only to look for updates on GitHub, which you can turn off in Settings, and when you ask for your games from Chess.com or Lichess.</p>
       <p>Source code: <code>https://github.com/liam-newberry/Bunker-Bishop</code></p>
       <p>Bot: Maia-3 by the University of Toronto CSSLab. Review: Stockfish. Board: chessground and chessops by Lichess and Niklas Fiekas. Pieces: Colin M.L. Burnett. Puzzles: Lichess and its players.</p>
       <h3>Licenses</h3>

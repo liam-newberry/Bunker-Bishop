@@ -36,6 +36,13 @@ async fn read_picked(app: tauri::AppHandle, uri: tauri::Url) -> Result<String, S
     Ok(text.strip_prefix('\u{feff}').unwrap_or(&text).into())
 }
 
+/// Opens the app again after an update.
+#[cfg(desktop)]
+#[tauri::command]
+fn restart(app: tauri::AppHandle) {
+    app.restart();
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     #[allow(unused_mut)]
@@ -45,6 +52,10 @@ pub fn run() {
     let builder = tauri::Builder::default();
     #[cfg(target_os = "android")]
     let builder = builder.invoke_handler(tauri::generate_handler![read_picked]);
+    #[cfg(desktop)]
+    let builder = builder
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .invoke_handler(tauri::generate_handler![restart]);
     builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
