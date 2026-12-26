@@ -1,4 +1,5 @@
 // The stats, settings and first-time screens. Numbers and fixed text only, so safe as HTML.
+import { version } from '../package.json'
 import { DEPTHS } from './review/store'
 import { copyText } from './clipboard'
 import { getPref, setPref } from './prefs'
@@ -184,4 +185,26 @@ export function showExport(pgn: string, download: (text: string) => Promise<unkn
   box.addEventListener('close', () => box.remove())
   document.body.append(box)
   box.showModal()
+}
+
+export function renderAbout(root: HTMLElement) {
+  // Fixed text of ours, so safe as HTML. The address is not a link: the app opens no websites.
+  root.innerHTML = `
+    <div class="about">
+      <h2>Bunker Bishop</h2>
+      <p>Version ${version} (beta)</p>
+      <p>Found a bug? Tell us at <code>https://github.com/liam-newberry/Bunker-Bishop/issues</code></p>
+      <p>Copyright © 2026 the Bunker Bishop authors. Free software under the GNU General Public License, version 3 or later.</p>
+      <p>It comes with ABSOLUTELY NO WARRANTY. You may share and change it under that license.</p>
+      <p>Everything runs on this device. The app goes online only when you ask for your games from Chess.com or Lichess.</p>
+      <p>Source code: <code>https://github.com/liam-newberry/Bunker-Bishop</code></p>
+      <p>Bot: Maia-3 by the University of Toronto CSSLab. Review: Stockfish. Board: chessground and chessops by Lichess and Niklas Fiekas. Pieces: Colin M.L. Burnett. Puzzles: Lichess and its players.</p>
+      <h3>Licenses</h3>
+      <pre data-id="licenses">Loading…</pre>
+    </div>`
+  const box = root.querySelector('[data-id="licenses"]')!
+  fetch('/licenses.txt')
+    .then((r) => (r.ok ? r.text() : Promise.reject(r.status)))
+    .then((text) => (box.textContent = text))
+    .catch((error) => (box.textContent = `Could not load the licenses: ${error}`))
 }
