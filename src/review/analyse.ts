@@ -7,14 +7,13 @@ import { MATE, type Engine, type Evaluation } from './engine'
 import { classify, newlyOffered, offered, sacrificed } from './classify'
 import data from './book.json'
 
-/** How deep the search goes for moves that might be brilliant. */
+/** How deep the second look goes, for moves in doubt and moves that might be brilliant. */
 const DEEP = 18
 /**
  * A move that may lose this much gets a second look before it gets its label: a quick search is a few
  * points out, and now and then far out. Past the upper end there is no doubt.
  */
 const DOUBT = [3, 30]
-const SECOND = 18
 /** At most this many moves per game, to keep the review quick. */
 const MAX_DEEP = 12
 
@@ -53,12 +52,20 @@ export async function analyse(
   /**
    * Searches these positions, each engine taking one unbroken stretch: an engine remembers what it
    * saw in the positions before, which makes the next one quicker and the scores steadier.
+   * One that is done takes over the later half of the longest stretch left.
    */
   const searchAll = async (wanted: number[], depth?: number, onEach = () => {}) => {
     const found = new Map<number, Evaluation>()
     const size = Math.ceil(wanted.length / engines.length)
+    const stretches = engines.map((_, n) => wanted.slice(n * size, (n + 1) * size))
     await Promise.all(engines.map(async (e, n) => {
-      for (const i of wanted.slice(n * size, (n + 1) * size)) {
+      for (;;) {
+        if (!stretches[n].length) {
+          const longest = stretches.reduce((a, b) => (b.length > a.length ? b : a))
+          stretches[n] = longest.splice(Math.floor(longest.length / 2))
+        }
+        const i = stretches[n].shift()
+        if (i === undefined) return
         found.set(i, await search(e, i, depth))
         onEach()
       }
@@ -97,19 +104,16 @@ export async function analyse(
     return Math.max(sacrificed(pos, played, evaluations[i + 1].pv), offered(pos, played, evaluations[i + 1].pv))
   }
   candidates.sort((a, b) => size(b) - size(a) || loss(a) - loss(b))
-  const lookAgain = async (moves: number[], depth: number) => {
-    // A position between two of the moves is searched once.
-    const found = await searchAll([...new Set(moves.flatMap((i) => [i, i + 1]))], depth)
-    for (const i of moves) deep.set(i, [found.get(i)!, found.get(i + 1)!])
-  }
   const doubtful = (i: number) => {
     const [before, after] = [evaluations[i], evaluations[i + 1]]
     const settled = game.moves[i].uci === before.best || winPercent(-after.cp) >= 87 || winPercent(before.cp) <= 8
     return !settled && loss(i) >= DOUBT[0] && loss(i) < DOUBT[1]
   }
   const first = candidates.slice(0, MAX_DEEP)
-  await lookAgain(first.sort((a, b) => a - b), DEEP)
-  await lookAgain([...game.moves.keys()].filter((i) => !first.includes(i) && doubtful(i)), SECOND)
+  const again = [...game.moves.keys()].filter((i) => first.includes(i) || doubtful(i))
+  // A position between two of the moves is searched once.
+  const found = await searchAll([...new Set(again.flatMap((i) => [i, i + 1]))], DEEP)
+  for (const i of again) deep.set(i, [found.get(i)!, found.get(i + 1)!])
 
   let inBook = true
   let previousDrop = 0

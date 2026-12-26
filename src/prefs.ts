@@ -11,6 +11,7 @@ export function getPref(key: string): string | undefined {
 }
 
 export function setPref(key: string, value: string) {
+  if (session.get(key) === value) return // some are set every second
   session.set(key, value)
   try {
     globalThis.localStorage?.setItem(key, value)

@@ -421,19 +421,24 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     if (game.options.coach) deps.onCoached?.(game.record)
   }
 
+  /** Runs ten times a second, so it touches the page only where something changed. */
   function renderClocks() {
     if (!game) return
-    el('top').hidden = el('bottom').hidden = untimed()
     const bottom = game.options.playerColor
     const top: Color = bottom === 'white' ? 'black' : 'white'
-    el('top').textContent = formatClock(game.timeLeft(top))
-    el('bottom').textContent = formatClock(game.timeLeft(bottom))
-    el('top-row').classList.toggle('active', !game.over && game.pos.turn === top)
-    el('bottom-row').classList.toggle('active', !game.over && game.pos.turn === bottom)
     // One warning when the player's own time runs short: a tenth of it, at most 30 s.
     const short = Math.min(30_000, game.options.timeControl.baseMs / 10)
-    for (const [row, color] of [['top', top], ['bottom', bottom]] as const)
-      el(row).classList.toggle('low', !game.over && !untimed() && game.timeLeft(color) < short)
+    for (const [id, color] of [['top', top], ['bottom', bottom]] as const) {
+      const [clock, row, left] = [el(id), el(`${id}-row`), game.timeLeft(color)]
+      clock.hidden = untimed()
+      const text = formatClock(left)
+      if (clock.textContent !== text) clock.textContent = text
+      const states = { active: !game.over && game.pos.turn === color, low: !game.over && !untimed() && left < short }
+      for (const [name, on] of Object.entries(states)) {
+        const node = name === 'low' ? clock : row
+        if (node.classList.contains(name) !== on) node.classList.toggle(name, on)
+      }
+    }
     if (!warned && !game.over && game.playersTurn && !untimed() && game.timeLeft(bottom) < short) {
       warned = true
       playSound('low')
