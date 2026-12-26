@@ -430,7 +430,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     const short = Math.min(30_000, game.options.timeControl.baseMs / 10)
     for (const [id, color] of [['top', top], ['bottom', bottom]] as const) {
       const [clock, row, left] = [el(id), el(`${id}-row`), game.timeLeft(color)]
-      clock.hidden = untimed()
+      if (clock.hidden !== untimed()) clock.hidden = untimed()
       const text = formatClock(left)
       if (clock.textContent !== text) clock.textContent = text
       const states = { active: !game.over && game.pos.turn === color, low: !game.over && !untimed() && left < short }
