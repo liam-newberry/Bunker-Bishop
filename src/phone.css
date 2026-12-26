@@ -35,7 +35,7 @@ nav [data-id='more'] { display: none; }
   .review:not(.puzzles), .game:has(.evalbar:not([hidden])) { gap: 8px 4px; --board: min(calc(100vw - 2 * var(--edge) - 24px), calc(100dvh - 250px)); }
   .status { min-height: 34px; }
   /* Setting up a game needs the room more than an empty board does. */
-  .game:has([data-id='setup']:not([hidden])) .side { display: none; }
+  .game:has([data-id='setup']:not([hidden]) [data-id='options']:not([hidden])) .side { display: none; }
   .report .coach, .report .steps { order: -1; }
   /* The buttons of a running game stay in view; its moves come after them. */
   .card[data-id='live'] { padding: 10px; gap: 8px; }

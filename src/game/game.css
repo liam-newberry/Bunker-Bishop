@@ -52,6 +52,12 @@ aside, .panel { box-sizing: border-box; }
 fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 legend, .rating { color: var(--muted); font-weight: 550; font-size: 13px; }
 legend { margin-bottom: 8px; padding: 0; }
+.options { display: flex; flex-direction: column; gap: 13px; }
+.summary { display: flex; align-items: center; gap: 10px; }
+.summary p { flex: 1; min-width: 0; margin: 0; }
+.summary b { display: block; font-size: 17px; letter-spacing: -.3px; }
+.summary span { color: var(--muted); font-size: 13px; }
+.summary button { padding: 6px 12px; font-size: 13px; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chips label { flex: 1; cursor: pointer; position: relative; }
 .chips input { position: absolute; opacity: 0; width: 1px; height: 1px; }

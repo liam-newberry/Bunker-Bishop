@@ -1,6 +1,6 @@
 .custom { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: end; }
 .custom .rating input { margin-top: 6px; }
-/* Four to a row, so New game stays in view in the smallest window. */
+/* Four to a row, to keep the options short. */
 .card .chips.times { display: grid; grid-template-columns: repeat(4, 1fr); }
 .card .chips.times legend { grid-column: 1 / -1; }
 .card .chips.times span { padding-inline: 2px; }
