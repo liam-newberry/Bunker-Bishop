@@ -295,8 +295,8 @@ export class Game {
       // Rated opponents stand in for people. The other bots play on, so you can practice winning.
       let givesUp = !!this.options.rated && ply >= 20 && Math.random() < resigns(losing, this.timeLeft(opposite(color)))
       if (givesUp) {
-        // Losing on time is no reason to resign, so ask again as if the clock were full.
-        const calm = await this.bot.move(fen, elo, playerElo, before, { ...timeControl, leftMs: timeControl.baseMs })
+        // Losing on time is no reason to resign, so ask again as if the clock were full and it were at its best.
+        const calm = await this.bot.move(fen, modelElo(botElo), playerElo, before, { ...timeControl, leftMs: timeControl.baseMs })
         if (stale()) return
         givesUp = resigns(calm.losing ?? 0, 60_000) > 0
       }

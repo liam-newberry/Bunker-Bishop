@@ -74,19 +74,22 @@ it('gives up a lost position in rated games only', async () => {
   const files = [...'abcdefgh']
   const mine = [...files.map((f) => `${f}2${f}3`), ...files.map((f) => `${f}3${f}4`)]
   const theirs = [...files.map((f) => `${f}7${f}6`), ...files.map((f) => `${f}6${f}5`)]
-  const play = async (over: object, calmly = 0.99) => {
+  let asked: number[][] = []
+  const play = async (over: object, calmly = 0.99, { baseMs, incrementMs } = five, step = 400) => {
     let turn = 0
+    asked = []
     const bot = {
       load: async () => {},
-      move: async (_fen: string, _elo: number, _player: number, _before?: string[], clock?: Clock) => {
-        const asksAgain = turn >= 10 && clock?.leftMs === five.baseMs
+      move: async (_fen: string, elo: number, _player: number, _before?: string[], clock?: Clock) => {
+        const asksAgain = turn >= 10 && clock?.leftMs === baseMs
+        asked.push([elo, clock!.leftMs])
         return { uci: theirs[asksAgain ? 0 : turn++], probabilities: { a: 1, b: 0 }, losing: asksAgain ? calmly : 0.99 }
       },
     }
-    const game = new Game({ playerColor: 'white', playerElo: 1500, botElo: 1500, timeControl: five, ...over }, bot, () => {}, () => {})
+    const game = new Game({ playerColor: 'white', playerElo: 1500, botElo: 1500, timeControl: { baseMs, incrementMs }, ...over }, bot, () => {}, () => {})
     for (const uci of mine.slice(0, 11)) {
       game.playerMove(uci)
-      await vi.advanceTimersByTimeAsync(400)
+      await vi.advanceTimersByTimeAsync(step)
     }
     game.close()
     return [game.record.result, game.reason, game.record.moves.length]
@@ -95,6 +98,11 @@ it('gives up a lost position in rated games only', async () => {
   expect(await play({ rated })).toEqual(['1-0', 'resignation', 21])
   expect(await play({})).toEqual(['*', '', 22])
   expect(await play({ rated }, 0.5)).toEqual(['*', '', 22]) // only its clock is lost
+  // Short of time it plays worse, but it gives up only what it would at full strength.
+  expect((await play({ rated }, 0.99, { baseMs: 1450, incrementMs: 0 }, 120))[1]).toBe('resignation')
+  const [hurried, calm] = asked.slice(-2)
+  expect(hurried[0]).toBeLessThan(1500)
+  expect(calm).toEqual([1500, 1450])
   vi.restoreAllMocks()
   vi.useRealTimers()
 })

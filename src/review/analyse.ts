@@ -4,7 +4,7 @@ import { parseUci } from 'chessops/util'
 import type { NormalMove } from 'chessops/types'
 import type { GameRecord, ReviewedMove } from '../types'
 import { MATE, type Engine, type Evaluation } from './engine'
-import { classify, newlyOffered, offered, sacrificed } from './classify'
+import { classify, deliversMate, newlyOffered, offered, sacrificed } from './classify'
 import data from './book.json'
 
 /** How deep the second look goes, for moves in doubt and moves that might be brilliant. */
@@ -128,7 +128,7 @@ export async function analyse(
     ;({ inBook, capturedOn } = graded)
     // Always from the quick search, so the next move is judged against like with like.
     previousDrop = move.uci === evaluations[i].best ? 0 : Math.max(0, winPercent(evaluations[i].cp) - winPercent(-evaluations[i + 1].cp))
-    return { ...graded.reviewed, before: brief(before), after: brief(after) }
+    return { ...graded.reviewed, before: brief(graded.before), after: brief(after) }
   })
 }
 
@@ -153,13 +153,16 @@ export interface Graded {
 }
 
 /** One move's label, shared by the review and the coach so they agree. */
-export function grade(g: Graded) {
+export function grade(asked: Graded) {
+  const pos = position(asked.fen)
+  const played = parseUci(asked.uci) as NormalMove
+  // Checkmate can't be improved on, so when there are several the one played is the best.
+  const mates = deliversMate(pos, played)
+  const g = mates ? { ...asked, before: { ...asked.before, best: asked.uci, pv: [asked.uci] } } : asked
   const after = -g.after.cp // from the mover's side
   const isBest = g.uci === g.before.best
   // The engine's own choice loses nothing by definition; a gap here is search noise.
   const winDrop = isBest ? 0 : Math.max(0, winPercent(g.before.cp) - winPercent(after))
-  const pos = position(g.fen)
-  const played = parseUci(g.uci) as NormalMove
   const reached = key(g.next)
   const inBook = g.inBook && reached in book && winDrop < 5
   const cls = classify({
@@ -190,5 +193,5 @@ export function grade(g: Graded) {
     cls,
     ...(inBook && book[reached] && { opening: book[reached] }),
   }
-  return { reviewed, inBook, capturedOn: captured ? played.to : undefined }
+  return { reviewed, inBook, before: g.before, capturedOn: captured ? played.to : undefined }
 }

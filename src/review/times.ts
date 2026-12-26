@@ -7,12 +7,32 @@ export function moveTimes({ moves, timeControl: { baseMs, incrementMs } }: GameR
   // Games from other places often have only the clock after each move.
   const clocks = baseMs > 0 && moves.some((m) => m.clockMs > 0)
   if (!said && !clocks) return
+  // A file that times a move here and there says nothing about the others: a zero there is a gap, not a quick move.
+  const kept = [0, 1].map((side) => {
+    const mine = moves.filter((_, i) => i % 2 === side)
+    return mine.filter((m) => m.elapsedMs > 0).length > mine.length / 2
+  })
   return moves.map((m, i) => {
-    if (m.elapsedMs || !clocks) return m.elapsedMs
+    if (m.elapsedMs) return m.elapsedMs
+    if (!clocks) return kept[i % 2] ? 0 : undefined
     if (!m.clockMs) return
     // Sites differ on whether a first move earns the increment. It did if there is more than at the start.
     if (i < 2) return Math.max(0, baseMs + (m.clockMs > baseMs ? incrementMs : 0) - m.clockMs)
     return moves[i - 2].clockMs ? Math.max(0, moves[i - 2].clockMs + incrementMs - m.clockMs) : undefined
+  })
+}
+
+/** What the player to move had left before each move. Worked out from the time spent where the game gives no clock. */
+export function clocksBefore(game: GameRecord): number[] {
+  const { baseMs, incrementMs } = game.timeControl
+  const times = moveTimes(game)
+  const left = [baseMs, baseMs]
+  return game.moves.map((m, i) => {
+    const before = left[i % 2]
+    const spent = times?.[i]
+    if (m.clockMs) left[i % 2] = m.clockMs
+    else if (spent !== undefined) left[i % 2] = Math.max(0, before - spent) + incrementMs
+    return before
   })
 }
 

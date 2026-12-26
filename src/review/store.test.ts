@@ -32,7 +32,7 @@ describe('kept reviews', () => {
     const drawn = { ...game, result: '1/2-1/2' as const }
     expect(unpackReview(packReview(drawn, moves, 14), game)).toBeUndefined()
     expect(unpackReview(text, drawn)).toBeUndefined()
-    expect(unpackReview(text.replace('"version":5', '"version":4'), game)).toBeUndefined() // graded by older rules
+    expect(unpackReview(text.replace('"version":6', '"version":5'), game)).toBeUndefined() // graded by older rules
   })
 
   it('are ignored when damaged or tampered with', () => {
@@ -48,6 +48,8 @@ describe('kept game ratings', () => {
     expect(unpackRatings(kept, game, moves)).toEqual({ white: 1500, black: undefined })
     expect(unpackRatings(kept, game, [moves[0], { ...moves[1], winDrop: 9 }])).toBeUndefined() // a deeper review
     expect(unpackRatings(kept, game, [moves[0], { ...moves[1], winDrop: 1.51 }])).toBeUndefined()
+    for (const change of [{ bestUci: 'c7c5' }, { cls: 'good' as const }]) expect(unpackRatings(kept, game, [moves[0], { ...moves[1], ...change }])).toBeUndefined()
+    for (const change of [{ elapsedMs: 9000 }, { clockMs: 9000 }]) expect(unpackRatings(kept, { ...game, moves: [{ ...game.moves[0], ...change }, game.moves[1]] }, moves)).toBeUndefined()
     expect(unpackRatings(kept, fromUci(['e2e4']), moves)).toBeUndefined()
     expect(unpackRatings(kept, game, moves, 'chesscom')).toBeUndefined() // the other scale
     expect(unpackRatings(kept, { ...game, timeControl: { baseMs: 60_000, incrementMs: 0 } }, moves)).toBeUndefined()

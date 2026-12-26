@@ -73,7 +73,7 @@ export function mountReview(
         <svg class="graph" data-id="graph" viewBox="0 0 100 100" preserveAspectRatio="none" role="img"
           aria-label="White's winning chances over the game"></svg>
         <div class="coach" data-id="coach">${bubbleHtml}</div>
-        <p data-id="find"></p>
+        <p data-id="find" title="An estimate from the model behind the bots, asked as players rated 1000, 1800 and 2600."></p>
         <p data-id="line"></p>
         <p data-id="opening"></p>
         <div class="steps">
@@ -201,13 +201,12 @@ export function mountReview(
   /** Shows the line Stockfish expects from here, if the board hasn't moved on. */
   async function showLine() {
     const at = fen
-    const found = await (trying ? live.evaluate(at) : lookAt(current + 1))
+    const found = await (trying ? live.evaluate(at) : lookAt(better ? current : current + 1))
     if (closed || at !== fen || retry) return
     const line = lineSan(at, found.pv ?? [])
-    el('line').textContent = line.length && !(lines.on && detailed()) ? `Best line: ${line.join(' ')}` : ''
-    if (!trying) return
-    setBar(blackToMove(at) ? -found.cp : found.cp)
-    ground.setAutoShapes(found.best ? [{ orig: square(found.best, 0), dest: square(found.best, 2), brush: 'green' }] : [])
+    el('line').textContent = line.length && !(lines.on && detailed()) ? `${better ? 'Better' : 'Best'} line: ${line.join(' ')}` : ''
+    if (trying || better) setBar(blackToMove(at) ? -found.cp : found.cp)
+    if (trying) ground.setAutoShapes(found.best ? [{ orig: square(found.best, 0), dest: square(found.best, 2), brush: 'green' }] : [])
   }
 
   /** The side that was you: 0 moved first. Undefined for other people's games. */
@@ -260,7 +259,7 @@ export function mountReview(
   /** The board has left the game, so what was said about the place in it goes. */
   function aside() {
     better = false
-    el('where').textContent = ''
+    el('where').textContent = el('find').textContent = ''
     el('better').textContent = 'Show better move'
     ;(el('better') as HTMLButtonElement).disabled = true
   }
@@ -284,11 +283,7 @@ export function mountReview(
     el('status').textContent = `${san} was better than ${move.san}`
     el('better').textContent = 'Back to the move'
     el('line').textContent = ''
-    void lookAt(i).then((found) => {
-      if (closed || !better || current !== i) return
-      const line = lineSan(positions[i], found.pv ?? [])
-      if (line.length) el('line').textContent = `Better line: ${line.join(' ')}`
-    }, lost)
+    void showLine().catch(lost)
   }
 
   /** The next move worth stopping at, going round to the start. Without any, the first move. */
@@ -422,7 +417,7 @@ export function mountReview(
 
   /** How many people would have found the best move here. It comes with the game ratings. */
   function showFind() {
-    const chances = current >= 0 && !retry ? finds[current] : undefined
+    const chances = current >= 0 && !retry && !trying ? finds[current] : undefined
     const san = chances && lineSan(positions[current], [results[current].bestUci])[0]
     el('find').textContent = san ? findable(san, chances) : ''
   }
