@@ -8,7 +8,7 @@ import { chart } from '../screens'
 import { GOAL } from '../plan/plan'
 import { did } from '../plan/store'
 import { trained } from '../today/store'
-import { choose, daily, FRESH, run, score, solveDaily, themeName, type Puzzle, type Saved } from './puzzles'
+import { choose, daily, FRESH, run, score, solveDaily, themeGroups, themeName, type Puzzle, type Saved } from './puzzles'
 import { createRush, LENGTHS } from './rush'
 import { createSolver } from './solver'
 import { allPuzzles, readPuzzles, writePuzzles } from './store'
@@ -36,11 +36,12 @@ export function mountPuzzles(root: HTMLElement) {
           <button data-id="hint">Hint</button>
           <button data-id="answer">Show answer</button>
         </div>
+        <button data-id="again" hidden>Try again</button>
         <button class="primary" data-id="next" hidden>Next puzzle</button>
       </div>
     </div>`
   const el = <T extends HTMLElement = HTMLElement>(id: string) => root.querySelector<T>(`[data-id="${id}"]`)!
-  const [hint, reveal, next, themes] = [el<HTMLButtonElement>('hint'), el<HTMLButtonElement>('answer'), el<HTMLButtonElement>('next'), el<HTMLSelectElement>('theme')]
+  const [hint, reveal, again, next, themes] = [el<HTMLButtonElement>('hint'), el<HTMLButtonElement>('answer'), el<HTMLButtonElement>('again'), el<HTMLButtonElement>('next'), el<HTMLSelectElement>('theme')]
   let all: Puzzle[] = []
   let saved: Saved = FRESH
   let mode: Mode = MODES.find((m) => m === getPref('puzzles')) ?? 'Rated'
@@ -111,8 +112,10 @@ export function mountPuzzles(root: HTMLElement) {
       else verdict(missed ? `Solved, with help or a second try.${elo}` : `Solved!${elo}`, 'good')
       el('about').textContent = [`Rated ${p.rating}.`, p.themes.map(themeName).join(', ')].join(' ')
       hint.disabled = reveal.disabled = true
-      next.hidden = mode === 'Daily'
-      if (!next.hidden) next.focus()
+      el('tools').hidden = true // they do nothing now
+      again.hidden = !(mode === 'Daily' && shown)
+      next.hidden = false
+      ;(again.hidden ? next : again).focus()
     },
   })
 
@@ -124,11 +127,11 @@ export function mountPuzzles(root: HTMLElement) {
     el('race').hidden = true
     el('tools').hidden = mode === 'Rush'
     el('lengths').hidden = mode !== 'Rush'
-    next.textContent = mode === 'Rush' ? 'Start' : 'Next puzzle'
+    next.textContent = mode === 'Rush' ? 'Start' : mode === 'Daily' ? 'More puzzles' : 'Next puzzle'
     given = onBoard = undefined
     missed = false
     verdict('')
-    next.hidden = true
+    next.hidden = again.hidden = true
     hint.disabled = reveal.disabled = true
     themes.hidden = mode !== 'Themes'
     paint()
@@ -159,7 +162,12 @@ export function mountPuzzles(root: HTMLElement) {
     hint.disabled = reveal.disabled = true
     solver.show()
   })
-  next.addEventListener('click', () => (mode === 'Rush' ? rush.start() : deal()))
+  again.addEventListener('click', deal)
+  next.addEventListener('click', () => {
+    if (mode === 'Rush') rush.start()
+    else if (mode === 'Daily') root.querySelector<HTMLInputElement>('[name=puzzles][value=Rated]')!.click() // there is only one a day
+    else deal()
+  })
   for (const box of root.querySelectorAll<HTMLInputElement>('[name=length]')) {
     box.checked = box.value === (getPref('rush') ?? '3 min')
     box.addEventListener('change', () => {
@@ -188,8 +196,14 @@ export function mountPuzzles(root: HTMLElement) {
       if (closed) return
       all = puzzles
       saved = found ?? FRESH
-      const names = [...new Set(all.flatMap((p) => p.themes))].map((t) => [themeName(t), t]).sort()
-      themes.append(...names.map(([name, t]) => new Option(name, t, false, t === (getPref('puzzle-theme') ?? 'fork'))))
+      for (const [title, list] of themeGroups([...new Set(all.flatMap((p) => p.themes))])) {
+        const group = document.createElement('optgroup')
+        group.label = title
+        group.append(...list.map((t) => new Option(themeName(t), t)))
+        themes.append(group)
+      }
+      themes.value = getPref('puzzle-theme') ?? 'fork'
+      if (themes.selectedIndex < 0) themes.value = 'fork'
       root.querySelectorAll<HTMLInputElement>('[name=puzzles]').forEach((box) => (box.disabled = false))
       deal()
     },
