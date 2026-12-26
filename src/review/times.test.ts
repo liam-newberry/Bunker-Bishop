@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fromPgn } from '../pgn/pgn'
-import { moveTimes, spoken, typical } from './times'
+import { clocksBefore, moveTimes, spoken, typical } from './times'
 
 const game = (moves: string, clock = '60+1') => fromPgn(`[TimeControl "${clock}"]\n[Result "*"]\n\n${moves} *`)
 
@@ -30,6 +30,18 @@ describe('move times', () => {
     expect(third('')).toEqual([0, undefined, 4000, undefined])
     expect(third(' [%emt 0:00:04]')).toEqual([0, undefined, 4000, undefined])
     expect(typical([1, undefined, 3], 1)).toBeUndefined()
+  })
+
+  it('are not guessed from a file that times only a move here and there', () => {
+    expect(moveTimes(game('1. e4 { [%emt 0:00:15] } e5 2. Nf3 Nc6 3. Bb5 a6'))).toEqual([15000, ...Array(5).fill(undefined)])
+    // Timed throughout, a zero is a quick move.
+    expect(moveTimes(game('1. e4 { [%emt 0:00:02] } e5 2. Nf3 { [%emt 0:00:00] } Nc6 3. Bb5 { [%emt 0:00:04] }'))).toEqual([2000, undefined, 0, undefined, 4000])
+  })
+
+  it('give the clock before each move, with or without the clock written down', () => {
+    expect(clocksBefore(game('1. e4 { [%emt 0:00:20] } e5 { [%emt 0:00:05] } 2. Nf3 { [%emt 0:00:30] } Nc6 3. Bb5 a6'))).toEqual([60_000, 60_000, 41_000, 56_000, 12_000, 56_000])
+    expect(clocksBefore(game('1. e4 { [%clk 0:00:50] } e5 { [%clk 0:00:58] } 2. Nf3 Nc6'))).toEqual([60_000, 60_000, 50_000, 58_000])
+    expect(clocksBefore(game('1. e4 e5 2. Nf3'))).toEqual([60_000, 60_000, 60_000])
   })
 
   it('are left out when the game does not have them', () => {

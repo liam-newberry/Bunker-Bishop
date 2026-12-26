@@ -49,7 +49,7 @@ export interface Job { done: number; total: number; stop: () => void }
 
 /** Studies these games one by one. Each is kept as soon as it is done. */
 export async function run(todo: Source[], stopped: AbortSignal, onStep: (done: number, share: number) => void): Promise<string[]> {
-  const { review, cancel } = createReview()
+  const { review, cancel } = createReview(undefined, true)
   const live = createLive()
   const problems: string[] = []
   stopped.addEventListener('abort', () => (cancel(), live.close()))

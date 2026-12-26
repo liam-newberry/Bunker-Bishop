@@ -16,6 +16,6 @@ function share(p: number) {
   return p < 0.01 ? 'almost no' : `1 in ${Math.round(1 / p)}`
 }
 
-/** "Qf2 is found by 1 in 4 beginners, 1 in 2 club players and 9 in 10 masters." Players rated 1000, 1800 and 2600. */
+/** "Estimate: 1 in 4 beginners, 1 in 2 club players and 9 in 10 masters would find Qf2." Players rated 1000, 1800 and 2600. */
 export const findable = (san: string, [low, mid, high]: number[]) =>
-  `${san} is found by ${share(low)} beginners, ${share(mid)} club players and ${share(high)} masters.`
+  `Estimate: ${share(low)} beginners, ${share(mid)} club players and ${share(high)} masters would find ${san}.`

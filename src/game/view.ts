@@ -291,7 +291,8 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
         dests: live && game.playersTurn ? (chessgroundDests(pos) as Map<Key, Key[]>) : new Map(),
       },
     })
-    if (live && game.playersTurn) ground.playPremove()
+    // A paused game would refuse it, and it would be lost. It is played once the game goes on.
+    if (live && game.playersTurn && !game.paused) ground.playPremove()
     else if (game.over) ground.cancelPremove()
     setup.hidden = !game.over
     pause.hidden = game.over || untimed() || !!game.options.rated

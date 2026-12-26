@@ -46,6 +46,16 @@ describe('labels', () => {
     expect(drop(30, { previousDrop: 20 })).toBe('blunder')
   })
 
+  it('calls every checkmate the best move, whichever the engine had in mind', () => {
+    const [fen, uci] = ['7k/5K2/6Q1/8/8/8/8/8 w - - 0 1', 'g6g7']
+    const { reviewed, before } = grade({
+      fen, uci, next: '7k/5KQ1/8/8/8/8/8/8 b - - 1 1', before: { cp: MATE, mate: 1, best: 'g6h5', pv: ['g6h5'] }, after: { cp: -MATE, best: '' },
+      inBook: false, previousDrop: 0,
+    })
+    expect(reviewed).toMatchObject({ cls: 'best', bestUci: uci, winDrop: 0 })
+    expect(before).toMatchObject({ best: uci, pv: [uci] })
+  })
+
   it('calls the only good move great, unless it just takes back', () => {
     const only = { ...quiet, isBest: true, winSecond: 30 }
     expect(classify(only)).toBe('great')

@@ -148,7 +148,7 @@ const note = async (name: string | undefined, game: GameRecord, reviewed: Review
 }
 
 // Finished games are reviewed quietly, one at a time, so the filter knows about them.
-const background = createReview()
+const background = createReview(undefined, true)
 let checking: Promise<unknown> = Promise.resolve()
 let busy: string | undefined // the game being reviewed quietly
 let onScreen: string | undefined // the game whose review is open, which does the same work

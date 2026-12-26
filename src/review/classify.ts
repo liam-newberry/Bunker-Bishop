@@ -190,7 +190,7 @@ function forced(pos: Chess): boolean {
   return pos.isCheck() && choices(pos) <= 3
 }
 
-function deliversMate(pos: Chess, move: NormalMove) {
+export function deliversMate(pos: Chess, move: NormalMove) {
   const next = pos.clone()
   next.play(move)
   return next.isCheckmate()
@@ -216,13 +216,13 @@ export function classify(m: MoveFacts): MoveClass {
   const plain = without !== undefined && without < (gave >= 5 ? 92 : 80) && drop <= 3 && m.winAfter >= 45 && (lost >= 2 || (gave >= 3 && poisoned(m)))
   const mating = deliversMate(m.pos, m.move)
   if ((plain || mates) && !mating && !m.unverified) return 'brilliant'
+  if (mating) return 'best' // whichever mate the engine had in mind
   // The only move that keeps the position, other than taking back.
-  // Delivering a mate is just the best move.
   if (m.isBest && drop < 5 && !m.recapture && !obvious(m) && !forced(m.pos) && m.winAfter >= 40 && m.winAfter < 99 &&
       m.winSecond !== undefined && m.winSecond < 80 && m.winBefore - m.winSecond >= 10) return 'great'
   // A short forced mate let go while still winning. A long one is hard to see and costs nothing,
   // and if the win itself went with it, the rules below say how bad that was.
-  if (m.mateBefore && m.mateBefore <= FAR && !m.isBest && !mating && !(m.mateAfter && m.mateAfter > 0) && m.winAfter >= 85) return 'miss'
+  if (m.mateBefore && m.mateBefore <= FAR && !m.isBest && !(m.mateAfter && m.mateAfter > 0) && m.winAfter >= 85) return 'miss'
   // The opponent slipped and this let them off, without becoming worse.
   if (drop >= 10 && m.previousDrop >= 10 && m.winBefore >= 65 && m.winAfter >= 40) return 'miss'
   // A swing between two lost, or two won, positions hardly matters.
