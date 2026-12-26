@@ -3,4 +3,11 @@
   background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(-45deg, transparent 50%, var(--muted) 50%); background-size: 5px 5px; background-position: right 15px center, right 10px center;
   border: 1px solid var(--control-line); border-radius: 10px; padding: 7px 28px 7px 11px; }
 .narrow select:hover { background-color: var(--hover); border-color: var(--muted); }
-.narrow span { margin-left: auto; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.find { display: flex; gap: 8px; }
+.find .search { flex: 1; min-width: 0; }
+.find button { white-space: nowrap; }
+.find button.on { color: var(--gold-ink); border-color: var(--gold-ink); }
+.filters { display: grid; gap: 12px; margin-top: 12px; padding: 14px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+.filters p { margin: 0; }
+.filters .ticks { display: flex; flex-wrap: wrap; gap: 10px 20px; }
+.count { margin: 12px 0 0; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }

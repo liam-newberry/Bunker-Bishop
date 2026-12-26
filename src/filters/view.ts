@@ -1,4 +1,4 @@
-// The three menus above the saved-games list.
+// The three menus behind Filter on the saved-games list, and the count of games.
 import { ANY, bots, RESULTS, SORTS, type Entry, type Filter } from './filters'
 import './filters.css'
 
@@ -23,10 +23,11 @@ export function filterMenus(entries: Entry[], changed: () => void) {
   menu('result', 'Result', RESULTS)
   menu('bot', 'Opponent', [['any', 'Any bot'], ...played.map((elo) => [elo, `Bot ${elo}`])])
   menu('sort', 'Order', SORTS)
-  const count = document.createElement('span')
-  row.append(count)
+  const count = document.createElement('p')
+  count.className = 'count'
   return {
     row,
+    counter: count,
     /** Says how many of the games are listed. */
     count: (shown: number) => (count.textContent = shown === entries.length ? `${shown} ${shown === 1 ? 'game' : 'games'}` : `${shown} of ${entries.length} games`),
   }
