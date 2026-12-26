@@ -368,7 +368,7 @@ export function mountExplore(root: HTMLElement, importPgn: () => void, mine: Min
     const found = mine.at(side, fen)
     const total = found.reduce((sum, t) => sum + games(t), 0)
     el('mine-note').textContent = reading || (
-      !mine.size ? 'Play a few games, or add your username under Online games, to see what you usually play.'
+      !mine.size ? 'Play a few games, or add your username in My games, Online games, to see what you usually play.'
       : !found.length ? 'None of your games got here.'
       : `${yours ? 'You played' : 'They played'}, in ${total} ${total === 1 ? 'game' : 'games'}: won, drew, lost.`)
     el('mine-moves').replaceChildren(

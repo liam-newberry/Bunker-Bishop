@@ -33,7 +33,7 @@ export function renderPlan(page: HTMLElement, plan: Plan | undefined, checked: n
             .join('')}</ul>
           ${steps.every((s) => s.done) ? '<p class="quiet">All done. A new plan comes on Monday.</p>' : ''}`
       })()
-    : `<h3>Your plan this week</h3><p class="quiet">Check ${NEEDED} of your games on the Improve screen, and a plan made from your own mistakes appears here.${checked ? ` ${checked} checked so far.` : ''}</p>`
+    : `<h3>Your plan this week</h3><p class="quiet">Check ${NEEDED} of your games in My games, Improve, and a plan made from your own mistakes appears here.${checked ? ` ${checked} checked so far.` : ''}</p>`
   section.addEventListener('click', (event) => {
     const step = (event.target as HTMLElement).dataset.step
     if (step) open(step as Step)
