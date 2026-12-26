@@ -29,6 +29,12 @@ describe('gameRatings', () => {
     expect(rate(BEGINNER, EXPERT, { first: 'b' })).toEqual(rate(BEGINNER, EXPERT))
   })
 
+  it('follows the scale of the site the game is from', () => {
+    const at = (scale: Scale) => rate(BEGINNER, EXPERT, { scale })
+    expect(at('chesscom').white).toBeLessThan(at(undefined).white!)
+    expect(at('chesscom').black).toBeGreaterThan(at('chesscom').white!)
+  })
+
   it('counts the time spent when the game says it, and not without a clock', () => {
     const at = (time?: number[], baseMs = 300_000) => rate(MIDDLE, MIDDLE, { time, baseMs }).white!
     expect(at([0.15, 0.18, 0.21])).toBeGreaterThan(at([0.21, 0.18, 0.15]))
