@@ -109,6 +109,7 @@ function pack(dmg, app, version, file) {
 }
 
 function main() {
+  if (process.argv[2] === '--check') return checkKey(), void checkProject() // for release.mjs, before the long build
   need(process.argv[3], "Usage: node scripts/sign-update.mjs <path to the finished DMG> <text file saying what's new>")
   const [dmg, news] = process.argv.slice(2).map((path) => resolve(path))
   need(existsSync(news) && readFileSync(news, 'utf8').trim(), `There is nothing in ${news}.`)
