@@ -5,3 +5,7 @@ src-tauri/gen/*
 !src-tauri/gen/android/
 public/maia3/
 public/stockfish/
+# The update key lives outside the project (see RELEASING.md). This is only a safety net.
+*.key
+*.key.pub
+.bunker-bishop/
