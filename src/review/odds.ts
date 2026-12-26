@@ -1,5 +1,5 @@
 import { createBot } from '../bot/bot'
-import type { GameRecord } from '../types'
+import type { GameRecord, ReviewedMove } from '../types'
 import { thought } from '../bot/encode'
 import { LEVELS, type Odds } from './rating'
 import { moveTimes } from './times'
@@ -10,7 +10,7 @@ const WORKERS = 2
 export function createOdds() {
   let bots: ReturnType<typeof createBot>[] = []
   return {
-    async of(game: GameRecord): Promise<Odds[]> {
+    async of(game: GameRecord, reviewed: ReviewedMove[] = []): Promise<Odds[]> {
       const { moves, timeControl } = game
       const spent = timeControl.baseMs ? moveTimes(game) : undefined
       bots = Array.from({ length: WORKERS }, createBot)
@@ -23,10 +23,12 @@ export function createOdds() {
           // Some games have a clock setting but no times.
           const clock = timeControl.baseMs ? { ...timeControl, leftMs: moves[i - 2]?.clockMs || timeControl.baseMs } : undefined
           const ms = spent?.[i]
-          odds[i] = { move: [], ...(ms !== undefined && { time: [] }) }
+          const best = reviewed[i]?.bestUci
+          odds[i] = { move: [], ...(best && { best: [] }), ...(ms !== undefined && { time: [] }) }
           for (const elo of LEVELS) {
             const { probabilities, times } = await bot.move(fenBefore, elo, elo, before, clock)
             odds[i].move.push(probabilities[uci] ?? 0)
+            if (best) odds[i].best!.push(probabilities[best] ?? 0)
             if (ms !== undefined) odds[i].time!.push(thought(times ?? [], ms))
           }
         }

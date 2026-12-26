@@ -1,5 +1,6 @@
 // The rating a side played like in one game. No DOM, no engine.
 import type { GameRecord, ReviewedMove } from '../types'
+import { findsOf, type Finds } from './finds'
 import nets from './rating.json'
 
 /** Moves past the opening that a guess needs. */
@@ -15,13 +16,16 @@ const OPENING = 8
 /** Where in the clues the clock is. */
 const CLOCK = 10
 
-export type Ratings = Record<'white' | 'black', number | undefined>
+export type Ratings = Record<'white' | 'black', number | undefined> & { finds?: Finds }
 
 /** The site whose ratings to follow. Games from anywhere else, and against the bots, follow Lichess, as the bots do. */
 export type Scale = 'chesscom' | undefined
 
-/** For each move, how likely players at each of LEVELS were to choose it, and to think about it that long if the game says how long. */
-export interface Odds { move: number[]; time?: number[] }
+/**
+ * For each move, how likely players at each of LEVELS were to choose it, and to think about it that long if the game
+ * says how long. `best` is how likely they were to choose Stockfish's move.
+ */
+export interface Odds { move: number[]; time?: number[]; best?: number[] }
 
 /** A few weighted sums of the clues, bent by tanh. `chesscom` turns the answer into a Chess.com rating. */
 export interface Net { mean: number[]; spread: number[]; hidden: number[][]; bend: number[]; out: number[]; direct: number[]; base: number; chesscom: number[] }
@@ -76,5 +80,5 @@ export function gameRatings(game: GameRecord, reviewed: ReviewedMove[], odds: Od
     const rating = run(timed ? nets.timed : nets.untimed, clues(mine.map((i) => odds[i].move), drops.length ? drops : [0], seconds, timed ? times : undefined), scale)
     return Math.min(3000, Math.max(100, Math.round(rating / 50) * 50))
   }
-  return { white: rate('white'), black: rate('black') }
+  return { white: rate('white'), black: rate('black'), finds: findsOf(reviewed, odds) }
 }

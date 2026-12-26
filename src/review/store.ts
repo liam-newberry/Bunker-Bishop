@@ -2,7 +2,7 @@
 import { getPref } from '../prefs'
 import type { Evidenced } from './analyse'
 import type { Evaluation } from './engine'
-import type { Ratings, Scale } from './rating'
+import { LEVELS, type Ratings, type Scale } from './rating'
 import type { GameRecord, MoveClass, ReviewedMove } from '../types'
 
 /** Raise this when grading changes, so old results are worked out again. */
@@ -41,10 +41,11 @@ export const packRatings = (game: GameRecord, reviewed: ReviewedMove[], ratings:
 /** The saved ratings, or nothing if they are damaged, old or about another game. */
 export function unpackRatings(text: string, game: GameRecord, reviewed: ReviewedMove[], scale?: Scale): Ratings | undefined {
   try {
-    const { white, black, ...about } = JSON.parse(text)
+    const { white, black, finds, ...about } = JSON.parse(text)
     const { white: _w, black: _b, ...wanted } = JSON.parse(packRatings(game, reviewed, { white: 0, black: 0 }, scale))
     const fine = [white, black].every((n) => n === undefined || isNumber(n))
-    if (fine && JSON.stringify(about) === JSON.stringify(wanted)) return { white, black }
+    const known = finds && Object.values(finds).every((f) => Array.isArray(f) && f.length === LEVELS.length && f.every(isNumber))
+    if (fine && JSON.stringify(about) === JSON.stringify(wanted)) return { white, black, ...(known && { finds }) }
   } catch {
     // Damaged: worked out again.
   }
