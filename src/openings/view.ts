@@ -52,7 +52,7 @@ export function mountOpenings(root: HTMLElement, mine: Mine, analyse: () => void
         ${due ? `<button class="primary" data-id="review">Review ${plural(due)}</button>` : ''}
         <section data-id="strays" hidden><h3>Where you leave your lines</h3><p class="quiet">From your own games. Another move can be fine too, but these are not the ones you are learning.</p><ul></ul></section>
         <h3>Your own lines</h3>
-        <p class="quiet">${own.length ? 'Drilled just like the others.' : 'Play your line on the Analysis board, then press Save as opening line. It is drilled here just like the others.'} <button data-id="analyse">Open Analysis</button></p>
+        <p class="quiet">${own.length ? 'Drilled just like the others.' : 'Play your line on the Analysis board, then press More tools and Save as opening line. It is drilled here just like the others.'} <button data-id="analyse">Open Analysis</button></p>
         <ul class="own" data-id="own"></ul>
         ${(['white', 'black'] as const).map((side) => `<h3>Play as ${side === 'white' ? 'White' : 'Black'}</h3><div class="grid">${OPENINGS.filter((o) => o.side === side).map(card).join('')}</div>`).join('')}
       </div>`

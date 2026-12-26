@@ -43,7 +43,6 @@ nav [data-id='more'] { display: none; }
   .opening:empty { display: none; }
 
   .tile { padding: 11px 9px; }
-  .explore .import { order: 1; }
   .tournament .next { flex-wrap: wrap; }
   .tournament .next button { width: 100%; }
   .tournament .bracket { grid-template-columns: repeat(3, minmax(150px, 1fr)); overflow-x: auto; }
