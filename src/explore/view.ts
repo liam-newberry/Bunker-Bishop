@@ -72,7 +72,7 @@ export function mountExplore(root: HTMLElement, importPgn: () => void, mine: Min
             <button data-id="flip">Flip board</button>
             <button data-id="first">Go to the start</button>
             <button data-id="reset"></button>
-            <button data-id="cut" title="Takes out the move on the board and all that follow it"></button>
+            <button class="risky" data-id="cut" title="Takes out the move on the board and all that follow it"></button>
             <button data-id="as-line">Save as opening line…</button>
           </div>
           <form data-id="paste">
@@ -282,6 +282,7 @@ export function mountExplore(root: HTMLElement, importPgn: () => void, mine: Min
           if (!whole) el('problem').textContent = 'Only the first moves of this board could be read. The saved one is unchanged.'
         })
         bin.textContent = 'Delete'
+        bin.className = 'risky'
         bin.addEventListener('click', () => {
           if (bin.textContent === 'Delete') return void (bin.textContent = 'Sure?')
           if (editing === board.name) editing = undefined

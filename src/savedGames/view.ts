@@ -4,7 +4,8 @@ import { ANY, pick } from '../filters/filters'
 import { filter, filterMenus } from '../filters/view'
 import { listGames, setMark, settled, summaries, type Listed, type Mark } from '../library'
 import { icon } from '../review/icons'
-import { mySide, outcome, recent, timeLabel, titleOf } from '../saved'
+import { faceOf } from '../characters/faces'
+import { botOf, mySide, outcome, recent, timeLabel, titleOf } from '../saved'
 import { PLAY_BUTTON } from '../screens'
 import type { GameRecord } from '../types'
 
@@ -156,6 +157,11 @@ export async function mountSaved(root: HTMLElement, { onScreen, attempt, marks, 
       const turns = Math.ceil(moves.length / 2)
       const info = details[entry.name]
       const button = document.createElement('button')
+      const portrait = faceOf(botOf(entry.game)?.name)
+      const picture = part('span', name[0], 'avatar')
+      picture.setAttribute('aria-hidden', 'true')
+      if (portrait) picture.innerHTML = portrait // our own drawing
+      button.append(picture)
       const meta = [mine && (mine === 'white' ? 'As White' : 'As Black'), timeLabel(timeControl), `${turns} ${turns === 1 ? 'move' : 'moves'}`, shortDate(date)]
       const head = part('span', '', 'head')
       head.append(part('b', name))

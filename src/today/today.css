@@ -18,7 +18,7 @@
 .today .tasks button { min-width: 112px; }
 .today .mark { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: var(--raised); color: var(--muted); }
 .today .done .mark { background: var(--gold); color: var(--on-gold); }
-.today .mark svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.today .mark svg:not(.face) { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .today .week { grid-template-columns: repeat(4, 1fr); }
 .today .week .tile:first-child { background: var(--card); border-color: var(--line); }
 .today .week .tile:first-child b { color: var(--text); }

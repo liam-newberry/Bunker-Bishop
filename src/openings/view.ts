@@ -107,6 +107,7 @@ export function mountOpenings(root: HTMLElement, mine: Mine, analyse: () => void
     const [name, note] = [field('Name', saved.name, 60), field('Why you play it', saved.note, 200)]
     name.required = true
     const [save, stop, bin] = [make('button', 'Save'), make('button', 'Cancel'), make('button', 'Delete line')]
+    bin.className = 'risky'
     stop.type = bin.type = 'button'
     const problem = make('p', '')
     problem.className = 'problem'

@@ -1,4 +1,5 @@
 // The Today screen: what to do now, your streak, and the week so far. Our own words and numbers only, so safe as HTML.
+import { faceOf } from '../characters/faces'
 import type { Try } from '../puzzles/puzzles'
 import { outcome } from '../saved'
 import { calendar, dayOf, longest, streak, tasks, type Found, type Task } from './today'
@@ -31,7 +32,8 @@ export function renderToday(root: HTMLElement, found: Found & { days: Set<number
   // Before you have done anything there is no streak or week to show.
   const begun = found.days.size > 0
   const next = list.findIndex((t) => !t.done)
-  const item = (t: Task) => `<li${t.done ? ' class="done"' : ''}><span class="mark">${drawing(t.done ? TICK : ICON[t.id])}</span><div><b>${t.name}</b><p data-about="${t.id}"></p></div><button data-task="${t.id}">${t.button}</button></li>`
+  const waiting = faceOf(found.unfinished)
+  const item = (t: Task) => `<li${t.done ? ' class="done"' : ''}>${t.id === 'play' && waiting ? `<span class="mark">${waiting}</span>` : `<span class="mark">${drawing(t.done ? TICK : ICON[t.id])}</span>`}<div><b>${t.name}</b><p data-about="${t.id}"></p></div><button data-task="${t.id}">${t.button}</button></li>`
   root.innerHTML = `
     <div class="page today">
       <div><h2>Today</h2><p class="quiet">${heading}</p></div>

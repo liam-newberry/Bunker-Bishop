@@ -106,6 +106,7 @@ body[data-mode='Light'] :is(.review, .graph) .blunder { color: #b3141b; }
 /* Keep coaching stable while reclaiming space for the report. */
 .report .status { min-height: 1.3em; }
 .report .coach .bubble { min-height: 4.2em; max-height: 4.2em; overflow-y: auto; font-size: 13px; line-height: 1.4; padding: 7px 9px; scrollbar-width: thin; }
+@media (max-width: 767px) { .report .coach .bubble { max-height: none; } } /* there the page scrolls, not the bubble */
 .report p[data-id='line'], .report p[data-id='opening'] { min-height: 1.4em; }
 .report p[data-id='line']:empty, .report p[data-id='opening']:empty { display: none; }
 .report .phasegrid { display: grid; grid-template-columns: 2.5em repeat(var(--n, 4), minmax(0, 1fr)); gap: 5px 2px; align-items: center; text-align: center; margin-top: 6px; }
