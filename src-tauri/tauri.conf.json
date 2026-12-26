@@ -27,7 +27,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDkyQTM0ODk0RkRBNjIzNDEKUldSQkk2YjlsRWlqa2tCOHo2b0dIY3lid241TWhESDlESU1ISFd0YnZUbXBKZXlZdG45SXNCOGQK",
       "requireSignedVersion": true,
       "endpoints": ["https://github.com/liam-newberry/Bunker-Bishop/releases/latest/download/latest.json"]
     }

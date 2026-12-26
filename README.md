@@ -16,7 +16,7 @@ You need a Mac with an Apple chip (M1 or newer) and macOS 14 or later.
 1. Get the `.dmg` from [Releases](https://github.com/liam-newberry/Bunker-Bishop/releases).
 2. Open it and drag Bunker Bishop to Applications.
 
-To update, do the same with the newer file. Your games and progress are kept.
+Versions after 0.2.0 update from inside the app: click **Update ready** when it appears, or turn on automatic updates in Settings. From 0.2.0 or older, do the steps above once with the newer file. Your games and progress are kept either way.
 
 ## Found a bug?
 
