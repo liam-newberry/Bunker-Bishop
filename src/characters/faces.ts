@@ -61,4 +61,7 @@ export const FACES: Record<string, string> = {
 }
 
 /** A bot's face as SVG. Our own drawing, so safe as HTML. */
+/** The portrait of the named bot in a game, or nothing. */
+export const faceOf = (name: string | undefined) => (name && Object.hasOwn(FACES, name) ? face(name) : undefined)
+
 export const face = (name: string) => `<svg class="face" viewBox="0 0 48 48" aria-hidden="true">${FACES[name] ?? ''}</svg>`

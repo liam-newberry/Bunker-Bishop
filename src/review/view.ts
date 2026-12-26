@@ -30,6 +30,8 @@ import { phaseGrades } from './phases'
 import { mountTimes } from './timesView'
 import { solves } from './retry'
 import { createReview } from './review'
+import { faceOf } from '../characters/faces'
+import { botOf, mySide as sideOf, titleOf } from '../saved'
 import { chosenDepth } from './store'
 import './review.css'
 
@@ -102,6 +104,12 @@ export function mountReview(
   // textContent: these names come from files.
   el('white-bottom').textContent = game.white
   el('black-top').textContent = game.black
+  const portrait = faceOf(botOf(game)?.name)
+  if (portrait) {
+    const theirs = el(sideOf(game) === 'white' ? 'black-top' : 'white-bottom')
+    theirs.textContent = titleOf(game)
+    theirs.closest('.player')!.querySelector('.avatar')!.innerHTML = portrait // our own drawing
+  }
   const { review, cancel } = createReview(() => depth)
   const live = createLive()
   const odds = createOdds()
