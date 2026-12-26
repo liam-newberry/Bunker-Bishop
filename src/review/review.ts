@@ -3,7 +3,7 @@ import { analyse } from './analyse'
 import { createStockfish, type Engine } from './engine'
 import { DEPTHS } from './store'
 
-/** Each takes about 700 MB while a review runs, so no more than two. */
+/** Each takes about 400 MB while a review runs, so no more than two. */
 const engineCount = () => Math.min(2, Math.max(1, Math.floor((navigator.hardwareConcurrency || 2) / 2)))
 
 /** How much further the second look goes. */
