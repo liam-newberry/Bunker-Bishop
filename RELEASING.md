@@ -26,25 +26,25 @@ Never run this again once an app with the public half is out: a new key cannot u
 
 ## Each release
 
-1. Raise the version in `package.json`, `package-lock.json`, `tauri.conf.json`, `Cargo.toml` and `Cargo.lock`. It must be a higher number each time: `0.2.0` to `0.2.1` or `0.3.0`. A new `-beta` name alone is not seen as newer. Merge it to main.
-2. `npm test` and `npm run build` pass.
-3. Build the DMG, sign it with the Developer ID, have Apple notarize it, and staple it.
-4. Write what's new in a short plain text file. People see it in the app.
-5. The owner runs this in a terminal and types the password:
+1. Raise the version in `package.json`, `package-lock.json`, `tauri.conf.json`, `Cargo.toml` and `Cargo.lock`. It must be a higher number each time: `0.3.0` to `0.3.1` for a fix, or `0.4.0`. A `-beta` name is refused.
+2. Say what's new in `releases/<version>.md`, a few short lines starting with `- `. People see it in the app and on GitHub.
+3. Merge both to main.
+4. The owner runs this in a terminal, in an up to date copy of main, with the Mac unlocked:
 
    ```bash
-   node scripts/sign-update.mjs <path to the DMG> <path to the text file>
+   npm run release
    ```
 
-   It checks the key's place, permissions and password, the version, that the code is on main, Apple's signature, and that the stamp matches the public half in the app. Then it writes `latest.json`.
-6. Make a **draft** release tagged `v` and the version, such as `v0.3.0`, with nothing after it. Upload the DMG, the `.app.tar.gz` and `latest.json`.
-7. The owner publishes it with **Set as the latest release** on and **Set as a pre-release** off. GitHub hides pre-releases from the address the app uses, so nobody would be offered the update.
-8. Open the previous version and update it from inside the app. If that fails, turn on "pre-release" for the new release: that takes the offer back. Apps that already downloaded it ask again before installing, but one that is offline then still installs it.
+It tests and builds, gets Apple's approval, asks for the key's password, uploads a draft and checks it. Then it asks whether to publish, and checks that the app finds the new version. If it stops, fix the cause and run it again: it carries on from there. The files are kept in `~/Bunker Bishop releases`.
 
-   Version 0.2.0 has no updater, so for the first release with one, open a test build with a lower version number and the same updater settings instead.
+The password is asked for by `scripts/sign-update.mjs`, which runs only after the build. The build gets no `TAURI_` settings, so no build tool is handed the key.
+
+Publishing by hand from the draft also works, with **Set as the latest release** on and **Set as a pre-release** off. GitHub hides pre-releases from the address the app uses, so nobody would be offered the update.
+
+Now and then, open the previous version and update it from inside the app.
 
 ## If something goes wrong
 
 - **Key or password lost:** restore the backup. With no backup, make a new key; everyone must download the next version by hand.
 - **Key leaked, or maybe leaked:** treat it as leaked even if it was deleted, because git and GitHub keep old copies. Change the GitHub password and check the releases for files we did not upload. Make a new key. Sign one last update with the **old** key that carries the **new** public half, then never use the old key again. Tell users.
-- **A bad update went out:** apps do not go back to an older version, so publish a fixed one with a higher number.
+- **A bad update went out:** turn on "pre-release" for it, or run `gh release edit v<version> --prerelease`. That takes the offer back. Apps that already downloaded it ask again before installing, but one that is offline then still installs it. Apps do not go back to an older version, so publish a fixed one with a higher number.
