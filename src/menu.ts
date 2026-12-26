@@ -1,7 +1,7 @@
 // The Mac menu bar. It only presses the same buttons and settings the window has.
 import { CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu } from '@tauri-apps/api/menu'
 import { getCurrentWindow } from '@tauri-apps/api/window'
-import { closeDown } from './closing'
+import { leave } from './closing'
 import { getPref, setPref } from './prefs'
 import { applySettings, CHOICES, showGuide } from './screens'
 import { setVolume, volume } from './sound'
@@ -62,7 +62,7 @@ export async function installMenu({ open, press, changed }: MenuActions) {
         item('Settings…', () => open('settings'), 'CmdOrCtrl+,'), line(),
         system('Hide', 'Hide Bunker Bishop'), system('HideOthers'), system('ShowAll'), line(),
         // Not the system's own, which stops the app before the last writes are done.
-        MenuItem.new({ text: 'Quit Bunker Bishop', accelerator: 'CmdOrCtrl+Q', action: () => void closeDown().then(() => getCurrentWindow().destroy()) }),
+        MenuItem.new({ text: 'Quit Bunker Bishop', accelerator: 'CmdOrCtrl+Q', action: () => void leave(() => getCurrentWindow().destroy()) }),
       ]),
       submenu('File', [
         item('New Game', () => press('newgame'), 'CmdOrCtrl+N'),

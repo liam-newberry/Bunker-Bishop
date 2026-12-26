@@ -9,7 +9,7 @@ import { fromPgn, toPgn } from './pgn/pgn'
 import { mountGame } from './game/view'
 import { adopt, deleteGame, exportGame, fileOf, flush, keepRatings, keepReview, listGames, marked, newestGame, openGame, readGame, savedRatings, savedReview, saveGame, setMark, setSummary, settled, summaries, type Listed, type Mark } from './library'
 import { afterGames } from './afterGames'
-import { closeDown, onClosing } from './closing'
+import { leave as leaveApp, onClosing } from './closing'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { getPref, setPref } from './prefs'
 import { botOf, mySide, summarise } from './saved'
@@ -243,7 +243,7 @@ function review(game: GameRecord, name = fileOf(game), key = name && `bot:${name
         await keepReview(game, reviewed, depth)
         await note(name, game, reviewed)
         void checkAwards()
-        if (key && depth > DEPTHS.Normal) await restudy(key, game, reviewed)
+        if (key) await restudy(key, game, reviewed)
       }),
     (depth) => savedReview(game, depth),
     // Kept only to save time, so a failure doesn't matter.
@@ -437,8 +437,9 @@ function settings() {
   renderSettings(other)
   if (android) return
   const [left, right] = other.querySelectorAll<HTMLElement>('.settings .column')
-  mountUpdates(left)
-  mountBackup(right)
+  // Both start the app again, which would interrupt a game.
+  mountUpdates(left, () => !!play.current())
+  mountBackup(right, () => !!play.current())
 }
 
 function practiceTheme(theme: string) {
@@ -682,7 +683,7 @@ el('play').addEventListener('click', () => (say(''), show('game')))
 other.addEventListener('click', (event) => (event.target as HTMLElement).closest('[data-go]') && el('play').click())
 const match = mountMatch(app.querySelector('[data-id="setup"]')!, estimate)
 // The last moves, results and clocks get to the disk before the window goes.
-void (async () => getCurrentWindow().onCloseRequested(async () => closeDown()))().catch(() => {}) // no window outside the app
+void (async () => getCurrentWindow().onCloseRequested((event) => (event.preventDefault(), void leaveApp(() => getCurrentWindow().destroy()))))().catch(() => {}) // no window outside the app
 const slider = el('volume') as HTMLInputElement
 slider.value = String(volume)
 slider.addEventListener('input', () => setVolume(Number(slider.value)))

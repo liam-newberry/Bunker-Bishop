@@ -10,7 +10,7 @@ import './updates.css'
 
 const why = (error: unknown) => (error instanceof Error ? error.message : String(error)).replace(/\.+$/, '')
 
-const updates = createUpdates(() => check({ timeout: 20_000 }), today, () => document.dispatchEvent(new Event('update')))
+const updates = createUpdates((timeout) => check({ timeout }), today, () => document.dispatchEvent(new Event('update')))
 
 /** Looks for an update and shows the button while there is one. It hides during a game: see updates.css. */
 export function installUpdates(button: HTMLElement) {
@@ -81,7 +81,8 @@ function offer() {
   box.showModal()
 }
 
-export function mountUpdates(root: HTMLElement) {
+/** `playing` says whether a game is on. */
+export function mountUpdates(root: HTMLElement, playing: () => boolean) {
   const card = document.createElement('section')
   card.className = 'card updates'
   card.innerHTML = `
@@ -114,8 +115,9 @@ export function mountUpdates(root: HTMLElement) {
     say('Checking…')
     try {
       const update = await updates.check()
-      say(update ? `Version ${update.version} is ready.` : `You have the newest version, ${version}.`)
-      if (update && card.isConnected) offer()
+      const wait = !!update && playing() // a restart would interrupt the game
+      say(!update ? `You have the newest version, ${version}.` : `Version ${update.version} is ready.${wait ? ' Finish your game first.' : ''}`)
+      if (update && !wait && card.isConnected) offer()
     } catch {
       say('Could not check. Are you online?')
     }

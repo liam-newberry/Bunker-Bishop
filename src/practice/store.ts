@@ -7,7 +7,16 @@ const FILE = 'improve/practice.json'
 const at = { baseDir: BaseDirectory.AppData }
 
 let writes: Promise<unknown> = Promise.resolve()
-onClosing(() => writes)
+let owed: Parameters<typeof keepAnswer>[] = [] // answers not on disk yet
+/** One at a time, so none replaces another. Answers that could not be saved go along with the next. */
+const save = () =>
+  (writes = writes.catch(() => {}).then(async () => {
+    const mine = [...owed]
+    if (!mine.length) return
+    await write(mine.reduce((all, answer) => record(all, ...answer), await read()))
+    owed = owed.slice(mine.length)
+  }))
+onClosing(save)
 
 /** Waits for what is being written, so a quick return can't see older progress. */
 export const readProgress = async () => (await writes.catch(() => {}), read())
@@ -23,11 +32,10 @@ async function read(): Promise<Progress> {
   }
 }
 
-/** Adds one answer to the progress on disk, one at a time, so none replaces another. */
-export function keepAnswer(id: string, unaided: boolean, day: number) {
-  const next = writes.catch(() => {}).then(async () => write(record(await read(), id, unaided, day)))
-  writes = next
-  return next
+/** Adds one answer to the progress on disk. */
+export function keepAnswer(id: string, unaided: boolean, day: number): Promise<unknown> {
+  owed.push([id, unaided, day])
+  return save()
 }
 
 async function write(progress: Progress) {

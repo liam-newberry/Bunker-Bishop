@@ -56,3 +56,14 @@ it('tries a failed result again at once when the app closes', async () => {
   await files.settled()
   expect(disk).toMatchObject({ game: true, data: { result: 1 } })
 })
+it('says when a link could not be written, and tries again when asked', async () => {
+  let full = true
+  const files = afterGames<Data>(async () => {}, async () => {
+    if (full) throw new Error('full')
+  }, (data) => !!data.link)
+  files.write({ result: 0, link: true }).catch(() => {})
+  await expect(files.linked()).rejects.toThrow('full')
+  await expect(files.linked()).rejects.toThrow('full')
+  full = false
+  await files.linked()
+})

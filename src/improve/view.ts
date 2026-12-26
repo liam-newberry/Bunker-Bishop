@@ -96,7 +96,7 @@ export function mountImprove(root: HTMLElement): () => void {
       <div data-id="report"></div>
     </div>`
   const el = <T extends HTMLElement>(id: string) => root.querySelector<T>(`[data-id="${id}"]`)!
-  const todo = () => all.filter((s) => !book[s.key]).slice(0, BATCH)
+  const todo = () => all.filter((s) => !book[s.key] || book[s.key].old).slice(0, BATCH)
 
   redraw = () => {
     if (left || closePractice) return

@@ -1,5 +1,6 @@
 // Everything the app keeps, in one file, and putting it back. No DOM.
 import { BaseDirectory, exists, mkdir, readDir, readTextFile, remove, rename, writeTextFile } from '@tauri-apps/plugin-fs'
+import { fromPgn } from '../pgn/pgn'
 
 const at = { baseDir: BaseDirectory.AppData }
 /** A restore is written here whole, then carried out when the app starts, before anything else reads or writes. */
@@ -8,8 +9,10 @@ const NEXT = 'restore.json'
 const BEFORE = 'before-restore.json'
 const DIRS = ['games', 'reviews', 'improve', 'online']
 /** The only files a backup may hold, so a strange one can't write anywhere else. */
-const OURS = /^(games\/[\w-][\w.-]*\.pgn|((reviews|improve|online)\/)?[\w-][\w.-]*\.json)$/
+const OURS = /^(games\/[\w-][\w.-]*\.pgn|(reviews|improve|online)\/[\w-][\w.-]*\.json|[a-z][a-z-]*\.json)$/
 const ours = (path: string) => OURS.test(path) && path !== NEXT && path !== BEFORE
+/** On most disks, names that differ only in capitals are the same file. */
+const plain = (path: string) => path.toLowerCase()
 
 export interface Backup {
   app: 'Bunker Bishop'
@@ -19,13 +22,16 @@ export interface Backup {
   settings: Record<string, string>
 }
 
-/** Does something for each, a few at a time: thousands at once would hold up the app. */
+/** Does something for each, a few at a time: thousands at once would hold up the app. After a failure it starts no more,
+ *  and only throws once nothing is under way. */
 async function each<T>(all: T[], work: (one: T) => Promise<unknown>) {
   let next = 0
+  const errors: unknown[] = []
   const worker = async () => {
-    while (next < all.length) await work(all[next++])
+    while (next < all.length && !errors.length) await work(all[next++]).catch((error) => errors.push(error))
   }
   await Promise.all(Array.from({ length: 32 }, worker))
+  if (errors.length) throw errors[0]
 }
 
 async function listFiles() {
@@ -54,9 +60,21 @@ export function parse(text: string): Backup {
   }
   if (found?.app !== 'Bunker Bishop' || !texts(found.files) || !texts(found.settings)) throw new Error('that is not a Bunker Bishop backup, or it is damaged')
   if (found.version !== 1) throw new Error('that backup was made by a newer version of Bunker Bishop. Update the app first')
-  if (!Object.keys(found.files).every(ours)) throw new Error('that backup holds files that are not from Bunker Bishop')
+  const paths = Object.keys(found.files)
+  if (!paths.every(ours) || new Set(paths.map(plain)).size < paths.length) throw new Error('that backup holds files that are not from Bunker Bishop')
   return found
 }
+
+/** Files in it that can't be read. Not a reason to refuse it: they may have been so before, and the rest is still good. */
+export const damaged = ({ files }: Backup) =>
+  Object.entries(files).flatMap(([path, text]) => {
+    try {
+      path.endsWith('.pgn') ? fromPgn(text) : JSON.parse(text)
+      return []
+    } catch {
+      return [path]
+    }
+  })
 
 export const gamesIn = ({ files }: Backup) => Object.keys(files).filter((path) => path.startsWith('games/')).length
 
@@ -86,7 +104,8 @@ export async function carryOut() {
   const { files, settings } = parse(await readTextFile(NEXT, at))
   for (const dir of DIRS) await mkdir(dir, { ...at, recursive: true })
   await each(Object.entries(files), ([path, text]) => put(path, text))
-  await each((await listFiles()).filter((path) => !(path in files)), (path) => remove(path, at))
+  const kept = new Set(Object.keys(files).map(plain))
+  await each((await listFiles()).filter((path) => !kept.has(plain(path))), (path) => remove(path, at))
   localStorage.clear()
   for (const [key, value] of Object.entries(settings)) localStorage.setItem(key, value)
   await remove(NEXT, at)

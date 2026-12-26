@@ -2,13 +2,14 @@
 import { ask, open, save } from '@tauri-apps/plugin-dialog'
 import { readTextFile, writeTextFile } from '@tauri-apps/plugin-fs'
 import { finishUp } from '../closing'
-import { carryOut, collect, gamesIn, giveUp, parse, prepare, previous, waiting, type Backup } from './backup'
+import { carryOut, collect, damaged, gamesIn, giveUp, parse, prepare, previous, waiting, type Backup } from './backup'
 
 const FILTERS = [{ name: 'Bunker Bishop backup', extensions: ['json'] }]
 const count = (n: number) => `${n.toLocaleString()} ${n === 1 ? 'game' : 'games'}`
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
-export function mountBackup(root: HTMLElement) {
+/** `playing` says whether a game is on. */
+export function mountBackup(root: HTMLElement, playing: () => boolean) {
   const box = document.createElement('section')
   box.className = 'card backup'
   box.innerHTML = `
@@ -40,8 +41,14 @@ export function mountBackup(root: HTMLElement) {
   const settle = async () => {
     if (!(await finishUp(20_000))) throw new Error('your latest progress could not be saved first. The disk may be full')
   }
+  /** The app starts again to restore, which would interrupt a game. */
+  const free = () => {
+    if (playing()) throw new Error('finish or resign your current game first')
+  }
   async function replace(backup: Backup, question: string) {
-    if (!(await ask(question, { title: 'Restore', kind: 'warning', okLabel: 'Restore', cancelLabel: 'Cancel' }))) return
+    const bad = damaged(backup)
+    const warning = bad.length ? `\n\nWarning: ${bad.length === 1 ? 'one file in it is' : `${bad.length} files in it are`} damaged and can’t be read (${bad.slice(0, 3).join(', ')}${bad.length > 3 ? '…' : ''}).` : ''
+    if (!(await ask(question + warning, { title: 'Restore', kind: 'warning', okLabel: 'Restore', cancelLabel: 'Cancel' }))) return
     say('Restoring…')
     await settle()
     await prepare(backup)
@@ -59,12 +66,14 @@ export function mountBackup(root: HTMLElement) {
     say(`Backed up, with ${count(gamesIn(backup))}.`)
   })
   on('restore', 'Could not restore', async () => {
+    free()
     const path = await open({ filters: FILTERS, multiple: false, directory: false })
     if (!path) return
     const backup = parse(await readTextFile(path))
     await replace(backup, `Go back to this backup from ${backup.made}, with ${count(gamesIn(backup))}? It replaces everything in the app now. You can undo this in Settings.`)
   })
   on('undo-restore', 'Could not undo', async () => {
+    free()
     const backup = await previous()
     if (backup) await replace(backup, `Go back to how things were before the last restore, on ${backup.made}, with ${count(gamesIn(backup))}? It replaces everything in the app now.`)
   })

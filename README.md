@@ -22,7 +22,7 @@ Versions after 0.2.0 update from inside the app: click **Update ready** when it 
 
 [Open an issue](https://github.com/liam-newberry/Bunker-Bishop/issues). Say what you did, what happened, and the version shown under About. Copying the moves from the review helps too.
 
-Known limits: no Windows, Linux or Intel Mac version yet, and the app does not update itself.
+Known limits: no Windows, Linux or Intel Mac version yet.
 
 ## Build it yourself
 

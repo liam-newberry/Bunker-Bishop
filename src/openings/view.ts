@@ -89,6 +89,9 @@ export function mountOpenings(root: HTMLElement, mine: Mine, analyse: () => void
         const bin = make('button', 'Delete')
         bin.addEventListener('click', () => {
           if (bin.textContent === 'Delete') return void (bin.textContent = 'Sure?')
+          // One at a time: a second one would bring this one back.
+          const bins = root.querySelectorAll<HTMLButtonElement>('[data-id=own] li > button:last-child')
+          bins.forEach((b) => (b.disabled = true))
           const left = own.filter((o) => o !== saved)
           ownFile.write(left).then(
             () => {
@@ -96,7 +99,10 @@ export function mountOpenings(root: HTMLElement, mine: Mine, analyse: () => void
               use(left)
               if (root.querySelector('[data-id=own]')) list()
             },
-            () => closed || (bin.textContent = 'Could not delete'),
+            () => {
+              bins.forEach((b) => (b.disabled = false))
+              bin.textContent = 'Could not delete'
+            },
           )
         })
         item.append(open, bin)
