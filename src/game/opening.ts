@@ -2,9 +2,9 @@
 import data from '../review/book.json'
 import type { GameRecord } from '../types'
 
-const book = data as Record<string, string>
+export const book = data as Record<string, string>
 /** The book knows positions without their move counters. */
-const key = (fen: string) => fen.split(' ').slice(0, 4).join(' ')
+export const key = (fen: string) => fen.split(' ').slice(0, 4).join(' ')
 
 /** The last named opening among the first `shown` moves. `now` is the position after all of them. */
 export function openingName(moves: GameRecord['moves'], shown: number, now: string): string {
