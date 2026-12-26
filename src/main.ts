@@ -35,6 +35,7 @@ import { known } from './improve/lessons'
 import { restudy, sources } from './improve/study'
 import { readBook } from './improve/store'
 import { LINES, state as lineState } from './openings/lines'
+import { ownFile, ownLines } from './openings/own'
 import { backfill, endedOn, readDays, readEnds, trained } from './today/store'
 import { renderToday } from './today/view'
 import { confetti } from './effects/effects'
@@ -512,8 +513,8 @@ async function daily() {
   const or = <T>(what: Promise<T>, instead: T) => what.catch(() => instead)
   await settled()
   const listing = listGames()
-  const [games, days, solved, book, went, lines, mine, ends] = await Promise.all([
-    listing, or(readDays(), new Set<number>()), or(readPuzzles(), undefined), or(readBook(), {}), or(readProgress(), {}), or(openingsFile.read(), undefined), or(sources(listing), []), or(readEnds(), {} as Record<string, string>),
+  const [games, days, solved, book, went, lines, mine, ends, own] = await Promise.all([
+    listing, or(readDays(), new Set<number>()), or(readPuzzles(), undefined), or(readBook(), {}), or(readProgress(), {}), or(openingsFile.read(), undefined), or(sources(listing), []), or(readEnds(), {} as Record<string, string>), or(ownFile.read(), undefined),
   ])
   if (here !== screen) return
   if (!play.playingRated()) await rated.refresh().catch(() => {}) // it says who is waiting
@@ -531,7 +532,7 @@ async function daily() {
     .catch((error) => (say(`Could not open your plan: ${error instanceof Error ? error.message : error}`), null))
   if (here !== screen) return
   const mistakes = puzzles(checked)
-  const states = LINES.map((line) => lineState(line, lines ?? {}, day))
+  const states = [...LINES, ...ownLines(own ?? [])].map((line) => lineState(line, lines ?? {}, day))
   renderToday(
     other,
     {
@@ -588,7 +589,7 @@ function openings() {
   mark('openings')
   const body = document.createElement('div')
   other.append(body)
-  leave = mountOpenings(body)
+  leave = mountOpenings(body, ownMoves, explore)
 }
 el('openings').addEventListener('click', () => (say(''), openings()))
 

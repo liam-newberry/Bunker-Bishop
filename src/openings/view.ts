@@ -1,4 +1,5 @@
 // The Openings screen: pick one, read what it is for, be shown each line, then play it from memory.
+import { games, type Mine } from '../explore/mine'
 import { jsonFile } from '../jsonFile'
 import { today, type Progress } from '../practice/puzzles'
 import '../practice/practice.css'
@@ -8,6 +9,7 @@ import '../review/review.css'
 import { mountGuide, written } from './guide'
 import { answered, choose, LINES, spot, state, yours, type Line, type State } from './lines'
 import { OPENINGS, type Opening } from './openings'
+import { OWN, ownFile, ownLines, strays, type Own } from './own'
 import { trained } from '../today/store'
 import './openings.css'
 
@@ -17,9 +19,13 @@ export const openingsFile = jsonFile<Progress>('openings.json', 'openings', (sav
 const SAID: Record<State, string> = { new: 'New', due: 'To review', learned: '✓ Learned', resting: 'Started' }
 const plural = (n: number) => `${n} line${n === 1 ? '' : 's'}`
 
-/** Call the returned function before removing it. */
-export function mountOpenings(root: HTMLElement) {
+const STRAYS = 5 // shown at most
+
+/** `analyse` opens the Analysis board. Call the returned function before removing it. */
+export function mountOpenings(root: HTMLElement, mine: Mine, analyse: () => void) {
   let progress: Progress = {}
+  let own: Own[] = []
+  let all: Line[] = LINES // with your own
   let closed = false
   let closeTrainer: (() => void) | undefined
   const count = (lines: Line[], wanted: string) => lines.filter((l) => state(l, progress, today()) === wanted).length
@@ -27,7 +33,7 @@ export function mountOpenings(root: HTMLElement) {
   function list() {
     closeTrainer?.()
     closeTrainer = undefined
-    const due = count(LINES, 'due')
+    const due = count(all, 'due')
     const card = (o: Opening) => {
       const lines = LINES.filter((l) => l.opening === o)
       const [waiting, fresh, learned] = ['due', 'new', 'learned'].map((s) => count(lines, s))
@@ -44,11 +50,78 @@ export function mountOpenings(root: HTMLElement) {
         <h2>Openings</h2>
         <p class="quiet">Pick one to see its goal, its variations, and why each move works. Then you play it from memory. It comes back later, right when you might forget it.</p>
         ${due ? `<button class="primary" data-id="review">Review ${plural(due)}</button>` : ''}
+        <section data-id="strays" hidden><h3>Where you leave your lines</h3><p class="quiet">From your own games. Another move can be fine too, but these are not the ones you are learning.</p><ul></ul></section>
+        <h3>Your own lines</h3>
+        <p class="quiet">${own.length ? 'Drilled just like the others.' : 'Play your line on the Analysis board, then press Save as opening line. It is drilled here just like the others.'} <button data-id="analyse">Open Analysis</button></p>
+        <ul class="own" data-id="own"></ul>
         ${(['white', 'black'] as const).map((side) => `<h3>Play as ${side === 'white' ? 'White' : 'Black'}</h3><div class="grid">${OPENINGS.filter((o) => o.side === side).map(card).join('')}</div>`).join('')}
       </div>`
     root.querySelector('[data-id=review]')?.addEventListener('click', () => train())
     for (const button of root.querySelectorAll<HTMLElement>('[data-opening]'))
       button.addEventListener('click', () => guide(OPENINGS.find((o) => o.id === button.dataset.opening)!))
+    root.querySelector('[data-id=analyse]')!.addEventListener('click', analyse)
+    drawOwn()
+    drawStrays()
+  }
+
+  const make = <K extends keyof HTMLElementTagNameMap>(tag: K, text: string) => Object.assign(document.createElement(tag), { textContent: text })
+
+  /** Names and notes are typed by you, so as text. */
+  function drawOwn() {
+    root.querySelector('[data-id=own]')!.replaceChildren(
+      ...own.map((saved) => {
+        const item = document.createElement('li')
+        const line = all.find((l) => l.alt === saved.id && l.opening === OWN[saved.side])
+        const open = document.createElement('button')
+        open.className = 'variation'
+        open.disabled = !line
+        open.append(
+          make('strong', saved.name),
+          make('small', line ? `As ${saved.side === 'white' ? 'White' : 'Black'} · ${SAID[state(line, progress, today())]}` : 'Can’t be read'),
+          make('span', line ? written(line.moves) : saved.moves),
+        )
+        open.addEventListener('click', () => train(line!.opening, line))
+        const bin = make('button', 'Delete')
+        bin.addEventListener('click', () => {
+          if (bin.textContent === 'Delete') return void (bin.textContent = 'Sure?')
+          const left = own.filter((o) => o !== saved)
+          ownFile.write(left).then(
+            () => {
+              if (closed) return
+              use(left)
+              if (root.querySelector('[data-id=own]')) list()
+            },
+            () => closed || (bin.textContent = 'Could not delete'),
+          )
+        })
+        item.append(open, bin)
+        return item
+      }),
+    )
+  }
+
+  function drawStrays() {
+    const section = root.querySelector<HTMLElement>('[data-id=strays]')
+    if (!section) return // another page is open
+    // The lines you know: your own, and those you have begun.
+    const found = strays(all.filter((l) => l.opening.id === 'own' || state(l, progress, today()) !== 'new'), mine.at).slice(0, STRAYS)
+    section.hidden = !found.length
+    section.querySelector('ul')!.replaceChildren(
+      ...found.map(({ line, step, played }) => {
+        const n = games(played)
+        const item = document.createElement('li')
+        const text = make('p', `After ${written(line.moves.slice(0, step))}, you played ${played.san} in ${n} ${n === 1 ? 'game' : 'games'}. ${line.name} plays ${line.moves[step].san}.`)
+        const button = make('button', 'Practice')
+        button.addEventListener('click', () => train(line.opening, line))
+        item.append(text, button)
+        return item
+      }),
+    )
+  }
+
+  function use(saved: Own[]) {
+    own = saved
+    all = [...LINES, ...ownLines(saved)]
   }
 
   function guide(opening: Opening) {
@@ -71,7 +144,7 @@ export function mountOpenings(root: HTMLElement) {
       <div class="review practice puzzles trainer">
         <div class="column" data-id="host"></div>
         <div class="panel report">
-          <button data-id="leave">‹ ${opening?.name ?? 'All openings'}</button>
+          <button data-id="leave">‹ ${opening && opening.id !== 'own' ? opening.name : 'All openings'}</button>
           <div><small data-id="opening"></small><h3 data-id="name"></h3></div>
           <p data-id="line"></p>
           <p data-id="played" class="played"></p>
@@ -87,7 +160,7 @@ export function mountOpenings(root: HTMLElement) {
       </div>`
     const el = <T extends HTMLElement = HTMLElement>(id: string) => root.querySelector<T>(`[data-id="${id}"]`)!
     const [show, next, again] = ['show', 'next', 'again'].map((id) => el<HTMLButtonElement>(id))
-    const pool = LINES.filter((l) => !opening || l.opening === opening)
+    const pool = all.filter((l) => !opening || l.opening === opening)
     let line: Line
     let teaching = false // showing the moves, before you play them from memory
     let missed = new Set<number>() // moves you needed help with this time
@@ -154,7 +227,7 @@ export function mountOpenings(root: HTMLElement) {
         } else {
           el('ask').textContent = 'Line complete!'
           verdict('Every move from memory.', 'good')
-          const left = count(LINES, 'due')
+          const left = count(all, 'due')
           if (opening || left) offer('Next line', () => deal(line))
           else {
             el('about').textContent = 'Nothing else to review today.'
@@ -197,7 +270,7 @@ export function mountOpenings(root: HTMLElement) {
     })
     next.addEventListener('click', () => then())
     again.addEventListener('click', () => start(line, true))
-    const leave = () => (opening ? guide(opening) : list())
+    const leave = () => (opening && opening.id !== 'own' ? guide(opening) : list())
     el('leave').addEventListener('click', leave)
     closeTrainer = solver.close
     if (first) start(first, state(first, progress, today()) === 'new')
@@ -205,11 +278,13 @@ export function mountOpenings(root: HTMLElement) {
   }
 
   root.innerHTML = '<p>Loading…</p>'
-  openingsFile.read().then(
-    (saved) => {
+  Promise.all([openingsFile.read(), ownFile.read()]).then(
+    ([saved, lines]) => {
       if (closed) return
       progress = saved ?? {}
+      use(lines ?? [])
       list()
+      mine.load().then(() => closed || drawStrays(), () => {}) // without your games, the rest still works
     },
     (error) => closed || (root.firstElementChild!.textContent = `Could not open your openings: ${error instanceof Error ? error.message : error}`),
   )
