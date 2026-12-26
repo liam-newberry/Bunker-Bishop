@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest'
 import type { Clock } from '../bot/encode'
 import { Game } from './game'
-import { handSpeed, modelElo, pressureElo } from './human'
+import { handSpeed, modelElo, pressureElo, resigns } from './human'
 
 const five = { baseMs: 300_000, incrementMs: 0 }
 
@@ -61,4 +61,40 @@ it('takes a moment without a clock too, but never long', () => {
     game.close()
     vi.useRealTimers()
   })
+})
+
+it('resigns about as often as people do, and hardly to someone short of time', () => {
+  expect([0.5, 0.94, 0.95, 0.98].map((losing) => resigns(losing, 60_000))).toEqual([0, 0, 0.09, 0.18])
+  expect(resigns(0.99, 10_000)).toBeCloseTo(0.06)
+})
+
+it('gives up a lost position in rated games only', async () => {
+  vi.useFakeTimers()
+  vi.spyOn(Math, 'random').mockReturnValue(0.01)
+  const files = [...'abcdefgh']
+  const mine = [...files.map((f) => `${f}2${f}3`), ...files.map((f) => `${f}3${f}4`)]
+  const theirs = [...files.map((f) => `${f}7${f}6`), ...files.map((f) => `${f}6${f}5`)]
+  const play = async (over: object, calmly = 0.99) => {
+    let turn = 0
+    const bot = {
+      load: async () => {},
+      move: async (_fen: string, _elo: number, _player: number, _before?: string[], clock?: Clock) => {
+        const asksAgain = turn >= 10 && clock?.leftMs === five.baseMs
+        return { uci: theirs[asksAgain ? 0 : turn++], probabilities: { a: 1, b: 0 }, losing: asksAgain ? calmly : 0.99 }
+      },
+    }
+    const game = new Game({ playerColor: 'white', playerElo: 1500, botElo: 1500, timeControl: five, ...over }, bot, () => {}, () => {})
+    for (const uci of mine.slice(0, 11)) {
+      game.playerMove(uci)
+      await vi.advanceTimersByTimeAsync(400)
+    }
+    game.close()
+    return [game.record.result, game.reason, game.record.moves.length]
+  }
+  const rated = { name: 'Sam', rating: 1500 }
+  expect(await play({ rated })).toEqual(['1-0', 'resignation', 21])
+  expect(await play({})).toEqual(['*', '', 22])
+  expect(await play({ rated }, 0.5)).toEqual(['*', '', 22]) // only its clock is lost
+  vi.restoreAllMocks()
+  vi.useRealTimers()
 })
