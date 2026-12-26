@@ -10,7 +10,8 @@ import type { Board } from './boards'
 const book = data as Record<string, string>
 const key = (fen: string) => fen.split(' ').slice(0, 4).join(' ')
 
-export interface Step { fen: string; uci?: string; san?: string }
+/** `next` holds the moves tried from here: the main one first, then the side lines. */
+export interface Step { fen: string; uci?: string; san?: string; next: Step[] }
 
 export const position = (fen: string) => Chess.fromSetup(parseFen(fen).unwrap()).unwrap()
 
@@ -23,9 +24,29 @@ export function readFen(text: string): string {
   return makeFen(pos.value.toSetup())
 }
 
-/** One line of moves. Going back and playing something else replaces what followed. */
+/** From this step to the end of its line. */
+export function onward(step: Step): Step[] {
+  const line = [step]
+  while (line.at(-1)!.next.length) line.push(line.at(-1)!.next[0])
+  return line
+}
+
+/** Every line from the start to its end, the main one first. */
+function allLines(root: Step): string[][] {
+  const lines: string[][] = []
+  const waiting: Step[][] = [[root]]
+  while (waiting.length) {
+    const path = waiting.pop()!
+    const { next } = path.at(-1)!
+    if (!next.length) lines.push(path.slice(1).map((s) => s.uci!))
+    for (const step of [...next].reverse()) waiting.push([...path, step])
+  }
+  return lines
+}
+
+/** A line of moves on screen, `steps`, and the others tried. Going back and playing something else begins a side line. */
 export function createTree(start = INITIAL_FEN) {
-  let steps: Step[] = [{ fen: start }]
+  let steps: Step[] = [{ fen: start, next: [] }]
   let at = 0
   return {
     get steps() { return steps },
@@ -40,27 +61,49 @@ export function createTree(start = INITIAL_FEN) {
       if (!pos.isLegal(move)) return false
       const san = makeSanAndPlay(pos, move)
       const fen = makeFen(pos.toSetup())
-      // The same move again just steps forward and keeps the rest.
-      if (steps[at + 1]?.fen !== fen) steps = [...steps.slice(0, at + 1), { fen, uci, san }]
+      // The same move again just steps forward.
+      if (steps[at + 1]?.fen !== fen) {
+        const { next } = steps[at]
+        let step = next.find((s) => s.fen === fen)
+        if (!step) next.push((step = { fen, uci, san, next: [] }))
+        steps = [...steps.slice(0, at + 1), ...onward(step)]
+      }
       at++
       return true
     },
+    /** Puts the last of these steps on screen, whichever line it is in. */
+    show(path: Step[]) {
+      steps = [...path.slice(0, -1), ...onward(path.at(-1)!)]
+      at = path.length - 1
+    },
+    /** Takes out the move on screen and all that follows it. */
+    cut() {
+      if (!at) return
+      const { next } = steps[at - 1]
+      next.splice(next.indexOf(steps[at]), 1)
+      this.show(steps.slice(0, at))
+    },
     go(to: number) { at = Math.max(0, Math.min(steps.length - 1, to)) },
     reset(fen = INITIAL_FEN) {
-      steps = [{ fen }]
+      steps = [{ fen, next: [] }]
       at = 0
     },
     /** All of it, to be kept. */
     get board(): Board {
-      return { start: steps[0].fen, moves: steps.slice(1).map((s) => s.uci!), at }
+      const lines = allLines(steps[0])
+      return { start: steps[0].fen, moves: steps.slice(1).map((s) => s.uci!), at, ...(lines.length > 1 && { lines }) }
     },
     /** Puts a kept board back. Stops at a move that doesn't fit, and throws if the start doesn't.
      *  Says whether all of it came back. */
-    open({ start, moves, at: shown }: Board): boolean {
+    open({ start, moves, at: shown, lines = [] }: Board): boolean {
       this.reset(readFen(start))
-      for (const uci of moves) if (!this.play(uci)) break
+      let whole = true
+      for (const line of [...lines, moves]) {
+        at = 0
+        if (!line.every((uci) => this.play(uci))) whole = false
+      }
       this.go(shown)
-      return steps.length === moves.length + 1
+      return whole
     },
     /** The last named opening reached on the way here. */
     get opening() {

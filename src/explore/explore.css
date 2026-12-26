@@ -9,6 +9,11 @@
 .explore form { display: grid; gap: 4px; }
 .explore form label { display: grid; gap: 6px; color: var(--muted); font-size: 12px; font-weight: 600; }
 .explore form input { min-width: 0; padding: 8px 10px; color: var(--text); background: var(--inset); border: 1px solid var(--control-line); border-radius: 8px; font: 11.5px ui-monospace, Menlo, monospace; }
+.explore .moves .side-line { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 1px 4px; padding: 3px 6px; font-size: 12.5px; background: var(--raised); border-radius: 6px; }
+.explore .moves .side-line button { padding: 1px 4px; font-size: inherit; }
+.explore .moves .side-line span { color: var(--muted); white-space: nowrap; }
+.explore .moves > span { padding-left: 8px; color: var(--muted); }
+.explore [data-id='cut'] { padding: 5px 10px; font-size: 12.5px; }
 .explore form .tools { border-top: 0; }
 .explore .problem { color: var(--error); font-size: 12.5px; }
 .explore .mine { display: grid; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
@@ -21,7 +26,7 @@
 .explore .mine li button:hover:enabled { background: var(--raised); }
 .explore .mine li span { color: var(--muted); text-align: right; font-size: 12.5px; }
 .explore .mine li i { height: 9px; border-radius: 5px; background: linear-gradient(90deg, #4caf50 var(--won), #8b8b8b var(--won) var(--drawn), #e5534b var(--drawn)); }
-.explore .report .moves { flex-basis: 70px; min-height: 70px; }
+.explore .report .moves { flex-basis: 130px; min-height: 130px; }
 .boards { width: min(460px, 90vw); padding: 20px 24px; }
 .boards h2 { margin: 0 0 14px; }
 .boards form[data-id='save'] { display: flex; gap: 10px; align-items: end; }
