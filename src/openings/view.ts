@@ -34,6 +34,11 @@ export function mountOpenings(root: HTMLElement, mine: Mine, analyse: () => void
     closeTrainer?.()
     closeTrainer = undefined
     const due = count(all, 'due')
+    // Nothing to review: go on with an opening you have begun, or begin the next one.
+    const fresh = (o: Opening) => LINES.filter((l) => l.opening === o && state(l, progress, today()) === 'new').length
+    const size = (o: Opening) => LINES.filter((l) => l.opening === o).length
+    const begun = OPENINGS.find((o) => fresh(o) && fresh(o) < size(o))
+    const onto = begun ?? OPENINGS.find(fresh)
     const card = (o: Opening) => {
       const lines = LINES.filter((l) => l.opening === o)
       const [waiting, fresh, learned] = ['due', 'new', 'learned'].map((s) => count(lines, s))
@@ -49,10 +54,10 @@ export function mountOpenings(root: HTMLElement, mine: Mine, analyse: () => void
       <div class="page openings">
         <h2>Openings</h2>
         <p class="quiet">Pick one to see its goal, its variations, and why each move works. Then you play it from memory. It comes back later, right when you might forget it.</p>
-        ${due ? `<button class="primary" data-id="review">Review ${plural(due)}</button>` : ''}
+        ${due ? `<button class="primary" data-id="review">Review ${plural(due)}</button>` : onto ? `<button class="primary" data-id="onto" data-opening="${onto.id}">${begun ? 'Continue' : 'Start'}: ${onto.name}</button>` : ''}
         <section data-id="strays" hidden><h3>Where you leave your lines</h3><p class="quiet">From your own games. Another move can be fine too, but these are not the ones you are learning.</p><ul></ul></section>
         <h3>Your own lines</h3>
-        <p class="quiet">${own.length ? 'Drilled just like the others.' : 'Play your line on the Analysis board, then press More tools and Save as opening line. It is drilled here just like the others.'} <button data-id="analyse">Open Analysis</button></p>
+        <p class="quiet">${own.length ? 'Drilled just like the others.' : 'In Analysis, play a line and press Save as opening line, under More tools.'} <button data-id="analyse">Open Analysis</button></p>
         <ul class="own" data-id="own"></ul>
         ${(['white', 'black'] as const).map((side) => `<h3>Play as ${side === 'white' ? 'White' : 'Black'}</h3><div class="grid">${OPENINGS.filter((o) => o.side === side).map(card).join('')}</div>`).join('')}
       </div>`

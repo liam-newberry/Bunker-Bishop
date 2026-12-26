@@ -1,4 +1,5 @@
 // The Awards screen, and the note that pops up when you earn one.
+import { shortDate } from '../dates'
 import { getPref, setPref } from '../prefs'
 import type { Award } from './awards'
 import './awards.css'
@@ -13,7 +14,7 @@ function card(award: Award) {
   // Names and texts are ours and the rest are numbers; the date comes from a file, so it goes in as text.
   box.innerHTML = `<span class="medal">${badge(award)}</span><div><b>${award.name}</b><p>${award.about}</p><small></small></div>`
   const small = box.querySelector('small')!
-  if (done) small.textContent = award.date ? `Earned ${award.date}` : 'Earned'
+  if (done) small.textContent = award.date ? `Earned ${shortDate(award.date)}` : 'Earned'
   else if (award.goal > 1) {
     small.textContent = `${award.have} of ${award.goal}`
     small.insertAdjacentHTML('beforebegin', `<progress max="${award.goal}" value="${award.have}" aria-label="Progress"></progress>`)

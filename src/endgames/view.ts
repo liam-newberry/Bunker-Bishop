@@ -38,6 +38,7 @@ export function mountEndgames(root: HTMLElement, first?: string) {
     closeDrill?.()
     closeDrill = undefined
     const due = DRILLS.filter(isDue)
+    const onto = DRILLS.find((d) => !progress[d.id]) // nothing to review: the next one you haven't tried
     const card = (d: Drill) => {
       const at = progress[d.id]
       const said = !at ? 'Not tried yet' : isDue(d) ? '<b>Try it again</b>' : at.level >= 2 ? '✓ Learned' : at.level ? '✓ Done once' : 'Not yet on your own'
@@ -48,7 +49,7 @@ export function mountEndgames(root: HTMLElement, first?: string) {
       <div class="page openings">
         <h2>Endgames</h2>
         <p class="quiet">Play each one out against Stockfish. Do it without help on two different days and it is learned.</p>
-        ${due.length ? `<button class="primary" data-id="review">Review ${due.length} endgame${due.length === 1 ? '' : 's'}</button>` : ''}
+        ${due.length ? `<button class="primary" data-id="review">Review ${due.length} endgame${due.length === 1 ? '' : 's'}</button>` : onto ? `<button class="primary" data-id="onto" data-drill="${onto.id}">${onto === DRILLS[0] ? 'Start' : 'Next'}: ${onto.name}</button>` : ''}
         ${[...new Set(DRILLS.map((d) => d.group))].map((group) => `<h3>${group}</h3><div class="grid">${DRILLS.filter((d) => d.group === group).map(card).join('')}</div>`).join('')}
       </div>`
     root.querySelector('[data-id=review]')?.addEventListener('click', () => open(due[0], true))
