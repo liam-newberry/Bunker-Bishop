@@ -20,6 +20,9 @@ nav button[aria-current='page'] svg { color: inherit; }
   .group:not(.open) .sub { display: none; }
   .group.open > [data-group] { font-weight: 650; }
   .group.open > [data-group] svg { color: var(--gold-ink); }
+  /* A small arrow says there is more inside. */
+  [data-group]::after { content: ''; width: 5px; height: 5px; margin: 0 5px 0 auto; border: solid var(--muted); border-width: 0 1.6px 1.6px 0; transform: rotate(-45deg); transition: transform .15s; }
+  .group.open > [data-group]::after { transform: rotate(45deg) translate(-1px, -1px); }
   .sub { margin: 0 0 6px 20px; padding-left: 8px; border-left: 1px solid var(--line); }
   .sub button { padding-block: 7px; font-size: 13px; }
   .sub svg { display: none; }
@@ -48,6 +51,8 @@ h2[tabindex='-1'] { outline: none; }
 [data-id='other'] > ul li button.open { flex: 1; min-width: 0; text-align: left; padding: 9px 10px; }
 [data-id='other'] > ul li button:last-child:not(.open) { color: var(--muted); font-size: 13px; }
 [data-id='other'] > ul li button:last-child:not(.open):hover { color: var(--error); }
+button.risky { color: var(--error); }
+button.risky:hover:enabled { border-color: var(--error); }
 [data-id='other'] > ul li button svg { display: block; width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 [data-id='other'] > ul li[data-result='win'] { border-left-color: #4caf50; }
 [data-id='other'] > ul li[data-result='loss'] { border-left-color: #e5534b; }
