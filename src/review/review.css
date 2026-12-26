@@ -62,7 +62,7 @@
 .evalbar.flipped div { bottom: auto; top: 0; }
 .evalbar.flipped span { bottom: auto; top: 2px; }
 .report .coach { display: flex; flex-direction: column; gap: 5px; }
-.report [data-id='line'] { color: var(--muted); font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
+.report [data-id='line'], .report [data-id='find'] { color: var(--muted); font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
 .report p:empty { display: none; }
 .tools, .steps { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .tools { padding-top: 6px; border-top: 1px solid var(--line); }
@@ -108,7 +108,7 @@ body[data-mode='Light'] :is(.review, .graph) .blunder { color: #b3141b; }
 .report .coach .bubble { min-height: 4.2em; max-height: 4.2em; overflow-y: auto; font-size: 13px; line-height: 1.4; padding: 7px 9px; scrollbar-width: thin; }
 @media (max-width: 767px) { .report .coach .bubble { max-height: none; } } /* there the page scrolls, not the bubble */
 .report p[data-id='line'], .report p[data-id='opening'] { min-height: 1.4em; }
-.report p[data-id='line']:empty, .report p[data-id='opening']:empty { display: none; }
+.report p[data-id='find']:empty, .report p[data-id='line']:empty, .report p[data-id='opening']:empty { display: none; }
 .report .phasegrid { display: grid; grid-template-columns: 2.5em repeat(var(--n, 4), minmax(0, 1fr)); gap: 5px 2px; align-items: center; text-align: center; margin-top: 6px; }
 .report .phasegrid b { font-size: 9.5px; font-weight: 600; color: var(--muted); letter-spacing: -.2px; overflow: hidden; text-overflow: ellipsis; }
 .report .phasegrid em { font-style: normal; font-size: 11px; color: var(--muted); text-align: left; }

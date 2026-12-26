@@ -25,6 +25,7 @@ import { playMove, playSound } from '../sound'
 import { icon, iconShapes } from './icons'
 import { createOdds } from './odds'
 import { gameAccuracy } from './accuracy'
+import { findable, type Finds } from './finds'
 import { gameRatings, MIN_MOVES, type Ratings, type Scale } from './rating'
 import { phaseGrades } from './phases'
 import { mountTimes } from './timesView'
@@ -72,6 +73,7 @@ export function mountReview(
         <svg class="graph" data-id="graph" viewBox="0 0 100 100" preserveAspectRatio="none" role="img"
           aria-label="White's winning chances over the game"></svg>
         <div class="coach" data-id="coach">${bubbleHtml}</div>
+        <p data-id="find"></p>
         <p data-id="line"></p>
         <p data-id="opening"></p>
         <div class="steps">
@@ -131,6 +133,7 @@ export function mountReview(
   }
   const square = (uci: string, at: number) => uci.slice(at, at + 2) as Key
   let results: Evidenced[] = []
+  let finds: Finds = {}
   let current = -1 // the move on the board; -1 is the starting position
   const times = mountTimes(el('lines'), game, (index) => results.length && show(index))
 
@@ -367,6 +370,7 @@ export function mountReview(
     el('answer').hidden = el('skip').hidden = !retry
     el('retry').textContent = retry ? 'Stop retrying' : 'Retry mistakes'
     ;(el('follow') as HTMLButtonElement).disabled = !!retry || !results.length
+    showFind() // hidden while you look for it yourself
   }
 
   /** The mistakes worth another go: yours, or both sides' in an imported game. */
@@ -416,6 +420,13 @@ export function mountReview(
     }, 1800)
   }
 
+  /** How many people would have found the best move here. It comes with the game ratings. */
+  function showFind() {
+    const chances = current >= 0 && !retry ? finds[current] : undefined
+    const san = chances && lineSan(positions[current], [results[current].bestUci])[0]
+    el('find').textContent = san ? findable(san, chances) : ''
+  }
+
   function show(i: number) {
     const to = Math.max(-1, Math.min(results.length - 1, i))
     clearTimeout(cleanup)
@@ -460,6 +471,7 @@ export function mountReview(
     el('graph').querySelector('.cursor')?.setAttribute('x1', at)
     el('graph').querySelector('.cursor')?.setAttribute('x2', at)
     times.show(current)
+    showFind()
     const over = game.result !== '*' && current === results.length - 1
     el('where').textContent = `${move ? `After ${numbered(current)}` : 'Before the first move'} · ${over ? 'End of the game' : `${blackToMove(positions[current + 1]) ? 'Black' : 'White'} to move${next ? ' · Arrow: best move' : ''}`}`
     el('better').textContent = 'Show better move'
@@ -614,10 +626,12 @@ export function mountReview(
   async function rate(reviewed: ReviewedMove[]) {
     let found = await ratings?.saved(reviewed)
     if (!found && !closed) {
-      found = gameRatings(game, reviewed, await odds.of(game).finally(odds.close), scale)
+      found = gameRatings(game, reviewed, await odds.of(game, reviewed).finally(odds.close), scale)
       ratings?.keep(reviewed, found)
     }
     if (closed) return
+    finds = found?.finds ?? {}
+    showFind()
     const boxes = el('ratings').querySelectorAll('b')
     for (const [i, side] of (['white', 'black'] as const).entries()) boxes[i].textContent = String(found?.[side] ?? '–')
     if (found && Object.values(found).some((r) => r === undefined))
