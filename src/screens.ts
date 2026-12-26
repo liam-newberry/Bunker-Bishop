@@ -12,6 +12,7 @@ import { mainRating } from './stats/progress'
 import { progressHtml } from './stats/progressView'
 import { history, totals, type Played } from './stats/stats'
 import { ACCENTS, BOARDS, PIECE_SETS, themeCss } from './themes/themes'
+import './settings.css'
 
 /** One line: your rating after each game. */
 export const chart = (played: Played[], label = 'Your estimated rating after each game', width?: number) =>
@@ -109,37 +110,56 @@ export function applySettings() {
   }
 }
 
-/** A small color sample for a choice: the accent, or the two squares of a board. */
-function swatch(key: string, name: string) {
-  const accent = key === 'accent' && ACCENTS.find((a) => a.name === name)
-  const board = key === 'board' && BOARDS.find((b) => b.name === name)
-  if (accent) return ` class="sw" style="--sw1:${accent.color}"`
-  if (board) return ` class="sw" style="--sw1:${board.light};--sw2:${board.dark}"`
-  return ''
-}
-
 export function renderSettings(root: HTMLElement) {
-  const group = ({ key, title, options }: (typeof CHOICES)[number]) =>
-    `<fieldset class="chips"><legend>${title}</legend>${options
-      .map((v) => `<label><input type="radio" name="${key}" value="${v}"${v === document.body.dataset[key] ? ' checked' : ''} /><span${swatch(key, v)}>${v}</span></label>`)
-      .join('')}</fieldset>`
+  const choice = (key: string) => CHOICES.find((c) => c.key === key)!
+  const radio = (key: string, v: string, label: string) => `<label title="${v}"><input type="radio" name="${key}" value="${v}" aria-label="${v}"${v === document.body.dataset[key] ? ' checked' : ''} />${label}</label>`
+  const chips = (key: string) => `<fieldset class="chips"><legend>${choice(key).title}</legend>${choice(key).options.map((v) => radio(key, v, `<span>${v}</span>`)).join('')}</fieldset>`
+  /** Colors only, with the name of the chosen one beside the title. */
+  const swatches = (key: string, colors: (name: string) => string) =>
+    `<fieldset class="swatches"><legend>${choice(key).title}<b data-name="${key}">${document.body.dataset[key]}</b></legend>${choice(key).options.map((v) => radio(key, v, `<span style="${colors(v)}"></span>`)).join('')}</fieldset>`
+  const toggle = (name: string, on: boolean, label: string) => `<label><input type="checkbox" name="${name}"${on ? ' checked' : ''} /> ${label}</label>`
+  const board = (name: string) => {
+    const { light, dark } = BOARDS.find((b) => b.name === name)!
+    return `--sw1:${light};--sw2:${dark}`
+  }
   const sample = ['king white', 'queen black', 'rook white', 'bishop black', 'knight white', 'pawn black']
     .map((p) => `<span><piece class="${p}"></piece></span>`)
     .join('')
   root.innerHTML = `
     <div class="page">
       <h2>Settings</h2>
-      <div class="sample cg-wrap">${sample}</div>
-      ${CHOICES.map(group).join('')}
-      <p class="quiet">Deeper reviews judge moves better but take longer. Finished reviews are kept, so a game only waits once.</p>
-      <label><input type="checkbox" name="coords"${getPref('coords') === 'off' ? '' : ' checked'} /> Show letters and numbers on the board</label>
+      <div class="settings">
+        <section class="card">
+          <h3>Board</h3>
+          <div class="sample cg-wrap">${sample}</div>
+          ${swatches('board', board)}
+          ${chips('pieces')}
+          ${toggle('coords', getPref('coords') !== 'off', 'Letters and numbers')}
+          ${toggle('effects', document.body.dataset.effects === 'On', 'Board effects')}
+        </section>
+        <div class="column">
+          <section class="card">
+            <h3>App</h3>
+            ${chips('mode')}
+            ${swatches('accent', (name) => `--sw1:${ACCENTS.find((a) => a.name === name)!.color}`)}
+          </section>
+          <section class="card">
+            <h3>Reviews</h3>
+            ${chips('depth')}
+            <p class="quiet">Deeper reviews judge moves better but take longer.</p>
+          </section>
+        </div>
+      </div>
       <p><button data-id="guide">Show the first-time guide</button></p>
     </div>`
-  root.querySelector('.page')!.addEventListener('change', (event) => {
+  root.querySelector('.settings')!.addEventListener('change', (event) => {
     const input = event.target as HTMLInputElement
     if (input.type === 'radio') setPref(input.name, input.value)
+    else if (input.name === 'effects') setPref('effects', input.checked ? 'On' : 'Off')
     else setPref('coords', input.checked ? 'on' : 'off')
     applySettings()
+    const name = root.querySelector(`[data-name="${input.name}"]`)
+    if (name) name.textContent = input.value
     document.dispatchEvent(new Event('settings'))
   })
   root.querySelector('[data-id="guide"]')!.addEventListener('click', showGuide)

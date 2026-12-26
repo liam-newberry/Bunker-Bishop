@@ -433,7 +433,7 @@ function settings() {
   show('other')
   mark('settings')
   renderSettings(other)
-  if (!android) mountBackup(other.querySelector('.page')!)
+  if (!android) mountBackup(other.querySelector('.settings .column')!)
 }
 
 function practiceTheme(theme: string) {

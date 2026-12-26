@@ -9,13 +9,15 @@ const count = (n: number) => `${n.toLocaleString()} ${n === 1 ? 'game' : 'games'
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
 export function mountBackup(root: HTMLElement) {
-  const box = document.createElement('fieldset')
-  box.className = 'backup'
+  const box = document.createElement('section')
+  box.className = 'card backup'
   box.innerHTML = `
-    <legend>Backup</legend>
-    <p class="quiet">Puts your games, reviews, ratings, progress and settings in one file. Use it to move to another Mac, or to be safe.</p>
-    <button type="button" data-id="back-up">Back up…</button>
-    <button type="button" data-id="restore">Restore…</button>
+    <h3>Backup</h3>
+    <p class="quiet">Saves your games, reviews, ratings, progress and settings in one file, to be safe or to move to another Mac.</p>
+    <div class="pair">
+      <button type="button" data-id="back-up">Back up…</button>
+      <button type="button" data-id="restore">Restore…</button>
+    </div>
     <button type="button" data-id="undo-restore" hidden>Undo last restore</button>
     <p role="status"></p>`
   root.append(box)
