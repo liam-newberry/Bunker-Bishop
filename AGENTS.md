@@ -10,4 +10,5 @@ Offline chess app: Tauri 2 + TypeScript. Read `PLAN.md` before any work.
 - Keep credits on copied code; record it in `THIRD_PARTY_LICENSES.md`.
 - Before a pull request: `npm test` and `npm run build` pass. Say what you did not check.
 - Don't merge. Don't change repo visibility.
+- Releases follow `RELEASING.md`. Never open, print, copy or move the update key (`~/.bunker-bishop/`), or ask for its password.
 - If `cargo` is missing: `source ~/.cargo/env`.
