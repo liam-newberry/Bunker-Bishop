@@ -13,7 +13,6 @@
 .explore .moves .side-line button { padding: 1px 4px; font-size: inherit; }
 .explore .moves .side-line span { color: var(--muted); white-space: nowrap; }
 .explore .moves > span { padding-left: 8px; color: var(--muted); }
-.explore [data-id='cut'] { padding: 5px 10px; font-size: 12.5px; }
 .explore form .tools { border-top: 0; }
 .explore .problem { color: var(--error); font-size: 12.5px; }
 .explore .mine { display: grid; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }

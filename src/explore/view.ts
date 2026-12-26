@@ -43,7 +43,6 @@ export function mountExplore(root: HTMLElement, importPgn: () => void, mine: Min
         <div class="player"><span class="avatar">W</span><span class="id"><span class="name">White</span><span class="material" data-id="white-material"></span></span></div>
       </div>
       <div class="panel report">
-        <button class="import" data-id="import">Import PGN…</button>
         <p class="status" data-id="status" role="status"></p>
         <p class="opening" data-id="name"></p>
         <p data-id="line"></p>
@@ -52,24 +51,30 @@ export function mountExplore(root: HTMLElement, importPgn: () => void, mine: Min
           <button data-id="back" aria-label="Previous move">‹</button>
           <button data-id="forward" aria-label="Next move">›</button>
         </div>
-        <button data-id="cut" title="Takes out the move on the board and all that follow it"></button>
         <label class="check"><input type="checkbox" data-id="arrow" checked /> Show the best move</label>
         <section class="mine" data-id="mine">
           <div class="mine-head"><b>Your games</b><fieldset class="chips" aria-label="You play">${(['white', 'black'] as const).map((s) => `<label><input type="radio" name="side" value="${s}" /><span>${s === 'white' ? 'White' : 'Black'}</span></label>`).join('')}</fieldset></div>
           <p class="quiet" data-id="mine-note"></p>
           <ul data-id="mine-moves"></ul>
         </section>
+        <p class="problem" data-id="problem" role="alert"></p>
         <div class="tools">
           <button data-id="boards" disabled>Save or open…</button>
-          <button data-id="as-line">Save as opening line…</button>
-          <button data-id="flip">Flip board</button>
-          <button data-id="reset">Start position</button>
+          <button data-id="import">Import PGN…</button>
         </div>
-        <form data-id="paste">
-          <label>Position (FEN)<input data-id="fen" spellcheck="false" autocomplete="off" /></label>
-          <div class="tools"><button>Set up</button><button type="button" data-id="copy">Copy</button></div>
-          <p class="problem" data-id="problem" role="alert"></p>
-        </form>
+        <button data-id="toggle"></button>
+        <div class="details" data-id="details">
+          <div class="tools">
+            <button data-id="flip">Flip board</button>
+            <button data-id="reset">Start position</button>
+            <button data-id="cut" title="Takes out the move on the board and all that follow it"></button>
+            <button data-id="as-line">Save as opening line…</button>
+          </div>
+          <form data-id="paste">
+            <label>Position (FEN)<input data-id="fen" spellcheck="false" autocomplete="off" /></label>
+            <div class="tools"><button>Set up</button><button type="button" data-id="copy">Copy</button></div>
+          </form>
+        </div>
       </div>
     </div>
     <dialog class="boards" data-id="shelf">
@@ -187,7 +192,7 @@ export function mountExplore(root: HTMLElement, importPgn: () => void, mine: Min
       }
     }
     el('moves').replaceChildren(...nodes)
-    el('cut').textContent = 'Delete from this move on'
+    el('cut').textContent = 'Delete from here on'
     el<HTMLButtonElement>('cut').disabled = tree.at === 0
     el('moves').querySelector('.shown')?.scrollIntoView({ block: 'nearest' })
     drawMine()
@@ -456,6 +461,18 @@ export function mountExplore(root: HTMLElement, importPgn: () => void, mine: Min
     ground.set({ orientation: to ? 'black' : 'white' })
   }
   el('flip').addEventListener('click', () => flip())
+  function unfold(on: boolean) {
+    el('details').hidden = !on
+    el('toggle').textContent = on ? 'Fewer tools' : 'More tools'
+    el('toggle').setAttribute('aria-expanded', String(on))
+  }
+  unfold(getPref('analysis-tools') === 'on')
+  el('toggle').addEventListener('click', () => {
+    const on = !!el('details').hidden
+    unfold(on)
+    setPref('analysis-tools', on ? 'on' : 'off')
+    if (on) el('details').scrollIntoView({ block: 'nearest' })
+  })
   el('reset').addEventListener('click', () => {
     editing = undefined
     tree.reset()
