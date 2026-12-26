@@ -20,7 +20,7 @@ it('gives only reasons it can show', () => {
 it('says what a costly quiet move led to', () => {
   const fen = 'r3k2r/ppqn1ppp/1np5/6P1/4Pp1P/2N1Q2B/PPP5/2KR3R w kq - 0 16'
   const best = { cp: -46, best: 'e3f2', pv: ['e3f2'] }
-  expect(explain(fen, 'e3f3', best, { cp: 259, best: 'd7e5', pv: ['d7e5'] })).toBe('Qf2 was stronger: it moves the queen out of danger. The answer is Ne5, which attacks the queen on f3.')
+  expect(explain(fen, 'e3f3', best, { cp: 259, best: 'd7e5', pv: ['d7e5'] })).toBe('Qf2 was stronger: it moves the queen out of danger. The best answer is Ne5, which attacks the queen on f3.')
   // Nothing plain to point at: who is better now. And nothing at all after a small slip.
   expect(explain(START, 'a2a3', { cp: 30, best: 'e2e4' }, { cp: 150, best: 'a7a6' })).toBe('e4 was stronger: it takes space in the middle. Now Black is clearly better.')
   expect(explain(START, 'a2a3', { cp: 30, best: 'e2e4' }, { cp: 40, best: 'a7a6' })).toBe('e4 was stronger: it takes space in the middle.')

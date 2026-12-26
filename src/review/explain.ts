@@ -85,7 +85,7 @@ function consequence(fen: string, nextFen: string, before: Evaluation, after: Ev
   if (now - was < 80) return ''
   const reply = after.best && lineSan(nextFen, [after.best])[0]
   const does = reply && purpose(nextFen, lineOf(after))
-  if (does && PLAIN.test(does)) return `The answer is ${reply}, which ${does}.`
+  if (does && PLAIN.test(does)) return `The best answer is ${reply}, which ${does}.`
   const them = position(fen).turn === 'white' ? 'Black' : 'White'
   if (now >= 300 && was < 300) return `Now ${them} is winning.`
   if (now >= 120 && was < 120) return `Now ${them} is clearly better.`
