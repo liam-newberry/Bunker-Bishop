@@ -144,18 +144,18 @@ export function mountOnline(root: HTMLElement, open: (game: GameRecord, site: Ac
         words.append(part('b', account.user), part('small', about.filter(Boolean).join('  ·  ')))
         row.append(words)
         if (account.oldest && !account.complete) row.append(button('Get older games', () => run([account], 'older'), `Get older games of ${account.user}`))
-        row.append(
-          button('Remove', async () => {
-            if (!(await ask(`Remove ${account.user} and the ${count(mine)} downloaded here? They stay on ${SITES[account.site]}.`, { title: 'Remove account', kind: 'warning' })) || job) return
-            try {
-              await removeAccount(account)
-              say('')
-            } catch (error) {
-              say(`Could not remove the account: ${message(error)}`, true)
-            }
-            await reload()
-          }, `Remove ${account.user}`),
-        )
+        const bin = button('Remove', async () => {
+          if (!(await ask(`Remove ${account.user} and the ${count(mine)} downloaded here? They stay on ${SITES[account.site]}.`, { title: 'Remove account', kind: 'warning' })) || job) return
+          try {
+            await removeAccount(account)
+            say('')
+          } catch (error) {
+            say(`Could not remove the account: ${message(error)}`, true)
+          }
+          await reload()
+        }, `Remove ${account.user}`)
+        bin.classList.add('risky')
+        row.append(bin)
         return row
       }),
     )
