@@ -20,7 +20,7 @@ import { createLive } from '../review/live'
 import '../review/review.css'
 import { boardsFile, freeName, put, type Boards } from './boards'
 import { games, share, type Mine, type Side } from './mine'
-import { createTree, position, readFen } from './tree'
+import { createTree, onward, position, readFen, type Step } from './tree'
 import { getPref, setPref } from '../prefs'
 import './explore.css'
 
@@ -52,6 +52,7 @@ export function mountExplore(root: HTMLElement, importPgn: () => void, mine: Min
           <button data-id="back" aria-label="Previous move">‹</button>
           <button data-id="forward" aria-label="Next move">›</button>
         </div>
+        <button data-id="cut" title="Takes out the move on the board and all that follow it"></button>
         <label class="check"><input type="checkbox" data-id="arrow" checked /> Show the best move</label>
         <section class="mine" data-id="mine">
           <div class="mine-head"><b>Your games</b><fieldset class="chips" aria-label="You play">${(['white', 'black'] as const).map((s) => `<label><input type="radio" name="side" value="${s}" /><span>${s === 'white' ? 'White' : 'Black'}</span></label>`).join('')}</fieldset></div>
@@ -130,22 +131,64 @@ export function mountExplore(root: HTMLElement, importPgn: () => void, mine: Min
 
     const [, first, , , , number] = tree.steps[0].fen.split(' ')
     const shift = first === 'b' ? 1 : 0
-    const nodes: Node[] = []
-    const add = (tag: string, text: string) => {
-      const made = document.createElement(tag)
-      made.textContent = text
-      nodes.push(made)
-      return made
+    const make = (tag: string, text = '') => Object.assign(document.createElement(tag), { textContent: text })
+    const count = (path: Step[]) => `${(Number(number) || 1) + Math.floor((path.length - 2 + shift) / 2)}.`
+    const blacks = (path: Step[]) => (path.length + shift) % 2 === 1
+    const move = (path: Step[]) => {
+      const button = make('button', path.at(-1)!.san)
+      if (path.at(-1) === tree.now) button.className = 'shown'
+      button.addEventListener('click', () => {
+        const before = tree.now
+        tree.show(path)
+        if (tree.now !== before) playMove(tree.now.san!)
+        draw()
+      })
+      return button
     }
-    tree.steps.slice(1).forEach((step, i) => {
-      const half = i + shift
-      if (half % 2 === 0 || i === 0) add('li', `${(Number(number) || 1) + Math.floor(half / 2)}.`)
-      if (i === 0 && shift) add('span', '…')
-      const button = add('button', step.san!)
-      if (i + 1 === tree.at) button.className = 'shown'
-      button.addEventListener('click', () => go(i + 1))
-    })
+    /** A line from the last of `path`. After each move come the others tried in its place, except for the first. */
+    const written = (path: Step[]): HTMLElement[] => {
+      const nodes: HTMLElement[] = []
+      let numbered = false
+      onward(path.at(-1)!).forEach((step, i) => {
+        const before = i ? path : path.slice(0, -1)
+        path = [...before, step]
+        const both = make('span', numbered && blacks(path) ? '' : count(path) + (blacks(path) ? '..' : '')) // stay together on a row
+        both.append(move(path))
+        nodes.push(both)
+        const others = i ? before.at(-1)!.next.slice(1) : []
+        for (const other of others) {
+          const inside = written([...before, other])
+          inside[0].prepend('(')
+          inside.at(-1)!.append(')')
+          nodes.push(...inside)
+        }
+        numbered = !others.length
+      })
+      return nodes
+    }
+    const nodes: Node[] = []
+    let path = [tree.steps[0]]
+    let open = false // a row that waits for Black's move
+    for (const step of onward(path[0]).slice(1)) {
+      const before = path
+      path = [...before, step]
+      if (!open) nodes.push(make('li', count(path)), ...(blacks(path) ? [make('span', '…')] : []))
+      nodes.push(move(path))
+      open = !blacks(path)
+      const others = before.at(-1)!.next.slice(1)
+      if (!others.length) continue
+      if (open) nodes.push(make('span', '…'))
+      open = false
+      for (const other of others) {
+        const line = make('div')
+        line.className = 'side-line'
+        line.append(...written([...before, other]))
+        nodes.push(line)
+      }
+    }
     el('moves').replaceChildren(...nodes)
+    el('cut').textContent = 'Delete from this move on'
+    el<HTMLButtonElement>('cut').disabled = tree.at === 0
     el('moves').querySelector('.shown')?.scrollIntoView({ block: 'nearest' })
     drawMine()
     keepLast()
@@ -209,7 +252,7 @@ export function mountExplore(root: HTMLElement, importPgn: () => void, mine: Min
         const [open, bin] = [document.createElement('button'), document.createElement('button')]
         const [name, about] = [document.createElement('b'), document.createElement('small')]
         name.textContent = board.name // as text: you typed it
-        about.textContent = `${board.moves.length} ${board.moves.length === 1 ? 'move' : 'moves'} · ${board.date}`
+        about.textContent = `${board.moves.length} ${board.moves.length === 1 ? 'move' : 'moves'} · ${board.lines ? `${board.lines.length} lines · ` : ''}${board.date}`
         open.append(name, about)
         open.addEventListener('click', () => {
           let whole
@@ -401,6 +444,11 @@ export function mountExplore(root: HTMLElement, importPgn: () => void, mine: Min
   el('import').addEventListener('click', importPgn)
   el('back').addEventListener('click', () => go(tree.at - 1))
   el('forward').addEventListener('click', () => go(tree.at + 1))
+  el('cut').addEventListener('click', () => {
+    if (el('cut').textContent !== 'Sure?') return void (el('cut').textContent = 'Sure?')
+    tree.cut()
+    draw()
+  })
   el('arrow').addEventListener('change', () => void look(tree.now.fen))
   function flip(to = !el('column').classList.contains('flipped')) {
     el('column').classList.toggle('flipped', to)
