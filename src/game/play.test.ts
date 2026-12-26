@@ -8,10 +8,10 @@ it('takes a draw only late on, when not ahead', () => {
 
 it('plays without a clock: no flag, and the bot answers quickly', async () => {
   vi.useFakeTimers()
-  const bot = { load: async () => {}, move: async () => ({ uci: 'e2e4', probabilities: { e2e4: 1 } }) }
+  const bot = { load: async () => {}, move: async () => ({ uci: 'e2e4', probabilities: { e2e4: 1 }, thinkMs: 60_000 }) }
   const game = new Game(
     { playerColor: 'black', playerElo: 1500, botElo: 1500, timeControl: { baseMs: 0, incrementMs: 0 } },
-    bot, () => 60_000, () => {}, () => {}, // the human-like pace is not used
+    bot, () => {}, () => {}, // with one legal move there is nothing to think about
   )
   await vi.advanceTimersByTimeAsync(300)
   expect([game.over, game.record.moves.length]).toEqual([false, 0])

@@ -1,11 +1,22 @@
-import type { Bot } from '../types'
-import { decode, encode, sample } from './encode'
+import type { Bot, BotMove } from '../types'
+import { decode, encode, sample, thinkMs, type Clock } from './encode'
+import type { Answer } from './model'
 
-/** The model takes about 260 MB, so it is let go after this long without a question, and loaded again for the next one. */
+export interface HumanMove extends BotMove {
+  /** How long a person would have thought about it. */
+  thinkMs?: number
+}
+
+/** A bot that also looks at the positions that led here, oldest first, and at its clock. */
+export interface HumanBot extends Bot {
+  move(fen: string, botElo: number, playerElo: number, before?: string[], clock?: Clock): Promise<HumanMove>
+}
+
+/** The model takes about 80 MB, so it is let go after this long without a question, and loaded again for the next one. */
 const IDLE_MS = 60_000
 
-export function createBot(): Bot & { close(): void } {
-  const waiting = new Map<number, { resolve: (v: Float32Array) => void; reject: (e: Error) => void }>()
+export function createBot(): HumanBot & { close(): void } {
+  const waiting = new Map<number, { resolve: (v: Answer) => void; reject: (e: Error) => void }>()
   let worker: Worker | undefined
   let idle: ReturnType<typeof setTimeout> | undefined
   let nextId = 0
@@ -22,7 +33,7 @@ export function createBot(): Bot & { close(): void } {
       const request = waiting.get(data.id)
       waiting.delete(data.id)
       if (data.error) request?.reject(new Error(data.error))
-      else request?.resolve(data.logits)
+      else request?.resolve(data.answer)
       if (!waiting.size) idle = setTimeout(stop, IDLE_MS)
     }
     mine.onerror = (event) => {
@@ -34,7 +45,7 @@ export function createBot(): Bot & { close(): void } {
   }
 
   const ask = (message: object) =>
-    new Promise<Float32Array>((resolve, reject) => {
+    new Promise<Answer>((resolve, reject) => {
       clearTimeout(idle)
       const id = nextId++
       waiting.set(id, { resolve, reject })
@@ -45,11 +56,12 @@ export function createBot(): Bot & { close(): void } {
     async load() {
       await ask({})
     },
-    async move(fen, botElo, playerElo) {
-      const { tokens, moves } = encode(fen)
+    async move(fen, botElo, playerElo, before, clock) {
+      const { tokens, moves } = encode(fen, before, clock)
       if (!moves.length) throw new Error('no legal moves')
-      const probabilities = decode(await ask({ tokens, botElo, playerElo }), moves)
-      return { uci: sample(probabilities), probabilities }
+      const answer = await ask({ tokens, botElo, playerElo })
+      const probabilities = decode(answer.moves, moves)
+      return { uci: sample(probabilities), probabilities, thinkMs: thinkMs(answer.time) }
     },
     close: stop,
   }

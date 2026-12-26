@@ -26,9 +26,9 @@ Out of scope for v1: accounts, online play, opening explorer, bot resigning or o
 | Our code | GPL-3.0 |
 | chessground, chessops, Stockfish | GPL-3.0 (or later) |
 | Maia-3 code (`CSSLab/maia3`) | AGPL-3.0 |
-| Maia-3 ONNX file and browser code (`CSSLab/maia-platform-frontend`) | GPL-3.0 repo |
+| Maia browser code (`CSSLab/maia-platform-frontend`) | GPL-3.0 repo |
 
-GPL-3.0 section 13 allows combining with AGPL-3.0 code. The AGPL network rule concerns users over a network; this app is offline. The Maia-3 model card says to see the code repo for the weights license, so keep both credits.
+GPL-3.0 section 13 allows combining with AGPL-3.0 code. The AGPL network rule concerns users over a network; this app is offline. The Maia-3 model card says to see the code repo for the weights license, so keep both credits. The `23M-ponder` weights used since beta 3 have no card at all.
 
 Rule: before the app is given to anyone, the repo must be public and `THIRD_PARTY_LICENSES.md` complete. This is not legal advice.
 
@@ -38,7 +38,7 @@ Rule: before the app is given to anyone, the repo must be public and `THIRD_PART
 |---|---|
 | `CSSLab/maia-platform-frontend` | `6f89d2011a4c29eb1112a9b3a1891bfc0eb91a7d` |
 | `CSSLab/maia3` | `1e13597c42d4858b7cfd7cfdae01e297263364b2` |
-| `public/maia3/maia3_simplified.onnx` (45,683,801 bytes) | sha256 `47172964fecdc8ee8018e15059dc679baef550766bc7adacec227ada1288624b` |
+| `UofTCSSLab/Maia3-23M-ponder` on Hugging Face, and the `public/maia3/maia3.onnx` made from it | see `scripts/fetch-assets.sh` |
 
 Files to copy from the frontend repo (keep their credit header):
 
@@ -46,7 +46,7 @@ Files to copy from the frontend repo (keep their credit header):
 - `src/lib/engine/data/all_moves_maia3.json`, `all_moves_maia3_reversed.json`
 - `public/maia-worker.js` (read it; copy only the session and inference parts)
 
-Model inputs: `tokens` float32 `[batch, 64, 12]`, `elo_self` `[batch]`, `elo_oppo` `[batch]`. Outputs: `logits_move`, `logits_value` (loss, draw, win).
+Model inputs: `tokens` float32 `[batch, 64, 99]` (eight positions of 12 piece kinds, then starting time, increment and time left, in hundreds of seconds), `elo_self` `[batch]`, `elo_oppo` `[batch]`. Outputs: `logits_move`, `logits_value`, `logits_time` (how long a person would think).
 
 ## 4. Layout and ownership
 
@@ -57,7 +57,6 @@ src/game/             board, clock, loop   T1
 src/bot/              Maia                 T2
 src/review/           Stockfish            T3
 src/pgn/              save and load        T4
-src/timing/           thinking time        T6
 scripts/              asset and data       T0, T6
 src-tauri/            desktop shell        T0, T7
 ```
@@ -205,6 +204,8 @@ Accept: round-trip test (times within 0.1 s), a Lichess sample with `%clk`, a br
 Accept: with Wi-Fi off, play a game, close the app, reopen it, review the game.
 
 ### T6: Human timing (`src/timing/`, `scripts/build-timing.py`)
+
+Replaced for beta 3: the bot's model now looks at the clock and says how long a person would think, and it follows real thinking times better than this table did.
 
 The released Maia-3 setup has time input turned off (`include_time_info: False`), so build a lookup table. No model training.
 
