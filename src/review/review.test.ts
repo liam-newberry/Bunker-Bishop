@@ -124,9 +124,24 @@ describe('labels', () => {
     const progress: number[] = []
     const reviewed = await analyse(game, engines, (done) => progress.push(done))
     expect(reviewed).toHaveLength(6)
-    expect(asked.map((mine) => mine.length)).toEqual([3, 3, 1])
-    expect(asked.flat().slice(0, 6)).toEqual(game.moves.map((m) => m.fenBefore))
+    // The last stretch is one short, so its engine takes the end of another.
+    expect(asked.map((mine) => mine.length)).toEqual([3, 2, 2])
+    expect(new Set(asked.flat()).size).toBe(7)
+    expect(asked[0].slice(0, 2)).toEqual(game.moves.slice(0, 2).map((m) => m.fenBefore))
     expect(progress).toEqual([1, 2, 3, 4, 5, 6, 7])
+  })
+
+  it('leaves no engine idle while another has work waiting', async () => {
+    const game = fromUci(['a2a3', 'a7a6', 'h2h3', 'h7h6', 'b2b3', 'b7b6', 'c2c3', 'c7c6'])
+    const counts = [0, 0]
+    // The first engine is stuck on its first position until the other has done all the rest.
+    let free = () => {}
+    const stuck = new Promise<void>((done) => (free = done))
+    await analyse(game, [
+      { evaluate: async () => (counts[0]++, await stuck, { cp: 0, best: 'x' }) },
+      { evaluate: async () => (++counts[1] === 8 && free(), { cp: 0, best: 'x' }) },
+    ], () => {})
+    expect(counts).toEqual([1, 8])
   })
 
   it('looks again before calling a move a blunder', async () => {
