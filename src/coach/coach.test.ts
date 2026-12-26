@@ -75,7 +75,7 @@ describe('take back', () => {
 
   it('ignores the answer to a move that was undone', async () => {
     const fake = bot()
-    const game = new Game(options, fake, () => 0, () => {}, () => {})
+    const game = new Game(options, fake, () => {}, () => {})
     game.playerMove('e2e4')
     expect(game.takeBack()).toBe(true)
     expect(game.record.moves).toHaveLength(0)

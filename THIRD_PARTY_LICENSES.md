@@ -5,10 +5,9 @@
 | Stockfish 19 (WASM build, `stockfish` npm) | GPL-3.0 | https://github.com/nmrugg/stockfish.js |
 | chessground | GPL-3.0-or-later | https://github.com/lichess-org/chessground |
 | chessops | GPL-3.0-or-later | https://github.com/niklasf/chessops |
-| Maia-3 ONNX model and browser code | GPL-3.0 | https://github.com/CSSLab/maia-platform-frontend (commit 6f89d201) |
-| Maia-3 (University of Toronto CSSLab) | AGPL-3.0 | https://github.com/CSSLab/maia3 |
+| Maia browser code, adapted in `src/bot/encode.ts` | GPL-3.0 | https://github.com/CSSLab/maia-platform-frontend (commit 6f89d201) |
+| Maia-3 (University of Toronto CSSLab): the network's design, rewritten in `scripts/build-model.mjs`, and the 23M-ponder weights, made smaller by that script | AGPL-3.0 for the code; the weights are published without a license note of their own | https://github.com/CSSLab/maia3, https://huggingface.co/UofTCSSLab/Maia3-23M-ponder (revision 34ec2be9) |
 | ONNX Runtime Web | MIT | https://github.com/microsoft/onnxruntime |
-| Thinking-time table (`src/timing/table.json`), built from Lichess games, 2025-01 | CC0 | https://database.lichess.org |
 | Opening names (`src/review/book.json`), lichess-org/chess-openings, commit 48a8c0e7 | CC0 | https://github.com/lichess-org/chess-openings |
 | Puzzles (`public/puzzles.csv`, and positions in `src/lessons/lessons.ts`), chosen from the Lichess puzzle database, 2026-12-01 | CC0 | https://database.lichess.org/#puzzles |
 | Chess piece pictures ("cburnett", shipped inside chessground), by Colin M.L. Burnett | GPL-2.0-or-later (also offered under BSD and GFDL) | https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces |

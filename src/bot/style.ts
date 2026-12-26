@@ -6,7 +6,7 @@ import { Chess, castlingSide, normalizeMove } from 'chessops/chess'
 import { parseFen } from 'chessops/fen'
 import { parseUci, squareFile, squareRank } from 'chessops/util'
 import type { NormalMove, Square } from 'chessops/types'
-import type { BotMove } from '../types'
+import type { HumanMove } from './bot'
 import { considered, sample } from './encode'
 
 export const STYLES = {
@@ -86,8 +86,8 @@ export function restyle(fen: string, probabilities: Record<string, number>, styl
 }
 
 /** The bot's move, chosen again to suit the style. */
-export function inStyle(fen: string, move: BotMove, style: Style = 'Human'): BotMove {
+export function inStyle(fen: string, move: HumanMove, style: Style = 'Human'): HumanMove {
   if (style === 'Human') return move
   const probabilities = restyle(fen, move.probabilities, style)
-  return { uci: sample(probabilities), probabilities }
+  return { ...move, uci: sample(probabilities), probabilities }
 }

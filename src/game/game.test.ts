@@ -9,10 +9,10 @@ const options: GameOptions = {
   timeControl: { baseMs: 60_000, incrementMs: 2_000 },
 }
 // Two choices, as in a real position: a lone one would count as forced and be rushed.
-const reply = (uci: string): BotMove => ({ uci, probabilities: { [uci]: 1, other: 0 } })
-const scripted = (moves: string[]): Bot => ({ load: async () => {}, move: async () => reply(moves.shift()!) })
-const start = (bot: Bot, over: Partial<GameOptions> = {}, think = 1000) =>
-  new Game({ ...options, ...over }, bot, () => think, () => {}, (e) => { throw e })
+const reply = (uci: string, thinkMs = 1000) => ({ uci, probabilities: { [uci]: 1, other: 0 }, thinkMs })
+const scripted = (moves: string[], thinkMs?: number): Bot => ({ load: async () => {}, move: async () => reply(moves.shift()!, thinkMs) })
+const start = (bot: Bot, over: Partial<GameOptions> = {}) =>
+  new Game({ ...options, ...over }, bot, () => {}, (e) => { throw e })
 
 /** Plays white's moves, letting the bot answer each one. */
 async function play(game: Game, moves: string[]) {
@@ -41,7 +41,7 @@ describe('Game', () => {
     const note = noteClock(undefined, 'a.pgn', game.record, game.timeLeft('white'))
     game.close()
     await vi.advanceTimersByTimeAsync(3_600_000) // time away does not count
-    const again = new Game(options, scripted([]), () => 1000, () => {}, (e) => { throw e }, game.record, notedClock(note, 'a.pgn', game.record))
+    const again = new Game(options, scripted([]), () => {}, (e) => { throw e }, game.record, notedClock(note, 'a.pgn', game.record))
     expect(again.timeLeft('white')).toBe(32_000)
     again.playerMove('g1f3')
     expect(again.record.moves[2]).toMatchObject({ elapsedMs: 30_000, clockMs: 34_000 })
@@ -118,7 +118,7 @@ describe('Game', () => {
   it('stops without a result when the bot fails', async () => {
     const errors: unknown[] = []
     const bot: Bot = { load: async () => {}, move: async () => Promise.reject(new Error('boom')) }
-    const game = new Game({ ...options, playerColor: 'black' }, bot, () => 0, () => {}, (e) => errors.push(e))
+    const game = new Game({ ...options, playerColor: 'black' }, bot, () => {}, (e) => errors.push(e))
     await vi.advanceTimersByTimeAsync(120_000)
     game.resign()
     expect([errors.length, game.record.result]).toEqual([1, '*'])

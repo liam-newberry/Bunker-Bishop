@@ -37,7 +37,7 @@ it('reads bots back from saved names, and never mistakes a player for one', () =
 
 it('carries on a game with the same bot and style', () => {
   const options = { playerColor: 'white', playerElo: 1300, botElo: 1300, timeControl: { baseMs: 0, incrementMs: 0 }, character: 'Flint', style: 'Attacker' } as const
-  const game = new Game(options, never, () => 0, () => {}, () => {})
+  const game = new Game(options, never, () => {}, () => {})
   game.playerMove('e2e4')
   game.close()
   expect(game.record.black).toBe('Bot Flint (1300)')

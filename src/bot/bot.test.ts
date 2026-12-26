@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { existsSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { MOVE_COUNT, decode, encode, sample } from './encode'
+import { MOVE_COUNT, POSITIONS, TOKENS, decode, encode, sample, thinkMs } from './encode'
 import { loadModel } from './model'
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
@@ -15,7 +15,8 @@ describe('encode', () => {
     expect(moves).toHaveLength(20)
     expect(new Set(moves.map((m) => m.index)).size).toBe(20)
     expect(moves.every((m) => m.index < MOVE_COUNT)).toBe(true)
-    expect(tokens.reduce((a, b) => a + b)).toBe(32)
+    // The only position there is fills all eight places.
+    expect(tokens.filter((t, i) => t && i % TOKENS < TOKENS - 3)).toHaveLength(32 * POSITIONS)
     expect(index(START, 'e2e4')).toBe(square('e2') * 64 + square('e4'))
   })
 
@@ -23,6 +24,17 @@ describe('encode', () => {
     const black = START.replace(' w ', ' b ')
     expect(encode(black).tokens).toEqual(encode(START).tokens)
     expect(index(black, 'e7e5')).toBe(index(START, 'e2e4'))
+  })
+
+  it('shows the last eight positions, each as whoever was to move saw it, and the clock', () => {
+    const after = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1'
+    const { tokens } = encode(after, [START], { baseMs: 180_000, incrementMs: 2000, leftMs: 90_000 })
+    const at = (name: string, n: number, kind: number) => tokens[square(name) * TOKENS + n * 12 + kind]
+    expect([at('e2', 0, 0), at('e2', 6, 0), at('e4', 6, 0)]).toEqual([1, 1, 0]) // before 1. e4, White to move
+    expect([at('e7', 7, 6), at('e5', 7, 6)]).toEqual([0, 1]) // after it, seen by Black: their pawn is on "e5"
+    expect([...tokens.slice(TOKENS - 3, TOKENS)].map((t) => +t.toFixed(2))).toEqual([1.8, 0.02, 0.9])
+    const long = Array.from({ length: 30 }, () => START)
+    expect(encode(after, long).tokens).toEqual(encode(after, long.slice(-7)).tokens)
   })
 
   it('writes castling as the king moving two squares', () => {
@@ -44,6 +56,12 @@ describe('encode', () => {
   })
 })
 
+it('draws a thinking time in the range of the answer drawn', () => {
+  const sure = (answer: number) => Float32Array.from({ length: 30 }, (_, i) => (i === answer ? 100 : 0))
+  expect([0, 10, 20, 29].map((answer) => Math.round(thinkMs(sure(answer), () => 0.5)))).toEqual([500, 1122, 11220, 89125])
+  expect(thinkMs(sure(3), () => 0.9999999)).toBeLessThanOrEqual(1000)
+})
+
 describe('decode and sample', () => {
   it('gives legal moves probabilities that sum to 1', () => {
     const { moves } = encode(START)
@@ -62,15 +80,27 @@ describe('decode and sample', () => {
   })
 })
 
-const MODEL = 'public/maia3/maia3_simplified.onnx'
+const MODEL = 'public/maia3/maia3.onnx'
 describe.skipIf(!existsSync(MODEL))('the real model', () => {
   it('plays a normal opening at 1500', { timeout: 60_000 }, async () => {
     const run = await loadModel(readFileSync(MODEL))
     for (const fen of [START, 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1']) {
       const { tokens, moves } = encode(fen)
-      const ranked = Object.entries(decode(await run(tokens, 1500, 1500), moves)).sort((a, b) => b[1] - a[1])
+      const ranked = Object.entries(decode((await run(tokens, 1500, 1500)).moves, moves)).sort((a, b) => b[1] - a[1])
       console.log(ranked.slice(0, 4).map(([m, p]) => `${m} ${(p * 100).toFixed(0)}%`).join(', '))
       expect(fen === START ? ['e2e4', 'd2d4'] : ['e7e5', 'c7c5', 'e7e6']).toContain(ranked[0][0])
     }
+  })
+
+  it('hurries when its clock is low', { timeout: 60_000 }, async () => {
+    const run = await loadModel(readFileSync(MODEL))
+    const fen = 'r1bq1rk1/ppp2ppp/2np1n2/2b1p3/2B1P3/2PP1N2/PP3PPP/RNBQ1RK1 w - - 0 7'
+    const typical = async (leftMs: number) => {
+      const { time } = await run(encode(fen, [], { baseMs: 300_000, incrementMs: 0, leftMs }).tokens, 1500, 1500)
+      return thinkMs(time, () => 0.5)
+    }
+    const [calm, rushed] = [await typical(250_000), await typical(6_000)]
+    console.log(`thinks ${calm.toFixed(0)} ms with time, ${rushed.toFixed(0)} ms without`)
+    expect(rushed).toBeLessThan(calm * 0.7)
   })
 })

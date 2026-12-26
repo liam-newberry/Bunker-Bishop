@@ -1,3 +1,5 @@
+import type { HumanBot } from '../bot/bot'
+import { NO_CLOCK } from '../bot/encode'
 import { inStyle, type Style } from '../bot/style'
 import { Chess, castlingSide, normalizeMove } from 'chessops/chess'
 import { makeFen, parseFen } from 'chessops/fen'
@@ -6,8 +8,8 @@ import { kingCastlesTo, makeSquare, makeUci, opposite, parseUci } from 'chessops
 import type { Color, NormalMove } from 'chessops/types'
 import { characterNamed } from '../characters/characters'
 import { botOf, mySide } from '../saved'
-import { handSpeed, modelElo, pressureElo, reflex } from './human'
-import type { Bot, GameRecord, ThinkTime, TimeControl } from '../types'
+import { handSpeed, modelElo, pressureElo } from './human'
+import type { GameRecord, TimeControl } from '../types'
 
 export interface GameOptions {
   startFen?: string // where to begin, if not at the usual start
@@ -21,8 +23,7 @@ export interface GameOptions {
   coach?: boolean // comments, hints and take-backs; never timed
 }
 
-/** Without a clock the bot paces itself as in a five-minute game, but never keeps you waiting. */
-const NO_CLOCK = { baseMs: 300_000, incrementMs: 0 }
+/** Without a clock the bot never keeps you waiting longer than this. */
 const PATIENCE_MS = 2500
 
 /** The clock is looked at many times a second, so a gap this long means the computer was asleep. */
@@ -92,8 +93,7 @@ export class Game {
 
   constructor(
     readonly options: GameOptions,
-    private bot: Bot,
-    private thinkTime: ThinkTime,
+    private bot: HumanBot,
     private onChange: () => void,
     private onError: (error: unknown) => void,
     /** A saved unfinished game to carry on; it keeps being written to. */
@@ -283,14 +283,15 @@ export class Game {
       // Short of time, it plays like someone weaker.
       const elo = modelElo(pressureElo(botElo, this.timeLeft(color), timeControl))
       const fen = makeFen(this.pos.toSetup())
-      const { uci, probabilities } = inStyle(fen, await this.bot.move(fen, elo, playerElo), this.options.style)
-      if (stale()) return
       const timed = !!timeControl.baseMs
-      const pace = timed ? timeControl : NO_CLOCK
-      const clockMs = timed ? this.timeLeft(color) : pace.baseMs
-      const share = reflex(uci, Object.keys(probabilities).length, this.record.moves[ply - 1])
-      // Even a move with nothing to decide takes a moment to make.
-      const wanted = Math.max(handSpeed(clockMs), share * this.thinkTime({ elo: botElo, timeControl: pace, clockMs, ply, probabilities }))
+      const before = this.record.moves.slice(-7).map((move) => move.fenBefore)
+      const clock = timed ? { ...timeControl, leftMs: this.timeLeft(color) } : NO_CLOCK
+      const { uci, probabilities, thinkMs = 0 } = inStyle(fen, await this.bot.move(fen, elo, playerElo, before, clock), this.options.style)
+      if (stale()) return
+      const clockMs = timed ? this.timeLeft(color) : clock.leftMs
+      // Even a move with nothing to decide takes a moment to make, and no think takes most of the clock.
+      const think = Object.keys(probabilities).length > 1 ? Math.min(thinkMs, clockMs / 3) : 0
+      const wanted = Math.max(handSpeed(clockMs), think)
       const wait = Math.min((timed ? wanted : Math.min(PATIENCE_MS, wanted)) - (Date.now() - this.turnStart), clockMs - 100)
       this.botTimer = setTimeout(() => {
         if (stale() || this.checkFlag()) return

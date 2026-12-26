@@ -28,10 +28,10 @@ Known limits: no Windows, Linux or Intel Mac version yet.
 
 ```sh
 npm install
-npm run assets   # downloads the model once
+npm run assets   # downloads the model once (110 MB), and makes it smaller
 npm run tauri dev
 ```
 
-`npm test` and `npm run build` check the code. `npm run tauri build` makes the installer, in `src-tauri/target/release/bundle/dmg/`. Say yes if macOS asks to control Finder, and don't set `CI`: either way the installer window loses its picture and layout. See `PLAN.md` for how it is put together.
+You need Node 24 or newer. `npm test` and `npm run build` check the code. `npm run tauri build` makes the installer, in `src-tauri/target/release/bundle/dmg/`. Say yes if macOS asks to control Finder, and don't set `CI`: either way the installer window loses its picture and layout. See `PLAN.md` for how it is put together.
 
 License: GPL-3.0-or-later. Credits: `THIRD_PARTY_LICENSES.md`.

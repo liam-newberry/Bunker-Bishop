@@ -4,9 +4,9 @@ import { Game } from './game'
 beforeEach(() => void vi.useFakeTimers())
 afterEach(() => void vi.useRealTimers())
 
-const bot = { load: async () => {}, move: async () => ({ uci: 'e7e5', probabilities: { e7e5: 1 } }) }
+const bot = { load: async () => {}, move: async () => ({ uci: 'e7e5', probabilities: { e7e5: 0.9, a7a6: 0.1 }, thinkMs: 1000 }) }
 const start = (playerColor: 'white' | 'black' = 'white') =>
-  new Game({ playerColor, playerElo: 1500, botElo: 1500, timeControl: { baseMs: 60_000, incrementMs: 0 } }, bot, () => 1000, () => {}, () => {})
+  new Game({ playerColor, playerElo: 1500, botElo: 1500, timeControl: { baseMs: 60_000, incrementMs: 0 } }, bot, () => {}, () => {})
 
 it('stops the clock, and does not count the break', () => {
   const game = start()

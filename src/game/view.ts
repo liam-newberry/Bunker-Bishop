@@ -11,7 +11,8 @@ import { makeFen, parseFen } from 'chessops/fen'
 import { makeSquare, parseSquare } from 'chessops/util'
 import type { Color } from 'chessops/types'
 import { countOf, summarise, youMoved } from '../saved'
-import type { Bot, GameRecord, MoveClass, ReviewedMove, ThinkTime, TimeControl } from '../types'
+import type { HumanBot } from '../bot/bot'
+import type { GameRecord, MoveClass, ReviewedMove, TimeControl } from '../types'
 import './pause.css'
 import { mountCoach } from '../coach/panel'
 import { summary } from '../coach/talk'
@@ -40,8 +41,7 @@ import './game.css'
 import './controls.css'
 
 export interface GameDeps {
-  bot: Bot
-  thinkTime: ThinkTime
+  bot: HumanBot
   onGameEnd?: (game: GameRecord) => void
   /** After each move, so unfinished games can be kept. */
   onMove?: (game: GameRecord) => void
@@ -664,7 +664,6 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     game = new Game(
       options,
       deps.bot,
-      deps.thinkTime,
       render,
       (error) => {
         failed = String(error)
