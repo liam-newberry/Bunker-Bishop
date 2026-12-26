@@ -21,8 +21,8 @@ const plural = (n: number) => `${n} line${n === 1 ? '' : 's'}`
 
 const STRAYS = 5 // shown at most
 
-/** `analyse` opens the Analysis board. Call the returned function before removing it. */
-export function mountOpenings(root: HTMLElement, mine: Mine, analyse: () => void) {
+/** `analyse` opens the Analysis board. `first` is one of your own lines, to practice right away. Call the returned function before removing it. */
+export function mountOpenings(root: HTMLElement, mine: Mine, analyse: () => void, first?: string) {
   let progress: Progress = {}
   let own: Own[] = []
   let all: Line[] = LINES // with your own
@@ -86,29 +86,56 @@ export function mountOpenings(root: HTMLElement, mine: Mine, analyse: () => void
           make('span', line ? written(line.moves) : saved.moves),
         )
         open.addEventListener('click', () => train(line!.opening, line))
-        const bin = make('button', 'Delete')
-        bin.addEventListener('click', () => {
-          if (bin.textContent === 'Delete') return void (bin.textContent = 'Sure?')
-          // One at a time: a second one would bring this one back.
-          const bins = root.querySelectorAll<HTMLButtonElement>('[data-id=own] li > button:last-child')
-          bins.forEach((b) => (b.disabled = true))
-          const left = own.filter((o) => o !== saved)
-          ownFile.write(left).then(
-            () => {
-              if (closed) return
-              use(left)
-              if (root.querySelector('[data-id=own]')) list()
-            },
-            () => {
-              bins.forEach((b) => (b.disabled = false))
-              bin.textContent = 'Could not delete'
-            },
-          )
-        })
-        item.append(open, bin)
+        const edit = make('button', 'Edit')
+        edit.addEventListener('click', () => item.replaceChildren(editor(saved, () => item.replaceChildren(open, edit))))
+        item.append(open, edit)
         return item
       }),
     )
+  }
+
+  let storing = false // one change at a time: a second one would bring the first back
+  /** The name and note of one of your lines, to change, and the way to delete it. */
+  function editor(saved: Own, cancel: () => void) {
+    const form = document.createElement('form')
+    const field = (label: string, value: string, maxLength: number) => {
+      const [wrap, input] = [make('label', label), Object.assign(document.createElement('input'), { value, maxLength, autocomplete: 'off' })]
+      wrap.append(input)
+      form.append(wrap)
+      return input
+    }
+    const [name, note] = [field('Name', saved.name, 60), field('Why you play it', saved.note, 200)]
+    name.required = true
+    const [save, stop, bin] = [make('button', 'Save'), make('button', 'Cancel'), make('button', 'Delete line')]
+    stop.type = bin.type = 'button'
+    const problem = make('p', '')
+    problem.className = 'problem'
+    const row = make('div', '')
+    row.className = 'tools'
+    row.append(save, stop, bin)
+    form.append(problem, row)
+    const store = (next: Own[]) => {
+      if (storing) return
+      storing = true
+      ownFile.write(next).then(
+        () => {
+          if (closed) return
+          use(next)
+          if (root.querySelector('[data-id=own]')) list()
+        },
+        (error) => (problem.textContent = `Could not save: ${error instanceof Error ? error.message : error}`),
+      ).finally(() => (storing = false))
+    }
+    form.addEventListener('submit', (event) => {
+      event.preventDefault()
+      if (name.value.trim()) store(own.map((o) => (o === saved ? { ...o, name: name.value.trim(), note: note.value.trim() } : o)))
+    })
+    stop.addEventListener('click', cancel)
+    bin.addEventListener('click', () => {
+      if (bin.textContent === 'Delete line') return void (bin.textContent = 'Sure?')
+      store(own.filter((o) => o !== saved))
+    })
+    return form
   }
 
   function drawStrays() {
@@ -295,6 +322,8 @@ export function mountOpenings(root: HTMLElement, mine: Mine, analyse: () => void
       progress = saved ?? {}
       use(lines ?? [])
       list()
+      const wanted = first && all.find((l) => l.alt === first && l.opening.id === 'own')
+      if (wanted) train(wanted.opening, wanted)
       mine.load().then(() => closed || drawStrays(), () => {}) // without your games, the rest still works
     },
     (error) => closed || (root.firstElementChild!.textContent = `Could not open your openings: ${error instanceof Error ? error.message : error}`),

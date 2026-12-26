@@ -37,13 +37,13 @@ export function mountGuide(root: HTMLElement, opening: Opening, { said, go, trai
         <div class="shown"><button data-id="less" aria-label="One move back">‹</button><p data-id="shown" role="status"></p><button data-id="more-moves" aria-label="One move on">›</button></div>
       </div>
       <div class="panel report">
-        <button data-id="leave">‹ All openings</button>
-        <div><small>As ${opening.side === 'white' ? 'White' : 'Black'}</small><h2>${opening.name}</h2></div>
+        <div class="top"><button data-id="leave">‹ All openings</button><button data-id="jump">Jump to variations</button>
+          <h2>${opening.name} <small>As ${opening.side === 'white' ? 'White' : 'Black'}</small></h2></div>
         <button class="primary" data-id="go">${go}</button>
         <h3>The goal</h3><p>${opening.goal}</p>
         <h3>Your plans</h3><ul>${opening.plans.map((p) => `<li>${p}</li>`).join('')}</ul>
         <h3>Watch out for</h3><p>${opening.watch}</p>
-        <h3>The variations</h3><p class="quiet">Pick one to learn it. Every move is explained.</p>${rows(false)}
+        <h3 data-id="variations" tabindex="-1">The variations</h3><p class="quiet">Pick one to learn it. Every move is explained.</p>${rows(false)}
         ${lines.some((l) => l.alt) ? `<h3>Other ways to play it</h3><p class="quiet">Here you choose a different move from the main lines.</p>${rows(true)}` : ''}
         <details><summary>Every named variation</summary><p class="quiet">Pick one to see it on the board. These have names, but no explanations.</p><div data-id="named"></div></details>
       </div>
@@ -86,6 +86,10 @@ export function mountGuide(root: HTMLElement, opening: Opening, { said, go, trai
   el('less').addEventListener('click', () => turn(-1))
   el('more-moves').addEventListener('click', () => turn(1))
   el('leave').addEventListener('click', back)
+  el('jump').addEventListener('click', () => {
+    el('variations').scrollIntoView({ block: 'start' })
+    el('variations').focus({ preventScroll: true })
+  })
   el('go').addEventListener('click', () => train())
   for (const button of root.querySelectorAll<HTMLElement>('[data-line]')) button.addEventListener('click', () => train(lines[Number(button.dataset.line)]))
   const details = root.querySelector('details')!

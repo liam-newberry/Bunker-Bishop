@@ -18,7 +18,7 @@ const clockText = ({ baseMs, incrementMs }: TimeControl) =>
   baseMs ? `${timeLabel(baseMs)}${incrementMs ? ` + ${timeLabel(incrementMs)}` : ''}` : 'No clock'
 
 export function setupLine({ name, elo, style, color, coach, control, rated }: Setup): { title: string; details: string } {
-  if (rated) return { title: 'Someone near your Elo', details: [[rated.clock, rated.rating].filter(Boolean).join(' '), clockText(control)].join(' · ') }
+  if (rated) return { title: 'Near your Elo', details: [[rated.clock, rated.rating].filter(Boolean).join(' '), clockText(control)].join(' · ') }
   return {
     title: `${name ?? (coach ? 'Coach' : 'Bot')} (${elo})`,
     details: [

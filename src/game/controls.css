@@ -4,3 +4,12 @@
 .card .chips.times { display: grid; grid-template-columns: repeat(4, 1fr); }
 .card .chips.times legend { grid-column: 1 / -1; }
 .card .chips.times span { padding-inline: 2px; }
+.card .chips.mode span { padding-inline: 4px; font-size: 13px; }
+/* In a low window every choice still fits beside the board. */
+@media (max-height: 760px) {
+  [data-id='setup'] { padding: 13px 15px; gap: 11px; }
+  [data-id='setup'] .options { gap: 9px; }
+  [data-id='setup'] .chips span { padding-block: 5px; }
+  [data-id='setup'] legend { margin-bottom: 5px; }
+  [data-id='setup'] .cast fieldset { gap: 4px 6px; }
+}

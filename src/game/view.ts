@@ -10,13 +10,15 @@ import { Chess } from 'chessops/chess'
 import { makeFen, parseFen } from 'chessops/fen'
 import { makeSquare, parseSquare } from 'chessops/util'
 import type { Color } from 'chessops/types'
-import { countOf, summarise } from '../saved'
+import { countOf, summarise, youMoved } from '../saved'
 import type { Bot, GameRecord, MoveClass, ReviewedMove, ThinkTime, TimeControl } from '../types'
 import './pause.css'
 import { mountCoach } from '../coach/panel'
+import { summary } from '../coach/talk'
 import { getPref, setPref } from '../prefs'
 import { burst, confetti, effectFor, effectsOn, endConfetti } from '../effects/effects'
 import { playMove, playSound, unlockSound } from '../sound'
+import { barText } from '../review/score'
 import { winPercent } from '../review/analyse'
 import { icon } from '../review/icons'
 import { characterNamed, CHARACTERS, createTalk, momentOf } from '../characters/characters'
@@ -61,12 +63,17 @@ export interface GameDeps {
   judge?: (fen: string) => Promise<number>
 }
 
+/** The game while another screen is open: what it waits for, or how it ended. */
+export interface Away { text: string; clock?: string; low?: boolean; over?: boolean }
+
 /** Form fields kept between launches. */
 const REMEMBERED = ['mode', 'character', 'ratedtime', 'color', 'elo', 'time', 'seconds', 'increment']
 
+/** Better words for some of the values kept in the settings. */
+const SAID: Record<string, string> = { Casual: 'Custom bot', Bots: 'Characters' }
 const chips = (name: string, values: string[], checked: string) =>
   values
-    .map((v) => `<label><input type="radio" name="${name}" value="${v}"${v === checked ? ' checked' : ''} /><span>${v}</span></label>`)
+    .map((v) => `<label><input type="radio" name="${name}" value="${v}"${v === checked ? ' checked' : ''} /><span>${SAID[v] ?? v}</span></label>`)
     .join('')
 
 function formatClock(ms: number) {
@@ -93,14 +100,13 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
         <form class="card" data-id="setup">
           <fieldset class="chips mode" aria-label="Kind of game">${chips('mode', ['Casual', 'Bots', ...(deps.rated ? ['Rated'] : [])], 'Casual')}</fieldset>
           <div class="summary"><p><b data-id="setup-title"></b><span data-id="setup-details"></span></p><button type="button" data-id="change-setup" aria-expanded="false">Change</button></div>
-          <small class="about" data-id="rated-note" hidden>Starting another game before you finish counts as a loss.</small>
+          <small class="about" data-id="rated-note" hidden>A rated game against a bot, on this device only. Starting another before you finish counts as a loss.</small>
           <button class="primary">Play</button>
           <small class="about" data-id="warning" hidden></small>
           <button type="button" data-id="resume" hidden>Continue last game</button>
           <div class="options" data-id="options" hidden>
           <div class="fields" data-id="rated" hidden>
             <div class="elo clocks">${CLOCKS.map((c) => `<span data-clock="${c}">${c}<b>…</b></span>`).join('')}<small data-id="my-record"></small></div>
-            <small class="about">Your opponents are played by the bot.</small>
             <fieldset class="chips times"><legend>Time</legend>${chips('ratedtime', Object.keys(TIME_CONTROLS).filter((t) => TIME_CONTROLS[t].baseMs), '5+0')}</fieldset>
           </div>
           <div class="fields" data-id="casual">
@@ -164,7 +170,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
         <button class="primary" value="next" data-id="next" hidden>New opponent</button>
         <button class="primary" value="event" data-id="event" hidden>Back to the tournament</button>
         <button value="rematch" data-id="rematch">Rematch</button>
-        <button value="review">Review game</button>
+        <button value="review" data-id="review">Review game</button>
         <button value="">Close</button>
       </form>
     </dialog>`
@@ -204,6 +210,9 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
   let ready = false
   let warned = false
   let offeredAt = -10
+  let away = false // another screen is open
+  let rested = false // paused for that alone
+  let result: (() => void) | undefined // shows how the game ended, once you are back
   let note = '' // the bot's answer to a draw offer, until the next move
   const draw = el<HTMLButtonElement>('draw')
   const pause = el<HTMLButtonElement>('pause')
@@ -251,6 +260,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
 
   function render() {
     if (!game || failed) return
+    rest()
     const { record } = game
     // Moves were taken back.
     if (record.moves.length < movesSeen) {
@@ -298,6 +308,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     el<HTMLButtonElement>('back').disabled = shown === 0
     el<HTMLButtonElement>('forward').disabled = live
     resign.hidden = draw.hidden = game.over
+    if (moved || game.over) sure(false)
     const bottom = game.options.playerColor
     for (const [row, color] of [['top', bottom === 'white' ? 'black' : 'white'], ['bottom', bottom]] as const) {
       el(`${row}-material`).innerHTML = takenHtml(pos.board, color)
@@ -337,6 +348,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
       el('next').hidden = !isRated
       el('event').hidden = !inEvent
       el('rematch').hidden = inEvent
+      el('review').hidden = !youMoved(record)
       el('rematch').classList.toggle('primary', !isRated)
       const change = el('change')
       change.hidden = !isRated
@@ -349,7 +361,9 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
       const ended = game
       const won = record.result === mine
       const open = () => {
-        if (root.hidden || game !== ended || over.open || document.querySelector('dialog[open]')) return
+        if (game !== ended || over.open) return
+        if (root.hidden || document.querySelector('dialog[open]')) return void (result = open)
+        result = undefined
         over.returnValue = ''
         over.showModal()
         if (won) confetti()
@@ -365,10 +379,12 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     if (record !== game?.record) return // another game has begun
     const box = el('scorecard')
     const accuracy = Array.isArray(found) ? summarise(record, found).accuracy : undefined
-    box.hidden = found === undefined || !record.moves.length || (Array.isArray(found) && accuracy === undefined)
+    box.hidden = found === undefined || !youMoved(record)
     box.setAttribute('aria-busy', String(!Array.isArray(found))) // read out the result, not every step
     // Our own icons, words and numbers only, so safe as HTML.
-    box.innerHTML = Array.isArray(found)
+    box.innerHTML = Array.isArray(found) && accuracy === undefined
+      ? `<p>${summary(found, record.moves[0].fenBefore.split(' ')[1] === (record.white === 'You' ? 'w' : 'b') ? 0 : 1)}</p>`
+      : Array.isArray(found)
       ? `<p><b>${accuracy?.toFixed(1)}%</b> accuracy</p><ul>${SCORED.map((cls) => {
           const n = countOf(record, found, cls)
           return `<li${n ? '' : ' class="none"'}>${icon(cls)}<b>${n}</b><span>${cls}</span></li>`
@@ -413,7 +429,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     if (!coached) return
     const cp = coach.score(shown)
     el('fill').style.height = `${winPercent(cp)}%`
-    el('score').textContent = Math.abs(cp) >= 10_000 ? '#' : `${cp > 0 ? '+' : ''}${(cp / 100).toFixed(1)}`
+    el('score').textContent = barText(cp)
     // White's share grows from White's side of the board.
     const whiteBelow = (game.options.playerColor === 'white') !== el('side').classList.contains('flipped')
     el('evalbar').classList.toggle('flipped', !whiteBelow)
@@ -555,6 +571,18 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     })
   }
 
+  /** A casual game waits while you look at another screen. Not a rated one, where that would be extra time. */
+  function rest() {
+    if (!game || game.options.rated || untimed()) return
+    if (away && !game.paused && game.playersTurn) {
+      rested = true // first: pausing draws the page, which comes back here
+      game.pause(true)
+    } else if (!away && rested) {
+      rested = false
+      game.pause(false)
+    }
+  }
+
   function newGame() {
     if (ratedMode() && !from) return newOpponent(ratedControl())
     const data = new FormData(setup)
@@ -596,6 +624,8 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
   function start(options: GameOptions, saved?: GameRecord) {
     if (from) options = { ...options, startFen: from, playerColor: from.split(' ')[1] === 'b' ? 'black' : 'white' }
     game?.close()
+    rested = false
+    result = undefined
     // Leaving an unfinished rated game for another one loses it.
     if (!saved || !options.rated) deps.rated?.forfeit()
     // A rematch or a saved game brings its own; a new game takes the form's.
@@ -714,8 +744,11 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
   function aboutBot() {
     const character = picked()
     if (!character) return
+    const open = el('cast-about').querySelector('details')?.open
+    const total = Object.values(botStars).flat().filter((s) => s.have).length
+    const won = (botStars[character.name] ?? []).filter((s) => s.have).length
     const goals = (botStars[character.name] ?? []).map((s) => `<li${s.have ? ' class="won"' : ''} aria-label="${s.about}: ${s.have ? 'done' : 'not yet'}">${s.about}</li>`)
-    el('cast-about').innerHTML = `<b>${character.name}</b> <span>${character.elo} · ${character.style}</span><br>${character.about}<ul>${goals.join('')}</ul>`
+    el('cast-about').innerHTML = `<b>${character.name}</b> <span>${character.elo} · ${character.style}</span><br>${character.about}<details${open ? ' open' : ''}><summary>${won} of ${goals.length} stars won · ${total} of ${STARS} in all</summary><ul>${goals.join('')}</ul></details>`
   }
 
   /** Matches the rest of the page to the form. */
@@ -769,7 +802,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
   })
   function unfold(on: boolean) {
     el('options').hidden = !on
-    el('change-setup').textContent = on ? 'Done' : 'Change'
+    el('change-setup').textContent = on ? 'Hide options' : 'Change'
     el('change-setup').setAttribute('aria-expanded', String(on))
   }
   el('change-setup').addEventListener('click', () => unfold(!!el('options').hidden))
@@ -787,7 +820,19 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     unfold(false)
     newGame()
   })
-  resign.addEventListener('click', () => game?.resign())
+  let doubt: ReturnType<typeof setTimeout> | undefined
+  /** Asks once more, on the same button, for a few seconds. */
+  function sure(asking: boolean) {
+    clearTimeout(doubt)
+    resign.classList.toggle('asking', asking)
+    resign.textContent = asking ? 'Press again to resign' : 'Resign'
+    if (asking) doubt = setTimeout(sure, 4000, false)
+  }
+  resign.addEventListener('click', () => {
+    if (!resign.classList.contains('asking')) return sure(true)
+    sure(false)
+    game?.resign()
+  })
   const ticker = setInterval(renderClocks, 100)
   function noteTime() {
     const file = game && deps.fileOf?.(game.record)
@@ -819,8 +864,6 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
       row.innerHTML = list.map((_, i) => `<i${i < count ? ' class="won"' : ''}>★</i>`).join('')
       row.setAttribute('aria-label', `${count} of ${list.length} stars`)
     }
-    const total = Object.values(all).flat().filter((s) => s.have).length
-    el('star-total').textContent = `★ ${total} of ${STARS} stars`
     aboutBot()
   }
 
@@ -836,8 +879,22 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     playNamed,
     /** The game on the board, if it is not over. */
     current: () => (game && !game.over && !failed ? game.record : undefined),
+    /** Call when this screen opens or closes. */
+    here(on: boolean) {
+      away = !on
+      rest()
+      if (on) result?.()
+    },
+    /** For the sidebar, while another screen is open. */
+    away(): Away | undefined {
+      if (!game || failed) return
+      if (game.over) return result && { text: `${el('over-title').textContent} ${el('over-why').textContent}`, over: true }
+      const clock = untimed() ? undefined : formatClock(game.timeLeft(game.options.playerColor))
+      return { text: game.paused ? 'Game paused' : game.playersTurn ? 'Your move' : `${opponent() ?? 'Bot'} is thinking`, clock, low: el('bottom').classList.contains('low') }
+    },
     /** Call before removing the view. */
     close() {
+      clearTimeout(doubt)
       clearInterval(ticker)
       clearInterval(noter)
       noLongerClosing()

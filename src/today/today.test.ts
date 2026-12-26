@@ -35,15 +35,20 @@ describe('days', () => {
 describe('tasks', () => {
   const day = dayOf('2026.12.25')!
   const game = { date: '2026.12.25', white: 'You', black: 'Bot Pip (600)', result: '1-0' } as GameRecord
-  const none: Found = { games: [], dailyDone: false, mistakes: { due: 0, all: 0 }, lines: { due: 0, started: 0 } }
+  const none: Found = { games: [], dailyDone: false, mistakes: { due: 0, all: 0, checked: 0 }, lines: { due: 0, started: 0 } }
   it('start undone for someone new', () => expect(tasks(none, day).some((t) => t.done)).toBe(false))
   it('are done when nothing is left', () => {
-    const all = tasks({ games: [game], dailyDone: true, mistakes: { due: 0, all: 3 }, lines: { due: 0, started: 2 } }, day)
+    const all = tasks({ games: [game], dailyDone: true, mistakes: { due: 0, all: 3, checked: 3 }, lines: { due: 0, started: 2 } }, day)
     expect(all.every((t) => t.done)).toBe(true)
     expect(all[0].about).toBe('1 game today, 1 won.')
   })
+  it('tell checked games without mistakes from games not checked', () => {
+    const say = (checked: number) => tasks({ ...none, mistakes: { due: 0, all: 0, checked } }, day)[2]
+    expect(say(0).button).toBe('Find them')
+    expect(say(2)).toMatchObject({ done: false, button: 'Check more' })
+  })
   it('say what is waiting', () => {
-    const [play, , improve, openings] = tasks({ ...none, games: [{ ...game, date: '2026.12.24' }], unfinished: 'Rosie', mistakes: { due: 1, all: 3 }, lines: { due: 2, started: 2 } }, day)
+    const [play, , improve, openings] = tasks({ ...none, games: [{ ...game, date: '2026.12.24' }], unfinished: 'Rosie', mistakes: { due: 1, all: 3, checked: 3 }, lines: { due: 2, started: 2 } }, day)
     expect(play).toMatchObject({ done: false, button: 'Carry on', about: 'Your game with Rosie is waiting.' })
     expect(improve.about).toBe('1 position from your own games is ready.')
     expect(openings.about).toBe('2 lines to review.')

@@ -1,5 +1,5 @@
 // What the saved games say about you. No DOM.
-import { botOf, fromStart, mySide } from '../saved'
+import { botOf, fromStart, mySide, youMoved } from '../saved'
 import type { GameRecord } from '../types'
 
 export interface Played {
@@ -13,9 +13,9 @@ export interface Played {
 export function history(newestFirst: GameRecord[]): Played[] {
   let rating: number | undefined
   return [...newestFirst].reverse().flatMap((game) => {
-    const { result, date, moves } = game
+    const { result, date } = game
     const bot = botOf(game)
-    if (!bot || result === '*' || !moves.length || !fromStart(game)) return []
+    if (!bot || result === '*' || !youMoved(game) || !fromStart(game)) return []
     const botElo = bot.elo
     const score = result === '1/2-1/2' ? 0.5 : (result === '1-0') === (mySide(game) === 'white') ? 1 : 0
     // Start level with the first bot faced, then move as Elo does (K = 40).

@@ -15,6 +15,6 @@ test('a named bot has its own style, so none is mentioned', () => {
 })
 
 test('a rated game shows the Elo that counts, once it is known', () => {
-  expect(setupLine({ ...plain, rated: { clock: 'Blitz', rating: 1210 } })).toEqual({ title: 'Someone near your Elo', details: 'Blitz 1210 · 5 min' })
+  expect(setupLine({ ...plain, rated: { clock: 'Blitz', rating: 1210 } })).toEqual({ title: 'Near your Elo', details: 'Blitz 1210 · 5 min' })
   expect(setupLine({ ...plain, rated: { clock: 'Blitz' } }).details).toBe('Blitz · 5 min')
 })

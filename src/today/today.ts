@@ -38,7 +38,7 @@ export interface Found {
   playedToday?: boolean // one ended today, whenever it began
   unfinished?: string // who you are in the middle of a game with
   dailyDone: boolean
-  mistakes: { due: number; all: number }
+  mistakes: { due: number; all: number; checked: number } // `checked` counts games
   lines: { due: number; started: number }
 }
 export interface Task { id: 'play' | 'daily' | 'improve' | 'openings'; name: string; about: string; button: string; done: boolean }
@@ -57,8 +57,8 @@ export function tasks({ games, playedToday, unfinished, dailyDone, mistakes, lin
     { id: 'daily', name: 'Puzzle of the day', done: dailyDone, about: dailyDone ? 'Solved. A new one comes tomorrow.' : 'One puzzle, new every day.', button: dailyDone ? 'More puzzles' : 'Solve' },
     {
       id: 'improve', name: 'Practice your mistakes', done: !!mistakes.all && !mistakes.due,
-      about: mistakes.due ? `${count(mistakes.due, 'position')} from your own games ${mistakes.due === 1 ? 'is' : 'are'} ready.` : mistakes.all ? 'All caught up. They come back when it is time.' : 'Check your games to find out what to work on.',
-      button: mistakes.due ? 'Practice' : mistakes.all ? 'Improve' : 'Find them',
+      about: !mistakes.all && mistakes.checked ? `Nothing to try again from ${count(mistakes.checked, 'checked game')}. Check more to find some.` : mistakes.due ? `${count(mistakes.due, 'position')} from your own games ${mistakes.due === 1 ? 'is' : 'are'} ready.` : mistakes.all ? 'All caught up. They come back when it is time.' : 'Check your games to find out what to work on.',
+      button: mistakes.due ? 'Practice' : mistakes.all ? 'Improve' : mistakes.checked ? 'Check more' : 'Find them',
     },
     {
       id: 'openings', name: 'Openings', done: !!lines.started && !lines.due,

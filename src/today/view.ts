@@ -13,7 +13,7 @@ const ICON: Record<Task['id'], string> = {
 export const TICK = 'M5 12.5l4.5 4.5L19 7.5'
 export const drawing = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`
 
-export function renderToday(root: HTMLElement, found: Found & { days: Set<number>; tries: Try[] }, day: number, open: (id: Task['id']) => void) {
+export function renderToday(root: HTMLElement, found: Found & { days: Set<number>; tries: Try[] }, day: number, open: (id: Task['id'] | 'lessons') => void) {
   const list = tasks(found, day)
   const now = streak(found.days, day)
   const best = longest(found.days)
@@ -28,26 +28,34 @@ export function renderToday(root: HTMLElement, found: Found & { days: Set<number
     const name = new Date(d.day * 86_400_000).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
     return `<i class="${[d.done && 'done', d.today && 'now', d.later && 'later'].filter(Boolean).join(' ')}" title="${name}${d.done ? ': done' : ''}">${new Date(d.day * 86_400_000).getUTCDate()}</i>`
   }
+  // Before you have done anything there is no streak or week to show.
+  const begun = found.days.size > 0
+  const next = list.findIndex((t) => !t.done)
+  const item = (t: Task) => `<li${t.done ? ' class="done"' : ''}><span class="mark">${drawing(t.done ? TICK : ICON[t.id])}</span><div><b>${t.name}</b><p data-about="${t.id}"></p></div><button data-task="${t.id}">${t.button}</button></li>`
   root.innerHTML = `
     <div class="page today">
       <div><h2>Today</h2><p class="quiet">${heading}</p></div>
-      <section class="streak">
+      ${!begun ? `<section class="streak first">
+        <div><h3>Play your first game</h3><p>Pick a bot you can beat. Afterwards you see your best and worst moves.</p>
+          <small>Do any one thing a day and your streak starts here.</small></div>
+        <div class="starts"><button class="primary" data-task="play">Play a bot</button><button data-task="lessons">Start a lesson</button></div>
+      </section>` : `<section class="streak">
         <div><b>${now}</b><span>${now === 1 ? 'day' : 'days'} in a row</span>
           <p>${found.days.has(day) ? 'Done for today. Come back tomorrow.' : now ? 'Do any one of these to keep it going.' : 'Do any one of these to start a streak.'}</p>
           <small>Longest: ${best} ${best === 1 ? 'day' : 'days'}</small></div>
         <div class="month" role="img" aria-label="${calendar(found.days, day).filter((d) => d.done).length} active days in the last five weeks">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d) => `<em>${d}</em>`).join('')}${calendar(found.days, day).map(cell).join('')}</div>
-      </section>
-      <ul class="tasks">${list
-        .map((t) => `<li${t.done ? ' class="done"' : ''}><span class="mark">${drawing(t.done ? TICK : ICON[t.id])}</span><div><b>${t.name}</b><p></p></div><button data-task="${t.id}">${t.button}</button></li>`)
-        .join('')}</ul>
-      <h3>This week</h3>
-      <div class="tiles week">${tile('Games', games.length)}${tile('Won', games.filter((g) => outcome(g) === 'win').length)}${tile('Rated puzzles', tries.length)}${tile('Solved', tries.filter((t) => t.score).length)}</div>
+      </section>`}
+      ${next < 0 ? '' : `<ul class="tasks now">${item(list[next])}</ul>`}
+      <ul class="tasks rest">${list.filter((_, i) => i !== next && (begun || i)).map(item).join('')}</ul>
+      ${!begun ? '' : `<h3>This week</h3>
+      <div class="tiles week">${tile('Games', games.length)}${tile('Won', games.filter((g) => outcome(g) === 'win').length)}${tile('Rated puzzles', tries.length)}${tile('Solved', tries.filter((t) => t.score).length)}</div>`}
     </div>`
-  root.querySelectorAll('.tasks p').forEach((p, i) => (p.textContent = list[i].about))
+  if (!begun) root.querySelector('.tasks.now')?.remove() // the box above says it
+  for (const t of list) root.querySelector(`[data-about="${t.id}"]`)?.replaceChildren(t.about)
   // The first thing left to do stands out.
-  root.querySelector('.tasks li:not(.done) button')?.classList.add('primary')
-  root.querySelector('.tasks')!.addEventListener('click', (event) => {
+  root.querySelector('.tasks.now button')?.classList.add('primary')
+  root.querySelector('.page')!.addEventListener('click', (event) => {
     const id = (event.target as HTMLElement).dataset.task
-    if (id) open(id as Task['id'])
+    if (id) open(id as Task['id'] | 'lessons')
   })
 }

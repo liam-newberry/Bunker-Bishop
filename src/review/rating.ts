@@ -1,7 +1,8 @@
 // The rating a side played like in one game. No DOM, no engine.
 import type { GameRecord, ReviewedMove } from '../types'
 
-const MIN_MOVES = 5
+/** Moves past the opening that a guess needs. */
+export const MIN_MOVES = 5
 /** The ratings Maia is asked about. */
 export const LEVELS = [1000, 1800, 2600]
 /** Moves less likely than this all count the same. */

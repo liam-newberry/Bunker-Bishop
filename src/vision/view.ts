@@ -116,7 +116,7 @@ export function mountVision(root: HTMLElement) {
   let last: string | undefined
   function hint() {
     const n = drill === 'knight' ? jumps(knight, goals[0]) : goals.length
-    el('ask').textContent = drill === 'knight' ? `${n} ${n === 1 ? 'jump' : 'jumps'} to go` : `${n} loose ${n === 1 ? 'piece' : 'pieces'} to find`
+    el('ask').textContent = drill === 'knight' ? `Shortest way: ${n} ${n === 1 ? 'jump' : 'jumps'} to go` : `${n} loose ${n === 1 ? 'piece' : 'pieces'} to find`
   }
 
   function tap(square: string) {
