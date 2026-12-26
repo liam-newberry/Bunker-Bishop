@@ -1,19 +1,20 @@
 // Your Elo on the Stats screen, and the words for it elsewhere.
 import { chart } from '../screens'
-import { totals } from '../stats/stats'
-import { CLOCKS, gamesOf, ratingOf, type Entry, type Ledger } from './rating'
+import { totals, type Played } from '../stats/stats'
+import { CLOCKS, gamesOf, ratingOf, type Ledger } from './rating'
 import './rated.css'
 
 /** For example "+10" or "−8". */
 export const changeText = (by: number) => (by > 0 ? `+${by}` : by < 0 ? `−${-by}` : '±0')
 
 /** For example "3 won, 1 drawn, 2 lost". */
-export function record(games: Entry[]) {
+export function record(games: Played[]) {
   const { wins, draws, losses } = totals(games)
   return games.length ? `${wins} won, ${draws} drawn, ${losses} lost` : 'no rated games yet'
 }
 
-export function renderRated(page: HTMLElement, ledger?: Ledger) {
+/** `charted` names an Elo whose chart is already on the page. */
+export function renderRated(place: HTMLElement, ledger?: Ledger, charted?: string) {
   if (!ledger?.games.length) return
   const section = document.createElement('section')
   section.className = 'rated'
@@ -22,7 +23,7 @@ export function renderRated(page: HTMLElement, ledger?: Ledger) {
     const games = gamesOf(ledger, clock)
     const name = clock ? `${clock} Elo` : 'Elo before each clock had its own'
     return games.length ? `<h3>${name}: <b>${Number(ratingOf(ledger, clock))}</b></h3><p class="quiet">${record(games)}. Highest: ${Math.max(...games.map((g) => g.rating))}.</p>
-      ${chart(games, `Your ${name} after each rated game`)}` : ''
+      ${name === charted ? '' : chart(games, `Your ${name} after each rated game`)}` : ''
   }
   section.innerHTML = `${[...CLOCKS, undefined].map(part).join('')}
     <table><tr><th>Latest rated games</th><th>Clock</th><th>Their Elo</th><th>Result</th><th>Change</th><th>Your Elo</th></tr></table>`
@@ -35,5 +36,5 @@ export function renderRated(page: HTMLElement, ledger?: Ledger) {
     for (const text of [g.clock ?? '', g.botElo, g.score === 1 ? 'Won' : g.score ? 'Drew' : 'Lost', changeText(g.change), g.rating]) row.insertCell().textContent = String(text)
     row.cells[4].className = g.change > 0 ? 'up' : g.change < 0 ? 'down' : ''
   }
-  page.querySelector('h2')!.after(section)
+  place.append(section)
 }

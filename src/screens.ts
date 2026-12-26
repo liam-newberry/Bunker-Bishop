@@ -4,67 +4,84 @@ import { DEPTHS } from './review/store'
 import { copyText } from './clipboard'
 import { getPref, setPref } from './prefs'
 import type { Ledger } from './rated/rating'
-import { renderRated } from './rated/view'
+import { record, renderRated } from './rated/view'
 import type { Entry } from './stats/breakdown'
 import { renderBreakdown } from './stats/breakdownView'
+import { lineChart } from './stats/lineChart'
+import { mainRating } from './stats/progress'
+import { progressHtml } from './stats/progressView'
 import { history, totals, type Played } from './stats/stats'
 import { ACCENTS, BOARDS, PIECE_SETS, themeCss } from './themes/themes'
 
 /** One line: your rating after each game. */
-export function chart(played: Played[], label = 'Your estimated rating after each game') {
-  const ratings = played.map((p) => p.rating)
-  const low = Math.floor((Math.min(...ratings) - 20) / 100) * 100
-  const high = Math.ceil((Math.max(...ratings) + 20) / 100) * 100
-  const x = (i: number) => 48 + (played.length > 1 ? (i / (played.length - 1)) * 560 : 280)
-  const y = (r: number) => 10 + (1 - (r - low) / (high - low)) * 170
-  const grid = [low, (low + high) / 2, high]
-    .map((r) => `<line x1="48" x2="608" y1="${y(r)}" y2="${y(r)}"/><text x="40" y="${y(r) + 4}">${r}</text>`)
-    .join('')
-  const dots = played
-    .map((p, i) => {
-      const tip = `Game ${i + 1}, ${p.date.replace(/[<>&]/g, '')}: ${p.rating} (${p.score === 1 ? 'won' : p.score ? 'drew' : 'lost'} against ${p.botElo})`
-      return `<g><circle class="hit" cx="${x(i)}" cy="${y(p.rating)}" r="10"/><circle class="dot" cx="${x(i)}" cy="${y(p.rating)}" r="${played.length > 60 ? 0 : 4}"/><title>${tip}</title></g>`
-    })
-    .join('')
-  return `<svg class="chart" viewBox="0 0 620 190" role="img" aria-label="${label}">
-    ${grid}<polyline points="${ratings.map((r, i) => `${x(i)},${y(r)}`).join(' ')}"/>${dots}</svg>`
-}
+export const chart = (played: Played[], label = 'Your estimated rating after each game', width?: number) =>
+  lineChart(
+    played.map((p, i) => ({
+      value: p.rating,
+      tip: `Game ${i + 1}, ${p.date.replace(/[<>&]/g, '')}: ${p.rating} (${p.score === 1 ? 'won' : p.score ? 'drew' : 'lost'} against ${p.botElo})`,
+    })),
+    label,
+    { width },
+  )
 
 /** For screens with nothing on them yet. */
 export const PLAY_BUTTON = '<p><button class="primary" data-go>Play a game</button></p>'
 
-export function renderStats(root: HTMLElement, entries: Entry[], ledger?: Ledger) {
+/** Returns the place for more numbers. */
+export function renderStats(root: HTMLElement, entries: Entry[], ledger?: Ledger): HTMLElement {
   const played = history(entries.map((e) => e.game))
-  if (!played.length) {
-    root.innerHTML = '<div class="page"><h2>Your stats</h2><p>Finish a game against the bot to see stats.</p>' + PLAY_BUTTON + '</div>'
-    renderRated(root.querySelector('.page')!, ledger)
-    return
+  const mine = entries.filter((e) => history([e.game]).length)
+  const main = mainRating(played, ledger)
+  root.innerHTML = `<div class="page"><h2>Your stats</h2>${main ? progressHtml(main, mine) : `<p>Finish a game against the bot to see stats.</p>${PLAY_BUTTON}`}</div>`
+  const page = root.querySelector<HTMLElement>('.page')!
+  if (!main) {
+    renderRated(page, ledger)
+    return page
   }
-  const all = totals(played)
-  const tile = (label: string, value: number) => `<div class="tile"><b>${value}</b>${label}</div>`
+  const toggle = document.createElement('button')
+  toggle.dataset.id = 'stats-toggle'
+  const more = document.createElement('div')
+  more.className = 'stats-more'
+  const unfold = (on: boolean) => {
+    more.hidden = !on
+    toggle.textContent = on ? 'Fewer details' : 'More details'
+    toggle.setAttribute('aria-expanded', String(on))
+  }
+  unfold(getPref('stats-details') === 'on')
+  toggle.addEventListener('click', () => {
+    unfold(!!more.hidden)
+    setPref('stats-details', more.hidden ? 'off' : 'on')
+  })
+  page.append(toggle, more)
+  if (played.length) {
+    const summary = document.createElement('p')
+    summary.className = 'quiet'
+    summary.textContent = `${played.length} ${played.length === 1 ? 'game' : 'games'}: ${record(played)}.`
+    toggle.before(summary)
+  }
+  renderRated(more, ledger, main.name)
+  if (played.length) {
+    renderResults(more, played, main.games !== played)
+    renderBreakdown(more, mine)
+  }
+  return more
+}
+
+/** The estimate, and your results against each strength of bot. */
+function renderResults(place: HTMLElement, played: Played[], withChart: boolean) {
   const near = (p: Played) => Math.round(p.botElo / 100) * 100 // rated games are played at any number
-  const bots = [...new Set(played.map(near))].sort((a, b) => a - b)
-  const rows = bots
+  const rows = [...new Set(played.map(near))]
+    .sort((a, b) => a - b)
     .map((elo) => {
       const t = totals(played.filter((p) => near(p) === elo))
       return `<tr><th>Bot ${elo}</th><td>${t.games}</td><td>${t.wins}</td><td>${t.draws}</td><td>${t.losses}</td></tr>`
     })
     .join('')
-  root.innerHTML = `
-    <div class="page">
-      <h2>Your stats</h2>
-      <div class="tiles">
-        ${tile('Estimated rating', played[played.length - 1].rating)}${tile('Games', all.games)}
-        ${tile('Wins', all.wins)}${tile('Draws', all.draws)}${tile('Losses', all.losses)}
-      </div>
-      <h3>Estimated rating, game by game</h3>
-      ${chart(played)}
-      <p class="quiet">An estimate from your results against the bot, not an official rating.</p>
-      <table><tr><th>To the nearest 100</th><th>Games</th><th>Won</th><th>Drew</th><th>Lost</th></tr>${rows}</table>
-    </div>`
-  const mine = entries.filter((e) => history([e.game]).length)
-  renderRated(root.querySelector('.page')!, ledger)
-  renderBreakdown(root.querySelector('.page')!, mine)
+  place.insertAdjacentHTML('beforeend', `
+    <h3>Estimated rating: ${played[played.length - 1].rating}</h3>
+    ${withChart ? chart(played) : ''}
+    <p class="quiet">An estimate from your results against the bot, not an official rating.</p>
+    <table><tr><th>To the nearest 100</th><th>Games</th><th>Won</th><th>Drew</th><th>Lost</th></tr>${rows}</table>`)
 }
 
 /** Each choice in Settings: saved under `key`, shown as a data attribute of <body>. */

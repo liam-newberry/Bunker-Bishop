@@ -204,7 +204,7 @@ export function mountPuzzles(root: HTMLElement) {
 }
 
 /** Your puzzle Elo on the Stats screen. */
-export function renderPuzzleStats(page: HTMLElement, saved?: Saved) {
+export function renderPuzzleStats(place: HTMLElement, saved?: Saved) {
   if (!saved?.tries.length) return
   const section = document.createElement('section')
   section.className = 'rated'
@@ -212,5 +212,5 @@ export function renderPuzzleStats(page: HTMLElement, saved?: Saved) {
   section.innerHTML = `<h3>Puzzle Elo: <b>${Number(saved.rating)}</b></h3>
     <p class="quiet">${saved.tries.filter((t) => t.score).length} of ${saved.tries.length} solved. Highest: ${Math.max(...saved.tries.map((t) => Number(t.rating)))}.</p>
     ${chart(saved.tries.slice(-200), 'Your puzzle Elo after each puzzle')}`
-  ;(page.querySelector('.rated') ?? page.querySelector('h2')!).after(section)
+  place.append(section)
 }

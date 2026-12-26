@@ -6,7 +6,7 @@ export interface Entry { game: GameRecord; summary?: Summary }
 export interface Row { name: string; win: number; draw: number; loss: number; games: number; accuracy?: number }
 
 const KINDS = ['Bullet', 'Blitz', 'Rapid', 'Classical', 'No clock']
-const average = (list: number[]) => (list.length ? Math.round((list.reduce((a, b) => a + b, 0) / list.length) * 10) / 10 : undefined)
+export const average = (list: number[]) => (list.length ? Math.round((list.reduce((a, b) => a + b, 0) / list.length) * 10) / 10 : undefined)
 
 /** Your share of the points: a draw counts half. */
 export const score = ({ win, draw, games }: Row) => Math.round(((win + draw / 2) / games) * 100)
@@ -49,10 +49,4 @@ export function streaks(entries: Entry[]) {
   let run = 0
   for (const r of results) best = Math.max(best, (run = r === 'win' ? run + 1 : 0))
   return { current: first < 0 ? results.length : first, best }
-}
-
-/** Average accuracy of your latest games, and of the same number before them. Newest first. */
-export function form(entries: Entry[], count = 10) {
-  const known = entries.flatMap(({ summary }) => summary?.accuracy ?? [])
-  return { now: average(known.slice(0, count)), before: known.length >= count * 2 ? average(known.slice(count, count * 2)) : undefined, games: Math.min(count, known.length) }
 }
