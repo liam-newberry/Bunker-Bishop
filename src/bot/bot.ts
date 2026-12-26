@@ -1,10 +1,12 @@
 import type { Bot, BotMove } from '../types'
-import { decode, encode, sample, thinkMs, type Clock } from './encode'
+import { decode, encode, losing, sample, thinkMs, type Clock } from './encode'
 import type { Answer } from './model'
 
 export interface HumanMove extends BotMove {
   /** How long a person would have thought about it. */
   thinkMs?: number
+  /** How likely it is to lose, from 0 to 1. */
+  losing?: number
 }
 
 /** A bot that also looks at the positions that led here, oldest first, and at its clock. */
@@ -61,7 +63,7 @@ export function createBot(): HumanBot & { close(): void } {
       if (!moves.length) throw new Error('no legal moves')
       const answer = await ask({ tokens, botElo, playerElo })
       const probabilities = decode(answer.moves, moves)
-      return { uci: sample(probabilities), probabilities, thinkMs: thinkMs(answer.time) }
+      return { uci: sample(probabilities), probabilities, thinkMs: thinkMs(answer.time), losing: losing(answer.result) }
     },
     close: stop,
   }

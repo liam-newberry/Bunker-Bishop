@@ -4,6 +4,7 @@ import { TOKENS, type Encoded } from './encode'
 export interface Answer {
   moves: Float32Array
   time: Float32Array
+  result: Float32Array // loss, draw, win
 }
 
 /** Loads Maia-3 and returns a function giving the logits for one position. */
@@ -18,6 +19,6 @@ export async function loadModel(bytes: ArrayBuffer | Uint8Array) {
       elo_self: new ort.Tensor('float32', [botElo], [1]),
       elo_oppo: new ort.Tensor('float32', [playerElo], [1]),
     })
-    return { moves: out.logits_move.data as Float32Array, time: out.logits_time.data as Float32Array }
+    return { moves: out.logits_move.data as Float32Array, time: out.logits_time.data as Float32Array, result: out.logits_value.data as Float32Array }
   }
 }

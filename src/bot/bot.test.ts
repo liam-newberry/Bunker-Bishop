@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { existsSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { MOVE_COUNT, POSITIONS, TOKENS, decode, encode, sample, thinkMs } from './encode'
+import { MOVE_COUNT, POSITIONS, TOKENS, decode, encode, losing, sample, thinkMs } from './encode'
 import { loadModel } from './model'
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
@@ -102,5 +102,12 @@ describe.skipIf(!existsSync(MODEL))('the real model', () => {
     const [calm, rushed] = [await typical(250_000), await typical(6_000)]
     console.log(`thinks ${calm.toFixed(0)} ms with time, ${rushed.toFixed(0)} ms without`)
     expect(rushed).toBeLessThan(calm * 0.7)
+  })
+
+  it('knows when a game is lost', { timeout: 60_000 }, async () => {
+    const run = await loadModel(readFileSync(MODEL))
+    const queens = async (fen: string) => losing((await run(encode(fen).tokens, 1500, 1500)).result)
+    expect(await queens('3qk3/ppp2ppp/8/8/8/8/PPP2PPP/4K3 w - - 0 25')).toBeGreaterThan(0.95) // a queen down
+    expect(await queens('3qk3/ppp2ppp/8/8/8/8/PPP2PPP/4K3 b - - 0 25')).toBeLessThan(0.05)
   })
 })
