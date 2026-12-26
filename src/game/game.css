@@ -91,15 +91,16 @@ dialog { background: var(--card); color: inherit; border: 1px solid var(--line);
 .taken piece.pawn + piece.pawn, .taken piece.knight + piece.knight, .taken piece.bishop + piece.bishop,
 .taken piece.rook + piece.rook { margin-left: -12px !important; }
 /* Board letters and numbers: small, inside the corner of each edge square. */
-.cg-wrap coords { font: 600 11px -apple-system, system-ui, sans-serif; opacity: 1; text-transform: none; }
+[data-id='resign'].asking { border-color: var(--error); color: var(--error); }
+.cg-wrap coords { font: 700 12.5px/1.1 -apple-system, system-ui, sans-serif; opacity: 1; text-transform: none; }
 .cg-wrap coords.ranks { left: 0; top: 0; width: 12.5%; }
 .cg-wrap coords.ranks coord { transform: none; text-align: left; padding: 2px 0 0 3px; box-sizing: border-box; }
 .cg-wrap coords.files { left: 0; bottom: 0; height: auto; text-align: right; }
 .cg-wrap coords.files coord { padding: 0 3px 1px 0; box-sizing: border-box; flex-basis: 0; }
 .orientation-white coords.ranks coord:nth-child(odd), .orientation-white coords.files coord:nth-child(odd),
-.orientation-black coords.ranks coord:nth-child(even), .orientation-black coords.files coord:nth-child(even) { color: var(--light-square); }
+.orientation-black coords.ranks coord:nth-child(even), .orientation-black coords.files coord:nth-child(even) { color: color-mix(in srgb, var(--dark-square) 10%, black); }
 .orientation-white coords.ranks coord:nth-child(even), .orientation-white coords.files coord:nth-child(even),
-.orientation-black coords.ranks coord:nth-child(odd), .orientation-black coords.files coord:nth-child(odd) { color: var(--dark-square); }
+.orientation-black coords.ranks coord:nth-child(odd), .orientation-black coords.files coord:nth-child(odd) { color: color-mix(in srgb, var(--dark-square) 45%, black); }
 /* Pop-ups */
 dialog::backdrop { background: #0009; }
 .promote.cg-wrap { display: flex; gap: 8px; width: auto; height: auto; }

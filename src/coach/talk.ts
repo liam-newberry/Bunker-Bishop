@@ -4,6 +4,7 @@ import type { Color } from 'chessops/types'
 import { opposite } from 'chessops/util'
 import type { MoveClass, ReviewedMove } from '../types'
 import type { Evaluation } from '../review/engine'
+import { MIN_MOVES } from '../review/rating'
 import { explain, lineSan, praise, sacrifice } from '../review/explain'
 import { facts, hanging, position, threatensMate, VALUE, type Facts } from './facts'
 
@@ -107,10 +108,14 @@ export function hints(fen: string, best: string): [string, string] {
 export function summary(reviewed: ReviewedMove[], side?: number): string {
   const moves = reviewed.filter((_, i) => side === undefined || i % 2 === side)
   if (!moves.length) return ''
+  const own = moves.filter((m) => m.cls !== 'book').length
+  const who = side === undefined ? 'Both sides' : 'You'
+  if (!own) return `${who} played ${moves.length === 1 ? 'one book move' : `${moves.length} book moves`}. Too early to ${side === undefined ? 'say more' : 'assess your play'}.`
   const count = (...classes: MoveClass[]) => moves.filter((m) => classes.includes(m.cls)).length
   const accuracy = gameAccuracy(moves)
   const first =
-    side === undefined
+    own < MIN_MOVES ? 'A short game, so it says little about the level.'
+    : side === undefined
       ? `This game had ${accuracy >= 58 ? 'mostly strong moves' : 'plenty of ups and downs'}.`
       : `You ${accuracy >= 77 ? 'played superbly' : accuracy >= 58 ? 'played well' : accuracy >= 31 ? 'had good moments' : 'had a tough one'}.`
   const bad = count('blunder')

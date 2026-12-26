@@ -15,6 +15,7 @@ import '../game/game.css'
 import { keep, ownFile, trimmed } from '../openings/own'
 import { askPromotion } from '../promote'
 import { playMove } from '../sound'
+import { barText } from '../review/score'
 import { winPercent } from '../review/analyse'
 import { lineSan } from '../review/explain'
 import { createLive } from '../review/live'
@@ -27,14 +28,16 @@ import './explore.css'
 
 /** Kept while the app is open, so a look at another screen loses nothing. */
 const tree = createTree()
+/** What was on the board before it was cleared or replaced, until you play on. */
+let undone: { board: Boards['last']; editing?: string } | undefined
 /** The saved boards, once they have been read. */
 let kept: Boards | undefined
 let lastOnDisk = '' // the board as last written, for sure
 let saving = false // one change to the list at a time
 const written = () => new Date().toLocaleDateString('sv').replaceAll('-', '.')
 
-/** `importPgn` asks for a file and reviews it. Call the returned function before removing it. */
-export function mountExplore(root: HTMLElement, importPgn: () => void, mine: Mine) {
+/** `importPgn` asks for a file and reviews it. `drill` opens a line just saved, to practice it. Call the returned function before removing it. */
+export function mountExplore(root: HTMLElement, importPgn: () => void, mine: Mine, drill: (line: string) => void) {
   root.innerHTML = `
     <div class="review explore">
       <div class="evalbar" data-id="evalbar" aria-hidden="true"><div data-id="fill"></div><span data-id="score"></span></div>
@@ -67,7 +70,8 @@ export function mountExplore(root: HTMLElement, importPgn: () => void, mine: Min
         <div class="details" data-id="details">
           <div class="tools">
             <button data-id="flip">Flip board</button>
-            <button data-id="reset">Start position</button>
+            <button data-id="first">Go to the start</button>
+            <button data-id="reset"></button>
             <button data-id="cut" title="Takes out the move on the board and all that follow it"></button>
             <button data-id="as-line">Save as opening line…</button>
           </div>
@@ -86,7 +90,7 @@ export function mountExplore(root: HTMLElement, importPgn: () => void, mine: Min
       <form method="dialog"><button>Close</button></form>
     </dialog>
     <dialog class="boards own-line" data-id="line-dialog">
-      <h2>Save as opening line</h2>
+      <h2 data-id="line-title">Save as opening line</h2>
       <p data-id="line-moves"></p>
       <form data-id="line-form">
         <label>Name<input data-id="line-name" maxlength="60" autocomplete="off" required /></label>
@@ -107,7 +111,7 @@ export function mountExplore(root: HTMLElement, importPgn: () => void, mine: Min
     const promotes = pos.board.getRole(parseSquare(from)!) === 'pawn' && (to[1] === '1' || to[1] === '8')
     const piece = promotes ? await askPromotion(pos.turn) : ''
     if (closed || tree.now.fen !== fen) return
-    if (piece !== undefined && tree.play(from + to + piece)) playMove(tree.now.san!)
+    if (piece !== undefined && tree.play(from + to + piece)) (undone = undefined), playMove(tree.now.san!)
     draw()
   }
 
@@ -135,6 +139,10 @@ export function mountExplore(root: HTMLElement, importPgn: () => void, mine: Min
       : pos.isInsufficientMaterial() ? 'Not enough pieces to win. A draw.'
       : `${turn} to move`
 
+    el('reset').textContent = undone ? 'Undo' : 'Clear the board'
+    el('reset').title = undone ? 'Puts back what was here before' : ''
+    el<HTMLButtonElement>('reset').disabled = !undone && tree.steps.length === 1 && tree.now.fen === INITIAL_FEN
+    el<HTMLButtonElement>('first').disabled = tree.at === 0
     const [, first, , , , number] = tree.steps[0].fen.split(' ')
     const shift = first === 'b' ? 1 : 0
     const make = (tag: string, text = '') => Object.assign(document.createElement(tag), { textContent: text })
@@ -263,7 +271,7 @@ export function mountExplore(root: HTMLElement, importPgn: () => void, mine: Min
         open.addEventListener('click', () => {
           let whole
           try {
-            whole = tree.open(board)
+            keepUndo(() => (whole = tree.open(board)))
           } catch (error) {
             return void (el('trouble').textContent = (error as Error).message)
           }
@@ -316,13 +324,27 @@ export function mountExplore(root: HTMLElement, importPgn: () => void, mine: Min
     root.querySelector<HTMLInputElement>(`[name=line-side][value=${side}]`)!.checked = true
     el<HTMLInputElement>('line-name').value = (tree.opening || 'My line').slice(0, 60)
     el<HTMLInputElement>('line-note').value = el('line-trouble').textContent = ''
+    lineDone(false)
     drawLine()
     lineBox.showModal()
   })
   for (const box of root.querySelectorAll('[name=line-side]')) box.addEventListener('change', drawLine)
+  let savedLine = ''
+  /** Once it is saved, the box offers to practice it. */
+  function lineDone(done: boolean) {
+    for (const part of root.querySelectorAll<HTMLElement>('[data-id=line-form] > :is(label, fieldset)')) part.hidden = done
+    el('line-title').textContent = done ? 'Saved' : 'Save as opening line'
+    el('line-keep').textContent = done ? 'Practice now' : 'Save'
+    el('line-close').textContent = done ? 'Later' : 'Cancel'
+    if (!done) savedLine = ''
+  }
   el('line-close').addEventListener('click', () => lineBox.close())
   el('line-form').addEventListener('submit', async (event) => {
     event.preventDefault()
+    if (savedLine) {
+      lineBox.close()
+      return drill(savedLine)
+    }
     const name = el<HTMLInputElement>('line-name').value.trim()
     const sans = lineMoves()
     const button = el<HTMLButtonElement>('line-keep')
@@ -330,10 +352,11 @@ export function mountExplore(root: HTMLElement, importPgn: () => void, mine: Min
     button.disabled = true
     try {
       const line = { name, note: el<HTMLInputElement>('line-note').value.trim(), side: lineSide(), moves: sans.join(' ') }
-      await ownFile.write(keep((await ownFile.read()) ?? [], line, String(Date.now())))
+      const lines = keep((await ownFile.read()) ?? [], line, String(Date.now()))
+      await ownFile.write(lines)
       if (closed) return
-      lineBox.close()
-      el('status').textContent = 'Saved. Learn it on the Openings screen.'
+      savedLine = lines[0].id
+      lineDone(true)
     } catch (error) {
       if (!closed) el('line-trouble').textContent = `Could not save: ${error instanceof Error ? error.message : error}`
     }
@@ -387,7 +410,7 @@ export function mountExplore(root: HTMLElement, importPgn: () => void, mine: Min
         button.setAttribute('aria-label', `${t.san}: ${t.won} won, ${t.drawn} drawn, ${t.lost} lost`)
         button.title = `${t.won} won, ${t.drawn} drawn, ${t.lost} lost`
         button.addEventListener('click', () => {
-          if (tree.play(t.uci)) playMove(tree.now.san!)
+          if (tree.play(t.uci)) (undone = undefined), playMove(tree.now.san!)
           draw()
         })
         item.append(button)
@@ -421,7 +444,7 @@ export function mountExplore(root: HTMLElement, importPgn: () => void, mine: Min
       if (closed || fen !== tree.now.fen) return
       const cp = fen.split(' ')[1] === 'b' ? -found.cp : found.cp
       el('fill').style.height = `${winPercent(cp)}%`
-      el('score').textContent = Math.abs(cp) >= 10_000 ? '#' : `${cp > 0 ? '+' : ''}${(cp / 100).toFixed(1)}`
+      el('score').textContent = barText(cp)
       const show = el<HTMLInputElement>('arrow').checked
       const line = lineSan(fen, found.pv ?? [])
       el('line').textContent = show && line.length ? `Best line: ${line.join(' ')}` : ''
@@ -452,7 +475,7 @@ export function mountExplore(root: HTMLElement, importPgn: () => void, mine: Min
   el('forward').addEventListener('click', () => go(tree.at + 1))
   el('cut').addEventListener('click', () => {
     if (el('cut').textContent !== 'Sure?') return void (el('cut').textContent = 'Sure?')
-    tree.cut()
+    keepUndo(() => tree.cut())
     draw()
   })
   el('arrow').addEventListener('change', () => void look(tree.now.fen))
@@ -474,15 +497,30 @@ export function mountExplore(root: HTMLElement, importPgn: () => void, mine: Min
     setPref('analysis-tools', on ? 'on' : 'off')
     if (on) el('details').scrollIntoView({ block: 'nearest' })
   })
+  /** Call before putting something else on the board, so it can be undone. */
+  function keepUndo(then: () => void) {
+    const before = { board: tree.board, editing }
+    then() // throws if it can't
+    undone = before.board.moves.length || before.board.lines || before.board.start !== INITIAL_FEN ? before : undefined
+  }
+  el('first').addEventListener('click', () => go(0))
   el('reset').addEventListener('click', () => {
-    editing = undefined
-    tree.reset()
+    if (undone) {
+      tree.open(undone.board!)
+      editing = undone.editing
+      undone = undefined
+    } else
+      keepUndo(() => {
+        tree.reset()
+        editing = undefined
+      })
     draw()
   })
   el('paste').addEventListener('submit', (event) => {
     event.preventDefault()
     try {
-      tree.reset(readFen(el<HTMLInputElement>('fen').value))
+      const fen = readFen(el<HTMLInputElement>('fen').value)
+      keepUndo(() => tree.reset(fen))
       editing = undefined
       draw()
     } catch (error) {

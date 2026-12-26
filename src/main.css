@@ -30,8 +30,16 @@ nav button[aria-current='page'] svg { color: inherit; }
 aside [data-id='message'] { color: var(--error); }
 /* Always in view, also when a small window makes the sidebar scroll. */
 aside [data-id='message']:not(:empty) { position: sticky; bottom: -16px; margin: 0 -10px -16px; padding: 10px 14px 14px; background: var(--card); border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+/* The game waiting for you while another screen is open. */
+aside [data-id='waiting'] { flex: none; display: grid; gap: 2px; padding: 10px 12px; text-align: left; border-color: var(--gold); background: var(--tint); }
+aside [data-id='waiting'] b { font-size: 20px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+aside [data-id='waiting'] b:empty { display: none; }
+aside [data-id='waiting'] span { font-size: 13px; font-weight: 650; }
+aside [data-id='waiting'] small { color: var(--gold-ink); font-size: 12px; }
+aside [data-id='waiting'].low b { color: var(--error); }
 .screen { flex: 1; min-width: 0; overflow: auto; padding: 16px 16px 16px 0; }
 [hidden] { display: none !important; }
+h2[tabindex='-1'] { outline: none; }
 [data-id='other'] > label, [data-id='other'] > p label { margin-right: 16px; }
 [data-id='other'] > ul { list-style: none; padding: 0; display: grid; gap: 9px; max-width: 720px; }
 [data-id='other'] > ul li { display: flex; gap: 2px; align-items: stretch; min-width: 0; padding: 3px; background: var(--card); border: 1px solid var(--line); border-left-width: 3px; border-radius: 12px; box-shadow: var(--shadow); }
@@ -58,6 +66,8 @@ button.open .meta { grid-column: 1; grid-row: 2; color: var(--muted); font-size:
 .last10 i[data-result='win'] { background: #4caf50; }
 .last10 i[data-result='loss'] { background: #e5534b; }
 .last10 i[data-result='draw'] { background: #8b8b8b; }
+button.open .meta b { color: var(--text); font-weight: 600; }
+button.open .accuracy.waiting { background: none; color: var(--muted); font-size: 12px; font-weight: 550; }
 button.open .grade { width: 18px; height: 18px; vertical-align: -4px; margin-left: 4px; }
 [data-id='other'] > ul li button[aria-pressed='true'] { color: var(--gold-ink); }
 .volume { display: flex; flex-direction: column; gap: 9px; padding: 14px 8px 0; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; font-weight: 550; }
@@ -148,3 +158,5 @@ label > input[type='checkbox']:focus-visible { outline: 2px solid var(--focus); 
 @media (prefers-reduced-motion: reduce) { label > input[type='checkbox'] { transition: none; } }
 /* A long menu in a low window. */
 @media (max-height: 860px) { aside { gap: 14px; padding-block: 14px 10px; } }
+.guide form { display: flex; gap: 8px; }
+.guide form button { flex: 1 1 auto; padding: 11px 12px; }

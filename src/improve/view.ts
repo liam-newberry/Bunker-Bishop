@@ -6,6 +6,7 @@ import { run, sources, type Source } from './study'
 import { due, learned, puzzles, today, type Progress } from '../practice/puzzles'
 import { readProgress } from '../practice/store'
 import { mountPractice } from '../practice/view'
+import { puzzlesFor } from '../plan/plan'
 import './improve.css'
 
 const BATCH = 10
@@ -37,9 +38,9 @@ const cost = (lost: number) => (lost < 95 ? `${Math.max(1, Math.round(lost))}% o
 /** Our own words and numbers only, so this is safe as HTML. `ready` counts the puzzles to do now. */
 function report(games: Studied[], ready: (theme: Theme) => number): string {
   const practice = (theme: Theme) =>
-    ready(theme) ? `<button data-theme="${theme}" aria-label="Practice: ${THEMES[theme]}">Practice ${ready(theme)}</button>` : ''
+    ready(theme) ? `<button data-theme="${theme}" aria-label="Practice: ${THEMES[theme]}">Practice ${ready(theme)}</button>` : `<button data-puzzles="${puzzlesFor(theme)}" aria-label="Puzzles for: ${THEMES[theme]}">Puzzles</button>`
   const weak = weaknesses(games)
-  if (!weak.length) return '<p>No mistakes found in these games. Check a few more.</p>'
+  if (!weak.length) return '<p>These games are checked, and nothing in them cost you much. Check a few more, or play stronger bots.</p>'
   // A named weakness is easier to work on than "quieter mistakes", even when those cost more.
   const worst = weak.find((w) => w.theme !== 'quiet') ?? weak[0]
   const top = weak[0].lost
@@ -57,6 +58,7 @@ function report(games: Studied[], ready: (theme: Theme) => number): string {
     </section>
     ${games.length < FEW ? '<p class="quiet">This is a first guess. Check more games for a clearer picture.</p>' : ''}
     <h3>What costs you games</h3>
+    <p class="quiet">Each mistake lowers your chance of winning. Those drops are added up here: 100% makes one whole win.</p>
     <ul class="bars">${weak
       .map((w) => `<li><b>${THEMES[w.theme]}</b><span>${plural(w.count, 'time')}, about ${cost(w.lost)}</span>${practice(w.theme)}<i style="--share:${(w.lost / top) * 100}%"></i></li>`)
       .join('')}</ul>
@@ -76,7 +78,8 @@ function report(games: Studied[], ready: (theme: Theme) => number): string {
 const percent = (share: number) => `${Math.round(share * 100)}%`
 const label = (phase: string) => phase[0].toUpperCase() + phase.slice(1)
 
-export function mountImprove(root: HTMLElement): () => void {
+/** `themed` opens puzzles of a theme, for when none of your own are ready. */
+export function mountImprove(root: HTMLElement, themed: (theme: string) => void): () => void {
   let left = false
   let all: Source[] = []
   let book: Book = {}
@@ -144,12 +147,13 @@ export function mountImprove(root: HTMLElement): () => void {
     closePractice = mountPractice(root, list, () => {
       closePractice?.()
       left = true
-      inner = mountImprove(root)
+      inner = mountImprove(root, themed)
     })
   }
   el('practise').querySelector('button')!.addEventListener('click', () => practise())
   el('report').addEventListener('click', (event) => {
-    const theme = (event.target as HTMLElement).dataset.theme
+    const { theme, puzzles: other } = (event.target as HTMLElement).dataset
+    if (other) themed(other)
     if (theme) practise(theme as Theme)
   })
   let inner: (() => void) | undefined
