@@ -1,0 +1,9 @@
+aside [data-id='update'] { flex: none; }
+/* A restart would interrupt the game. The form for a new game is away only while one is running. */
+#app:has([data-id='setup'][hidden]) aside [data-id='update'] { display: none; }
+dialog.update { width: min(440px, 90vw); }
+.update .news { max-height: 40vh; overflow: auto; white-space: pre-line; line-height: 1.5; }
+.update .choose { display: flex; gap: 8px; margin-top: 18px; }
+.update progress { width: 100%; margin-top: 14px; accent-color: var(--gold); }
+.update [role='status']:empty, .settings .updates [role='status']:empty { display: none; }
+.settings .updates p { margin: 0; }

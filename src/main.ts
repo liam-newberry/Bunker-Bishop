@@ -9,7 +9,7 @@ import { fromPgn, toPgn } from './pgn/pgn'
 import { mountGame } from './game/view'
 import { adopt, deleteGame, exportGame, fileOf, flush, keepRatings, keepReview, listGames, marked, newestGame, openGame, readGame, savedRatings, savedReview, saveGame, setMark, setSummary, settled, summaries, type Listed, type Mark } from './library'
 import { afterGames } from './afterGames'
-import { finishUp, onClosing } from './closing'
+import { closeDown, onClosing } from './closing'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { getPref, setPref } from './prefs'
 import { botOf, mySide, summarise } from './saved'
@@ -60,6 +60,7 @@ import { mountExplore } from './explore/view'
 import { mountVision } from './vision/view'
 import './phone.css'
 import { finishRestore, mountBackup } from './backup/view'
+import { installUpdates, mountUpdates } from './updates/view'
 
 await finishRestore()
 
@@ -112,6 +113,7 @@ app.innerHTML = `
       </div>
       <button data-id="more" aria-expanded="false">${glyph('M4 7h16M4 12h16M4 17h16')} More</button>
     </nav>
+    <button class="primary" data-id="update" hidden>Update ready</button>
     <label class="volume">Sound <input data-id="volume" type="range" min="0" max="1" step="0.05" /></label>
     <span data-id="message" role="alert"></span>
   </aside>
@@ -433,7 +435,10 @@ function settings() {
   show('other')
   mark('settings')
   renderSettings(other)
-  if (!android) mountBackup(other.querySelector('.settings .column')!)
+  if (android) return
+  const [left, right] = other.querySelectorAll<HTMLElement>('.settings .column')
+  mountUpdates(left)
+  mountBackup(right)
 }
 
 function practiceTheme(theme: string) {
@@ -677,7 +682,7 @@ el('play').addEventListener('click', () => (say(''), show('game')))
 other.addEventListener('click', (event) => (event.target as HTMLElement).closest('[data-go]') && el('play').click())
 const match = mountMatch(app.querySelector('[data-id="setup"]')!, estimate)
 // The last moves, results and clocks get to the disk before the window goes.
-void (async () => getCurrentWindow().onCloseRequested(async () => void (await finishUp())))().catch(() => {}) // no window outside the app
+void (async () => getCurrentWindow().onCloseRequested(async () => closeDown()))().catch(() => {}) // no window outside the app
 const slider = el('volume') as HTMLInputElement
 slider.value = String(volume)
 slider.addEventListener('input', () => setVolume(Number(slider.value)))
@@ -713,6 +718,7 @@ else installMenu({
   },
   (error) => say(`Could not make the menu: ${error}`),
 )
+if (!android) installUpdates(el('update')) // a phone gets them from its store
 el('stats').addEventListener('click', () => attempt('Could not list games', stats))
 el('settings').addEventListener('click', () => (say(''), settings()))
 applySettings()

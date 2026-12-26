@@ -2,7 +2,7 @@
 
 The update key proves an update came from us. Its **secret half** stamps updates; its **public half** is in the app and checks the stamp. Whoever has the secret half, its password and access to our releases can put code on every user's Mac.
 
-> The updater is not in the app yet. Until it is, `scripts/sign-update.mjs` stops at "no public key".
+The app looks for `latest.json` in the newest release on GitHub. It holds the version, what's new, where the update file is, and its stamp.
 
 ## Rules
 
@@ -29,24 +29,20 @@ Never run this again once an app with the public half is out: a new key cannot u
 1. Raise the version in `package.json`, `package-lock.json`, `tauri.conf.json`, `Cargo.toml` and `Cargo.lock`. It must be a higher number each time: `0.2.0` to `0.2.1` or `0.3.0`. A new `-beta` name alone is not seen as newer. Merge it to main.
 2. `npm test` and `npm run build` pass.
 3. Build the DMG, sign it with the Developer ID, have Apple notarize it, and staple it.
-4. The owner runs this in a terminal and types the password:
+4. Write what's new in a short plain text file. People see it in the app.
+5. The owner runs this in a terminal and types the password:
 
    ```bash
-   node scripts/sign-update.mjs <path to the DMG>
+   node scripts/sign-update.mjs <path to the DMG> <path to the text file>
    ```
 
-   It checks the key's place, permissions and password, the version, that the code is on main, Apple's signature, and that the stamp matches the public half in the app.
-5. Upload the DMG, the `.app.tar.gz` and the `.sig` to a **draft** release.
-6. Update a copy of the previous version from the draft files before publishing.
-7. The owner presses Publish.
+   It checks the key's place, permissions and password, the version, that the code is on main, Apple's signature, and that the stamp matches the public half in the app. Then it writes `latest.json`.
+6. Make a **draft** release tagged `v` and the version, such as `v0.3.0`, with nothing after it. Upload the DMG, the `.app.tar.gz` and `latest.json`.
+7. The owner publishes it with **Set as the latest release** on and **Set as a pre-release** off. GitHub hides pre-releases from the address the app uses, so nobody would be offered the update.
+8. Open the previous version and update it from inside the app. If that fails, turn on "pre-release" for the new release: that takes the offer back at once.
 
 ## If something goes wrong
 
 - **Key or password lost:** restore the backup. With no backup, make a new key; everyone must download the next version by hand.
 - **Key leaked, or maybe leaked:** treat it as leaked even if it was deleted, because git and GitHub keep old copies. Change the GitHub password and check the releases for files we did not upload. Make a new key. Sign one last update with the **old** key that carries the **new** public half, then never use the old key again. Tell users.
 - **A bad update went out:** apps do not go back to an older version, so publish a fixed one with a higher number.
-
-## For the updater, when it is built
-
-- Set `requireSignedVersion`, so an old update cannot be passed off as a new one.
-- GitHub's "latest release" address skips releases marked Pre-release, and both betas are. Pick an address that works for them.

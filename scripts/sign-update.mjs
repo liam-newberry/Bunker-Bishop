@@ -1,10 +1,10 @@
 // Makes and signs the update file from a finished, notarized DMG. Uploads nothing. Steps: RELEASING.md
-// Run it yourself in a terminal: node scripts/sign-update.mjs <path to the DMG>
+// Run it yourself in a terminal: node scripts/sign-update.mjs <path to the DMG> <text file saying what's new>
 import { spawnSync } from 'node:child_process'
 import { createHash, createPublicKey, verify } from 'node:crypto'
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 
 const root = resolve(import.meta.dirname, '..')
 const keyPath = join(homedir(), '.bunker-bishop', 'update.key')
@@ -59,7 +59,8 @@ function checkProject() {
   const tags = must('Could not list the releases.', 'git', 'ls-remote', '--tags', 'origin')
   for (const [, old] of tags.matchAll(/refs\/tags\/v(\d+\.\d+\.\d+)/g))
     need(newer(version, old), `${version} is not newer than ${old}, which is already out. Nobody would be offered it.`)
-  return { version, pubkey, app: `${conf.productName}.app` }
+  const releases = conf.plugins.updater.endpoints[0].replace(/\/latest\/download\/latest\.json$/, '')
+  return { version, pubkey, app: `${conf.productName}.app`, releases }
 }
 
 function checkApp(app, version) {
@@ -108,11 +109,12 @@ function pack(dmg, app, version, file) {
 }
 
 function main() {
-  need(process.argv[2], 'Usage: node scripts/sign-update.mjs <path to the finished DMG>')
-  const dmg = resolve(process.argv[2])
+  need(process.argv[3], "Usage: node scripts/sign-update.mjs <path to the finished DMG> <text file saying what's new>")
+  const [dmg, news] = process.argv.slice(2).map((path) => resolve(path))
+  need(existsSync(news) && readFileSync(news, 'utf8').trim(), `There is nothing in ${news}.`)
   need(process.stdin.isTTY, 'Run this yourself in a terminal, so that only you type the password.')
   checkKey()
-  const { version, pubkey, app } = checkProject()
+  const { version, pubkey, app, releases } = checkProject()
   must('The DMG is not notarized by Apple.', 'xcrun', 'stapler', 'validate', dmg)
 
   const file = join(dirname(dmg), `Bunker-Bishop-${version}.app.tar.gz`)
@@ -131,7 +133,16 @@ function main() {
   } finally {
     if (!done) for (const f of [file, `${file}.sig`]) rmSync(f, { force: true })
   }
-  console.log(`\nAll checks passed. Upload these two with the DMG:\n  ${file}\n  ${file}.sig`)
+  // What the app reads to learn of a new version.
+  const announcement = join(dirname(dmg), 'latest.json')
+  const latest = {
+    version,
+    notes: readFileSync(news, 'utf8').trim(),
+    pub_date: new Date().toISOString(),
+    platforms: { 'darwin-aarch64': { signature: readFileSync(`${file}.sig`, 'utf8').trim(), url: `${releases}/download/v${version}/${basename(file)}` } },
+  }
+  writeFileSync(announcement, JSON.stringify(latest, null, 2) + '\n')
+  console.log(`\nAll checks passed. Upload these two with the DMG, to a release tagged v${version}:\n  ${file}\n  ${announcement}`)
 }
 
 try {
