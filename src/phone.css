@@ -42,8 +42,6 @@ nav [data-id='more'] { display: none; }
   .card[data-id='live'] .moves { order: 1; }
   .opening:empty { display: none; }
 
-  .tiles:not(.week, .habits) { grid-template-columns: repeat(4, 1fr); }
-  .tiles:not(.week, .habits) .tile:first-child { grid-column: 1 / -1; }
   .tile { padding: 11px 9px; }
   .explore .import { order: 1; }
   .tournament .next { flex-wrap: wrap; }

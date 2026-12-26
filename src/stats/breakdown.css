@@ -1,4 +1,4 @@
-.tiles.habits { grid-template-columns: 2fr 1fr 1fr; }
+.tiles.habits { grid-template-columns: 1fr 1fr; }
 .tiles.habits .tile:first-child { background: var(--card); border-color: var(--line); }
 .tiles.habits .tile:first-child b { color: var(--text); }
 .split { display: grid; gap: 8px; }

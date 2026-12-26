@@ -1,0 +1,8 @@
+.page .verdict { font-size: 19px; font-weight: 650; letter-spacing: -.4px; }
+.trends { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 12px; }
+.trend { min-width: 0; display: grid; gap: 4px; align-content: start; }
+.trend .now { font-size: 34px; line-height: 1.1; letter-spacing: -1px; color: var(--gold-ink); font-variant-numeric: tabular-nums; }
+.trend .chart { margin-top: 6px; }
+.stats-more { display: flex; flex-direction: column; gap: 16px; }
+.stats-more[hidden] { display: none; }
+.page > [data-id='stats-toggle'] { align-self: flex-start; }

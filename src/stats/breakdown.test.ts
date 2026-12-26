@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { GameRecord } from '../types'
-import { byClock, byColor, byOpening, form, score, streaks, type Entry } from './breakdown'
+import { byClock, byColor, byOpening, score, streaks, type Entry } from './breakdown'
 
 const entry = (won: 'win' | 'loss' | 'draw', { white = true, base = 300, accuracy = undefined as number | undefined, opening = '' } = {}): Entry => ({
   game: {
@@ -35,12 +35,5 @@ describe('breakdown', () => {
     expect(streaks([entry('win'), entry('loss'), entry('win'), entry('win'), entry('win')])).toEqual({ current: 1, best: 3 })
     expect(streaks([entry('win'), entry('win')])).toEqual({ current: 2, best: 2 })
     expect(streaks([])).toEqual({ current: 0, best: 0 })
-  })
-
-  it('compares form only with enough games', () => {
-    const at = (accuracy: number) => entry('win', { accuracy })
-    expect(form([at(90), at(80), at(60), at(70)], 2)).toEqual({ now: 85, before: 65, games: 2 })
-    expect(form([at(90), entry('win'), at(60)], 2)).toEqual({ now: 75, before: undefined, games: 2 })
-    expect(form([])).toEqual({ now: undefined, before: undefined, games: 0 })
   })
 })

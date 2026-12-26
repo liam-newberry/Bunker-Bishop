@@ -1,5 +1,5 @@
 // The lower half of the Stats screen: habits, and tables with a bar for each row.
-import { byClock, byColor, byOpening, form, score, streaks, type Entry, type Row } from './breakdown'
+import { byClock, byColor, byOpening, score, streaks, type Entry, type Row } from './breakdown'
 import './breakdown.css'
 
 /** Text only, never HTML: opening names are read back from a file. */
@@ -39,17 +39,11 @@ function table(title: string, rows: Row[]) {
 
 export function renderBreakdown(root: HTMLElement, entries: Entry[]) {
   const { current, best } = streaks(entries)
-  const { now, before, games } = form(entries)
   const tiles = node('div', '', 'tiles habits')
   const tile = (value: string, label: string) => {
     const box = node('div', '', 'tile')
     box.append(node('b', value), label)
     tiles.append(box)
-  }
-  if (now !== undefined) {
-    const change = before === undefined ? 0 : Math.round((now - before) * 10) / 10
-    const trend = before === undefined ? '' : change === 0 ? ', same as the ten before' : `, ${change > 0 ? 'up' : 'down'} ${Math.abs(change).toFixed(1)} from the ten before`
-    tile(`${now.toFixed(1)}%`, `Accuracy, last ${games === 1 ? 'game' : `${games} games`}${trend}`)
   }
   tile(String(current), 'Wins in a row now')
   tile(String(best), 'Longest winning streak')

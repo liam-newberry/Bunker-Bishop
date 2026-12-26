@@ -339,8 +339,8 @@ async function stats() {
   if (!play.playingRated()) await rated.refresh().catch((error) => say(`Could not load your Elo: ${error}`))
   const solved = await readPuzzles().catch((error) => void say(`Could not load your puzzle Elo: ${error}`))
   if (here !== screen) return
-  renderStats(other, games.flatMap((g) => (g.game && !coached.has(g.name) ? [{ game: g.game, summary: details[g.name] }] : [])), rated.ledger)
-  renderPuzzleStats(other.querySelector('.page')!, solved)
+  const more = renderStats(other, games.flatMap((g) => (g.game && !coached.has(g.name) ? [{ game: g.game, summary: details[g.name] }] : [])), rated.ledger)
+  renderPuzzleStats(more, solved)
 }
 
 /** Your saved games against the bot, oldest first, without coached ones. */
