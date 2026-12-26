@@ -5,6 +5,8 @@ import type { Answer } from './model'
 export interface HumanMove extends BotMove {
   /** How long a person would have thought about it. */
   thinkMs?: number
+  /** The model's answers on how long that would be, for `thought`. */
+  times?: ArrayLike<number>
   /** How likely it is to lose, from 0 to 1. */
   losing?: number
 }
@@ -63,7 +65,7 @@ export function createBot(): HumanBot & { close(): void } {
       if (!moves.length) throw new Error('no legal moves')
       const answer = await ask({ tokens, botElo, playerElo })
       const probabilities = decode(answer.moves, moves)
-      return { uci: sample(probabilities), probabilities, thinkMs: thinkMs(answer.time), losing: losing(answer.result) }
+      return { uci: sample(probabilities), probabilities, thinkMs: thinkMs(answer.time), times: answer.time, losing: losing(answer.result) }
     },
     close: stop,
   }
