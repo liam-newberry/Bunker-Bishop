@@ -36,7 +36,7 @@ nav [data-id='more'] { display: none; }
   .status { min-height: 34px; }
   /* Setting up a game needs the room more than an empty board does. */
   .game:has([data-id='setup']:not([hidden])) .side { display: none; }
-  .report .coach, .report [data-id='start'] { order: -1; }
+  .report .coach, .report .steps { order: -1; }
   /* The buttons of a running game stay in view; its moves come after them. */
   .card[data-id='live'] { padding: 10px; gap: 8px; }
   .card[data-id='live'] .moves { order: 1; }
@@ -53,7 +53,7 @@ nav [data-id='more'] { display: none; }
   /* Fingers need bigger targets. */
   button { min-height: 44px; }
   .chips span { padding-block: 12px; }
-  .tools button { font-size: 13px; }
+  .tools button, .steps button { font-size: 13px; }
   .strip li button { min-height: 40px; }
   label.check { min-height: 40px; }
   dialog { box-sizing: border-box; max-width: calc(100vw - 20px); max-height: calc(100dvh - 40px); }

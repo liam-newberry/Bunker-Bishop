@@ -59,8 +59,13 @@
 .report .coach { display: flex; flex-direction: column; gap: 5px; }
 .report [data-id='line'] { color: var(--muted); font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
 .report p:empty { display: none; }
-.tools { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
-.tools button { font-size: 12px; padding: 6px 4px; }
+.tools, .steps { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.tools { padding-top: 6px; border-top: 1px solid var(--line); }
+.tools button, .steps button { font-size: 12px; padding: 6px 4px; }
+.steps { margin-block: 3px 5px; }
+.steps .primary { grid-column: 1 / -1; padding: 9px; font-size: 14px; }
+.details { display: flex; flex-direction: column; gap: 10px; }
+.report > [data-id='toggle'] { margin-top: 4px; padding: 7px; font-size: 13px; }
 .report label.check { font-size: 12px; }
 .report .coach-face svg { width: 20px; height: 20px; }
 /* The grade colors above are for dark; these read on white. */

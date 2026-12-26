@@ -1,15 +1,15 @@
-// The small time chart under the score graph: White's bars go up, Black's go down.
+// The small time chart of a review: White's bars go up, Black's go down.
 import type { GameRecord } from '../types'
 import { moveTimes, spoken, typical } from './times'
 import './times.css'
 
-/** Goes right after `graph` and shares its width. Without times nothing is shown. */
-export function mountTimes(graph: Element, game: GameRecord, pick: (index: number) => void) {
+/** Goes right after `place`. Without times nothing is shown. */
+export function mountTimes(place: Element, game: GameRecord, pick: (index: number) => void) {
   const times = moveTimes(game)
   if (!times) return { show() {} }
   const box = document.createElement('div')
   box.className = 'times'
-  graph.after(box)
+  place.after(box)
 
   const blackFirst = game.moves[0].fenBefore.split(' ')[1] === 'b' ? 1 : 0
   const steps = Math.max(1, times.length - 1)

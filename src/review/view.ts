@@ -13,6 +13,7 @@ import { INITIAL_BOARD_FEN, makeFen, parseFen } from 'chessops/fen'
 import { makeSanAndPlay } from 'chessops/san'
 import { parseSquare, parseUci } from 'chessops/util'
 import { copyText } from '../clipboard'
+import { getPref, setPref } from '../prefs'
 import { toPgn } from '../pgn/pgn'
 import { lineSan } from './explain'
 import { createLive } from './live'
@@ -31,9 +32,9 @@ import { createReview } from './review'
 import { chosenDepth } from './store'
 import './review.css'
 
-const ORDER: MoveClass[] = [
-  'brilliant', 'great', 'best', 'excellent', 'good', 'book', 'inaccuracy', 'mistake', 'miss', 'blunder',
-]
+/** The moves worth stopping at. */
+const KEY: MoveClass[] = ['brilliant', 'great', 'mistake', 'miss', 'blunder']
+const OTHERS: MoveClass[] = ['best', 'excellent', 'good', 'book', 'inaccuracy']
 
 /** Draws the review into `root`. Call the returned function before removing it. */
 export function mountReview(
@@ -67,22 +68,27 @@ export function mountReview(
         <svg class="graph" data-id="graph" viewBox="0 0 100 100" preserveAspectRatio="none" role="img"
           aria-label="White's winning chances over the game"></svg>
         <div class="coach" data-id="coach">${bubbleHtml}</div>
-        <div data-id="lines" hidden></div>
         <p data-id="line"></p>
         <p data-id="opening"></p>
-        <table data-id="counts"></table>
-        <button class="primary" data-id="start" disabled>Start review</button>
-        <div class="tools">
+        <div class="steps">
+          <button class="primary" data-id="key" disabled>Next key moment</button>
           <button data-id="retry" disabled>Retry mistakes</button>
+          <button data-id="follow" disabled>Show follow-up</button>
           <button data-id="answer" hidden>Show answer</button>
           <button data-id="skip" hidden>Next mistake</button>
-          <button data-id="key" disabled>Next key moment</button>
-          <button data-id="follow" disabled>Show follow-up</button>
-          <button data-id="auto" disabled>Auto-play</button>
-          <button data-id="flip">Flip board</button>
-          <button data-id="play-from" disabled title="Play this position against the bot">Play from here</button>
-          <button data-id="copy-moves">Copy moves</button>
-          <button data-id="copy-position">Copy position</button>
+        </div>
+        <table data-id="counts"></table>
+        <button data-id="toggle" aria-expanded="false" hidden>More details</button>
+        <div class="details" data-id="details" hidden>
+          <div data-id="lines" hidden></div>
+          <table data-id="others"></table>
+          <div class="tools">
+            <button data-id="auto" disabled>Auto-play</button>
+            <button data-id="flip">Flip board</button>
+            <button data-id="play-from" disabled title="Play this position against the bot">Play from here</button>
+            <button data-id="copy-moves">Copy moves</button>
+            <button data-id="copy-position">Copy position</button>
+          </div>
         </div>
       </div>
     </div>`
@@ -115,7 +121,7 @@ export function mountReview(
   const square = (uci: string, at: number) => uci.slice(at, at + 2) as Key
   let results: Evidenced[] = []
   let current = -1 // the move on the board; -1 is the starting position
-  const times = mountTimes(el('graph'), game, (index) => results.length && show(index))
+  const times = mountTimes(el('lines'), game, (index) => results.length && show(index))
 
   function taken(at: string) {
     const { board } = parseFen(at).unwrap()
@@ -135,9 +141,12 @@ export function mountReview(
       movable: { color: pos.turn, dests: chessgroundDests(pos) as Map<Key, Key[]> },
     })
     taken(next)
-    // Not while the player looks for a better move: the lines would tell.
-    lines.show(results.length && !retry ? next : undefined)
+    showLines()
   }
+
+  const detailed = () => !el('details').hidden
+  /** Not while the player looks for a better move: the lines would tell. Out of sight, their engine rests. */
+  const showLines = () => lines.show(results.length && !retry && detailed() ? fen : undefined)
 
   /** Puts the end of a line on the board, to look around from there. */
   function playLine(from: string, moves: string[]) {
@@ -174,7 +183,7 @@ export function mountReview(
     const found = await (trying ? live.evaluate(at) : lookAt(current + 1))
     if (closed || at !== fen || retry) return
     const line = lineSan(at, found.pv ?? [])
-    el('line').textContent = line.length && !lines.on ? `Best line: ${line.join(' ')}` : ''
+    el('line').textContent = line.length && !(lines.on && detailed()) ? `Best line: ${line.join(' ')}` : ''
     if (!trying) return
     setBar(blackToMove(at) ? -found.cp : found.cp)
     ground.setAutoShapes(found.best ? [{ orig: square(found.best, 0), dest: square(found.best, 2), brush: 'green' }] : [])
@@ -224,11 +233,10 @@ export function mountReview(
     bubble.show('This is how play could go on. The arrows take you back.')
   }
 
-  /** The next move worth stopping at, going round to the start. */
+  /** The next move worth stopping at, going round to the start. Without any, the first move. */
   function nextKey() {
-    const keys = results.flatMap((m, i) => (['brilliant', 'great', 'mistake', 'miss', 'blunder'].includes(m.cls) ? [i] : []))
-    const to = keys.find((i) => i > current) ?? keys[0]
-    if (to !== undefined) show(to)
+    const keys = results.flatMap((m, i) => (KEY.includes(m.cls) ? [i] : []))
+    show(keys.find((i) => i > current) ?? keys[0] ?? 0)
   }
 
   const lost = (what: unknown) => void (closed || (el('line').textContent = String(what)))
@@ -458,7 +466,7 @@ export function mountReview(
     const [rx, ry] = [400 / (width || 290), 400 / (height || 76)]
     const marks = reviewed
       .map((m, i) =>
-        ['brilliant', 'great', 'mistake', 'miss', 'blunder'].includes(m.cls)
+        KEY.includes(m.cls)
           ? `<ellipse class="dot ${m.cls}" cx="${x(i)}" cy="${100 - winPercent(m.cpWhite)}" rx="${rx}" ry="${ry}"/>`
           : '',
       )
@@ -492,23 +500,27 @@ export function mountReview(
     const boxes = (label: string, w: unknown, b: unknown, id = '') =>
       `<tr class="boxes"${id}><td><b>${w}</b></td><th>${label}</th><td><b>${b}</b></td></tr>`
     // Our icons, class names and numbers only, so this is safe as HTML.
+    const row = (cls: MoveClass) => {
+      const cell = (parity: number) => {
+        const n = count(cls, parity)
+        return `<td class="${n ? cls : 'none'}">${n}</td>`
+      }
+      return `<tr>${cell(white)}<th>${icon(cls)} ${cls}</th>${cell(1 - white)}</tr>`
+    }
     el('counts').innerHTML =
       '<tr class="sides"><td>White</td><th></th><td>Black</td></tr>' +
       boxes('Accuracy', average(white), average(1 - white)) +
-      ORDER.map((cls) => {
-        const cell = (parity: number) => {
-          const n = count(cls, parity)
-          return `<td class="${n ? cls : 'none'}">${n}</td>`
-        }
-        return `<tr>${cell(white)}<th>${icon(cls)} ${cls}</th>${cell(1 - white)}</tr>`
-      }).join('') +
       boxes('Game rating ±200', '…', '…', ` data-id="ratings" title="The rating whose players would most likely have chosen these moves, on the scale of ${scale ? 'Chess.com' : 'Lichess'}. Half come within 200 of the player’s real rating: people play above and below it."`) +
-      phaseRows(white)
-    ;(el('start') as HTMLButtonElement).disabled = !reviewed.length
+      KEY.filter((cls) => reviewed.some((m) => m.cls === cls)).map(row).join('')
+    el('others').innerHTML = OTHERS.map(row).join('') + phaseRows(white)
+    const eventful = reviewed.some((m) => KEY.includes(m.cls))
+    el('key').textContent = eventful ? 'Next key moment' : 'Start review'
+    ;(el('key') as HTMLButtonElement).disabled = !reviewed.length
+    el('toggle').hidden = !reviewed.length
+    detail(getPref('review-details') === 'on')
     ;(el('retry') as HTMLButtonElement).disabled = !mistakes().length
     ;(el('follow') as HTMLButtonElement).disabled = !reviewed.length
     ;(el('auto') as HTMLButtonElement).disabled = !reviewed.length
-    ;(el('key') as HTMLButtonElement).disabled = !reviewed.some((m) => ['brilliant', 'great', 'mistake', 'miss', 'blunder'].includes(m.cls))
 
     el('moves').replaceChildren(
       ...reviewed.map((m, i) => {
@@ -542,7 +554,17 @@ export function mountReview(
 
   el('prev').addEventListener('click', () => results.length && show(current - 1))
   el('next').addEventListener('click', () => results.length && show(current + 1))
-  el('start').addEventListener('click', () => show(0))
+  function detail(on: boolean) {
+    el('details').hidden = !on
+    el('toggle').textContent = on ? 'Fewer details' : 'More details'
+    el('toggle').setAttribute('aria-expanded', String(on))
+  }
+  el('toggle').addEventListener('click', () => {
+    detail(!detailed())
+    setPref('review-details', detailed() ? 'on' : 'off')
+    showLines()
+    void showLine().catch(lost) // the line above goes while the engine's lines show
+  })
   el('graph').addEventListener('click', (event) => {
     if (!results.length) return
     const { left, width } = el('graph').getBoundingClientRect()
