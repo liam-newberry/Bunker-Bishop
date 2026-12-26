@@ -78,7 +78,6 @@ button.open .grade { width: 18px; height: 18px; vertical-align: -4px; margin-lef
 .page .chips span { min-width: 72px; padding: 7px 11px; font-size: 13px; }
 .page fieldset { padding-bottom: 3px; }
 .page legend { margin-bottom: 8px; }
-.page .backup .quiet { margin-bottom: 10px; }
 .tiles { display: grid; grid-template-columns: 1.35fr repeat(4, 1fr); gap: 10px; }
 .tile { min-width: 0; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 13px; color: var(--muted); font-size: 12px; font-weight: 500; box-shadow: var(--shadow); }
 .tile b { display: block; margin-bottom: 3px; font-size: 26px; font-weight: 650; letter-spacing: -.6px; color: var(--text); font-variant-numeric: tabular-nums; }
@@ -104,16 +103,6 @@ button.open .grade { width: 18px; height: 18px; vertical-align: -4px; margin-lef
 .export div { display: flex; gap: 8px; margin-top: 10px; }
 .export div button { flex: 1; }
 .export p { margin: 8px 0 0; min-height: 1.4em; color: var(--muted); }
-.sample.cg-wrap { display: flex; width: max-content; height: auto; border-radius: 8px; overflow: hidden; }
-.sample span { width: 56px; height: 56px; background: var(--light-square); }
-.sample span:nth-child(even) { background: var(--dark-square); }
-.sample.cg-wrap piece { position: static; display: block; width: 56px; height: 56px; background-size: cover; }
-/* Color samples on the setting choices */
-.chips span.sw { display: inline-flex; align-items: center; gap: 8px; }
-.chips span.sw::before { content: ''; width: 16px; height: 16px; flex: none; border-radius: 5px; box-shadow: inset 0 0 0 1px #ffffff40;
-  background: linear-gradient(135deg, var(--sw1) 50%, var(--sw2, var(--sw1)) 50%); }
-.chips span.sw[style*='--sw2']::before { border-radius: 4px; }
-.chips span.sw:not([style*='--sw2'])::before { border-radius: 50%; }
 /* Second pass */
 nav button { font-weight: 600; } aside nav svg { stroke-width: 2; }
 /* Sliders and tick boxes in the app's own style */
@@ -137,7 +126,6 @@ legend, .card legend { font-size: 12px; font-weight: 650; letter-spacing: 0.06em
 .chips label { flex: none; min-width: 0; }
 .chips span { padding: 9px 10px; font-size: 13.5px; }
 .page .chips span { min-width: 0; }
-.chips span.sw { justify-content: flex-start; padding-inline: 12px; }
 label:has(> input[type='checkbox']) { display: inline-flex; align-items: center; gap: 9px; line-height: 1.3; }
 input[type='checkbox'] { margin: 0; vertical-align: baseline; flex: none; }
 /* Brand mark lines up with the nav icons below it. */
