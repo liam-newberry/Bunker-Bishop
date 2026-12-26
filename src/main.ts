@@ -50,7 +50,6 @@ import { mountOpenings, openingsFile } from './openings/view'
 import { mountPuzzles, renderPuzzleStats } from './puzzles/view'
 import { readPuzzles } from './puzzles/store'
 import { mountReview } from './review/view'
-import { thinkTime } from './timing/timing'
 import type { GameRecord, ReviewedMove } from './types'
 import './main.css'
 import { android, installAndroid } from './android'
@@ -689,7 +688,6 @@ const play = mountGame(el('game'), {
   rated,
   judge,
   bot: createBot(),
-  thinkTime,
   unfinished,
   onReview: (game) => review(game),
   coached,

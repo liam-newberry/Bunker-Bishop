@@ -1,9 +1,9 @@
 import { expect, it, vi } from 'vitest'
+import type { Clock } from '../bot/encode'
 import { Game } from './game'
-import { handSpeed, modelElo, pressureElo, reflex } from './human'
+import { handSpeed, modelElo, pressureElo } from './human'
 
 const five = { baseMs: 300_000, incrementMs: 0 }
-const took = { uci: 'c4d5', san: 'Bxd5', fenBefore: '', clockMs: 0, elapsedMs: 0 }
 
 it('plays weaker only when time is short', () => {
   expect([200_000, 60_000, 30_000, 0].map((ms) => pressureElo(1500, ms, five))).toEqual([1500, 1500, 1250, 1000])
@@ -11,28 +11,30 @@ it('plays weaker only when time is short', () => {
   expect(pressureElo(1500, 0, { baseMs: 0, incrementMs: 0 })).toBe(1500)
 })
 
-it('hurries forced moves and take-backs', () => {
-  expect([reflex('d8d5', 1, undefined), reflex('d8d5', 20, took), reflex('g8f6', 20, took)]).toEqual([0, 0.35, 1])
-})
-
-it('is weaker on its next move once the clock is nearly gone', async () => {
+it('tells the model what happened and what the clock says, and plays weaker once it is nearly gone', async () => {
   vi.useFakeTimers()
-  const asked: number[] = []
-  const replies = ['e7e5', 'g8f6']
+  const asked: unknown[] = []
   const bot = {
     load: async () => {},
-    move: async (_fen: string, elo: number) => (asked.push(elo), { uci: replies.shift()!, probabilities: { a: 1, b: 0 } }),
+    move: async (_fen: string, elo: number, _player: number, before?: string[], clock?: Clock) => {
+      asked.push([elo, before?.length, clock])
+      return { uci: 'e7e5', probabilities: { a: 1, b: 0 }, thinkMs: 290_000 }
+    },
   }
-  const game = new Game(
-    { playerColor: 'white', playerElo: 1500, botElo: 1500, timeControl: { baseMs: 300_000, incrementMs: 0 } },
-    bot, () => 290_000, () => {}, () => {},
-  )
+  const options = { playerColor: 'white', playerElo: 1500, botElo: 1500, timeControl: five } as const
+  const game = new Game(options, bot, () => {}, () => {})
   game.playerMove('e2e4')
-  await vi.advanceTimersByTimeAsync(290_500) // the bot thinks away all but 10 s
-  game.playerMove('d2d4')
-  await vi.advanceTimersByTimeAsync(0)
-  expect(asked).toEqual([1500, modelElo(1083)])
+  await vi.advanceTimersByTimeAsync(99_000)
+  expect(game.record.moves).toHaveLength(1)
+  await vi.advanceTimersByTimeAsync(1_000) // no think takes more than a third of the clock
+  expect(game.record.moves).toHaveLength(2)
   game.close()
+  game.record.moves[1].clockMs = 10_000
+  const later = new Game(options, bot, () => {}, () => {}, game.record)
+  later.playerMove('d2d4')
+  await vi.advanceTimersByTimeAsync(0)
+  expect(asked).toEqual([[1500, 1, { ...five, leftMs: 300_000 }], [modelElo(1083), 3, { ...five, leftMs: 10_000 }]])
+  later.close()
   vi.useRealTimers()
 })
 
@@ -48,8 +50,7 @@ it('takes a moment without a clock too, but never long', () => {
   vi.useFakeTimers()
   const game = new Game(
     { playerColor: 'black', playerElo: 1500, botElo: 1500, timeControl: { baseMs: 0, incrementMs: 0 } },
-    { load: async () => {}, move: async () => ({ uci: 'e2e4', probabilities: { e2e4: 0.6, d2d4: 0.4 } }) },
-    () => 60_000,
+    { load: async () => {}, move: async () => ({ uci: 'e2e4', probabilities: { e2e4: 0.6, d2d4: 0.4 }, thinkMs: 60_000 }) },
     () => {},
     () => {},
   )

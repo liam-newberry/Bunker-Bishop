@@ -1,6 +1,6 @@
 import { loadModel } from './model'
 
-const MODEL_URL = '/maia3/maia3_simplified.onnx' // bundled with the app
+const MODEL_URL = '/maia3/maia3.onnx' // bundled with the app
 
 let model: ReturnType<typeof loadModel> | undefined
 
@@ -15,7 +15,7 @@ onmessage = async ({ data }) => {
   try {
     const run = await (model ??= load())
     // No tokens means "just load".
-    postMessage({ id, logits: tokens && (await run(tokens, botElo, playerElo)) })
+    postMessage({ id, answer: tokens && (await run(tokens, botElo, playerElo)) })
   } catch (error) {
     model = undefined // let the next request try loading again
     postMessage({ id, error: String(error) })
