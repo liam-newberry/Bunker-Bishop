@@ -129,7 +129,7 @@ document.addEventListener('click', (event) => {
   aside.classList.toggle('open', open)
   el('more').setAttribute('aria-expanded', String(open))
   // These change the board, which is further up the page there.
-  if (matchMedia('(max-width: 1000px)').matches && target.closest('.opening-card, [data-id="start"], .report .tools button:not([data-id^="copy"], [data-id="boards"])')) app.querySelector('.screen')!.scrollTo(0, 0)
+  if (matchMedia('(max-width: 1000px)').matches && target.closest('.opening-card, .report .steps button, .report .tools button:not([data-id^="copy"], [data-id="boards"])')) app.querySelector('.screen')!.scrollTo(0, 0)
 })
 // A group opens on its first screen, and stays unfolded while you are in it.
 for (const head of app.querySelectorAll<HTMLElement>('[data-group]'))
@@ -257,7 +257,7 @@ function review(game: GameRecord, name = fileOf(game), key = name && `bot:${name
       void checkAwards()
     }
   }
-  body.querySelector('.report')!.append(exporter)
+  body.querySelector('.details .tools')!.append(exporter)
 }
 
 const importPgn = () =>
@@ -685,10 +685,10 @@ slider.addEventListener('change', () => playMove('e4')) // hear the new level
 el('about').addEventListener('click', () => (say(''), about()))
 el('online').addEventListener('click', online)
 
-/** The button of that name on whichever screen is showing. */
+/** The button of that name on whichever screen is showing. A review's extra buttons work folded away too. */
 const shown = (id: string) =>
   [...app.querySelectorAll<HTMLButtonElement>(`section:not([hidden]) [data-id="${id}"]`)].find(
-    (b) => !b.disabled && b.offsetParent,
+    (b) => !b.disabled && (b.offsetParent || b.closest('.details')),
   )
 
 if (android) installAndroid().catch((error) => say(`Could not set up the back button: ${error}`))
