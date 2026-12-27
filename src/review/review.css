@@ -21,7 +21,7 @@
 .report > * { flex: none; }
 .report .where { color: var(--muted); font-size: 12px; font-weight: 550; min-height: 1.4em; }
 .report .where:empty { display: block; }
-.report .too-short { width: auto; color: var(--muted); font-size: 11.5px; font-weight: 500; }
+.report .too-short { width: auto; padding: 6px 0 10px; color: var(--muted); font-size: 12.5px; font-weight: 500; }
 .report > .backlink { align-self: flex-start; padding: 4px 9px; font-size: 12px; }
 .strip li { color: var(--muted); font-size: 12px; white-space: nowrap; }
 .report .status { font-size: 15px; padding: 0; line-height: 1.3; letter-spacing: -.25px; }
@@ -37,12 +37,16 @@
 .review .grade { width: 16px; height: 16px; vertical-align: -3px; }
 .report .status { font-variant-numeric: tabular-nums; }
 .report table { border-collapse: collapse; width: 100%; font-size: 13px; line-height: 1.3; font-variant-numeric: tabular-nums; }
-.report th { text-align: left; font-weight: 500; text-transform: capitalize; padding: 1px 6px 1px 20px; }
+.report th { text-align: left; font-weight: 500; text-transform: capitalize; padding: 5px 6px 5px 20px; }
+.report table:not(.all) .extra { display: none; }
+.report th .grade { margin-right: 5px; }
+.report .grades th { text-align: center; padding: 6px; }
+.report .grades .grade { width: 22px; height: 22px; vertical-align: middle; }
 .report td { text-align: center; width: 58px; font-weight: 650; padding: 0; }
 .report .sides td { color: var(--muted); font-weight: 550; font-size: 12px; padding-bottom: 3px; }
 .report .boxes th { text-align: center; padding: 4px; color: var(--muted); font-size: 12px; }
 .report .boxes b { display: block; background: var(--inset); border: 1px solid var(--line); border-radius: 9px; padding: 4px 0; font-size: 17px; letter-spacing: -.4px; }
-.report .boxes td { padding-bottom: 4px; }
+.report .boxes td { padding-bottom: 6px; }
 .report .primary { padding: 9px; font-size: 14px; }
 .report .primary:disabled { opacity: 0.5; }
 .report .none { color: var(--muted); font-weight: 400; }
@@ -71,7 +75,7 @@
 .steps { margin-block: 3px 5px; }
 .steps .primary, .steps [data-id='key'] { grid-column: 1 / -1; padding: 9px; font-size: 14px; }
 .steps [data-id='retry'], .steps [data-id='answer']:has(+ [hidden]) { grid-column: 1 / -1; }
-.details { display: flex; flex-direction: column; gap: 10px; }
+.details { display: flex; flex-direction: column; gap: 16px; }
 .report > [data-id='toggle'] { margin-top: 4px; padding: 7px; font-size: 13px; }
 .report label.check { font-size: 12px; }
 .report .coach-face svg { width: 20px; height: 20px; }
@@ -111,17 +115,10 @@ body[data-mode='Light'] :is(.review, .graph) .blunder { color: #b3141b; }
 @media (max-width: 767px) { .report .coach .bubble { max-height: none; } } /* there the page scrolls, not the bubble */
 .report p[data-id='line'], .report p[data-id='opening'] { min-height: 1.4em; }
 .report p[data-id='find']:empty, .report p[data-id='line']:empty, .report p[data-id='opening']:empty { display: none; }
-.report .phasegrid { display: grid; grid-template-columns: 2.5em repeat(var(--n, 4), minmax(0, 1fr)); gap: 5px 2px; align-items: center; text-align: center; margin-top: 6px; }
-.report .phasegrid b { font-size: 9.5px; font-weight: 600; color: var(--muted); letter-spacing: -.2px; overflow: hidden; text-overflow: ellipsis; }
-.report .phasegrid em { font-style: normal; font-size: 11px; color: var(--muted); text-align: left; }
-.report .phasegrid .cell { color: var(--muted); }
-.report .phasegrid .grade { width: 22px; height: 22px; vertical-align: middle; }
 .report .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .evalbar { box-shadow: inset 0 0 0 1px #00000040; }
 /* The panel fades at its edge, so a cut-off row reads as "scroll for more". */
 .report { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent); padding-bottom: 22px; }
-.report .phasegrid + .phasegrid { margin-top: 10px; }
-.report .phasegrid b { font-size: 10px; letter-spacing: -0.3px; }
 
 /* Third pass: the move strip fades at its edges instead of cutting a move in half. */
 .strip ol { -webkit-mask-image: linear-gradient(to right, transparent, #000 14px, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(to right, transparent, #000 14px, #000 calc(100% - 22px), transparent); }

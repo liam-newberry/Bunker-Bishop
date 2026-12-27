@@ -40,7 +40,8 @@ import './review.css'
 
 /** The moves worth stopping at. */
 const KEY: MoveClass[] = ['brilliant', 'great', 'mistake', 'miss', 'blunder']
-const OTHERS: Label[] = ['best', 'excellent', 'good', 'book', 'forced', 'inaccuracy']
+/** Every grade, best to worst. Those not in KEY show only with the details. */
+const ALL: Label[] = ['brilliant', 'great', 'best', 'excellent', 'good', 'book', 'forced', 'inaccuracy', 'mistake', 'miss', 'blunder']
 
 /** Draws the review into `root`. Call the returned function before removing it. */
 export function mountReview(
@@ -97,7 +98,7 @@ export function mountReview(
         <button data-id="toggle" aria-expanded="false">More details</button>
         <div class="details" data-id="details" hidden>
           <div data-id="lines" hidden></div>
-          <table data-id="others"></table>
+          <table class="grades" data-id="grades"></table>
           <div class="tools">
             <button data-id="auto" disabled>Auto-play</button>
             <button data-id="flip">Flip board</button>
@@ -658,18 +659,15 @@ export function mountReview(
     el('opening').textContent = opening ?? ''
     const labels = reviewed.map((m, i) => labelOf(m.cls, game.moves[i].fenBefore))
     const count = (cls: Label, parity: number) => labels.filter((l, i) => l === cls && i % 2 === parity).length
+    const sides = '<tr class="sides"><td>White</td><th></th><td>Black</td></tr>'
     // Our icons and fixed words only, plus notes made from numbers.
     const phaseRows = (whiteParity: number) => {
-      const w = phaseGrades(reviewed, game, 'white', whiteParity)
-      const b = phaseGrades(reviewed, game, 'black', 1 - whiteParity)
-      const cell = (g: (typeof w)[number]) =>
-        `<span class="cell" title="${g.label}: ${g.note}">${g.cls ? `${icon(g.cls)}<span class="sr">${g.cls}</span>` : '–'}</span>`
-      // Two blocks of grades, so the names stay readable in a narrow panel.
-      const block = (from: number, to: number) =>
-        `<div class="phasegrid" style="--n:${to - from}"><span></span>` +
-        w.slice(from, to).map((g) => `<b>${g.label}</b>`).join('') +
-        `<em>White</em>${w.slice(from, to).map(cell).join('')}<em>Black</em>${b.slice(from, to).map(cell).join('')}</div>`
-      return `<tr class="phases"><td colspan="3">${block(0, 4)}${block(4, 7)}</td></tr>`
+      const black = phaseGrades(reviewed, game, 'black', 1 - whiteParity)
+      const cell = (g: (typeof black)[number]) =>
+        `<td title="${g.note}">${g.cls ? `${icon(g.cls)}<span class="sr">${g.cls}</span>` : '–'}</td>`
+      return phaseGrades(reviewed, game, 'white', whiteParity)
+        .map((g, i) => `<tr>${cell(g)}<th>${g.label}</th>${cell(black[i])}</tr>`)
+        .join('')
     }
     const boxes = (label: string, w: unknown, b: unknown, id = '') =>
       `<tr class="boxes"${id}><td><b>${w}</b></td><th>${label}</th><td><b>${b}</b></td></tr>`
@@ -679,14 +677,14 @@ export function mountReview(
         const n = count(cls, parity)
         return `<td class="${n ? cls : 'none'}">${n}</td>`
       }
-      return `<tr>${cell(white)}<th>${icon(cls)} ${cls}</th>${cell(1 - white)}</tr>`
+      return `<tr${KEY.includes(cls as MoveClass) && labels.includes(cls) ? '' : ' class="extra"'}>${cell(white)}<th>${icon(cls)} ${cls}</th>${cell(1 - white)}</tr>`
     }
     el('counts').innerHTML =
-      '<tr class="sides"><td>White</td><th></th><td>Black</td></tr>' +
+      sides +
       (own(0) || own(1) ? boxes('Accuracy', average(white), average(1 - white)) : '') +
       (!rateable ? '<tr><td colspan="3" class="too-short">This game was too short to rate.</td></tr>' : boxes(`Game rating ±${scale ? 200 : 150}`, '…', '…', ` data-id="ratings" title="The rating whose players would most likely have chosen these moves, on the scale of ${scale ? 'Chess.com' : 'Lichess'}. Half come within ${scale ? 200 : 150} of the player’s real rating: people play above and below it."`)) +
-      KEY.filter((cls) => reviewed.some((m) => m.cls === cls)).map(row).join('')
-    el('others').innerHTML = OTHERS.map(row).join('') + phaseRows(white)
+      ALL.map(row).join('')
+    el('grades').innerHTML = sides + phaseRows(white)
     const eventful = reviewed.some((m) => KEY.includes(m.cls))
     el('key').textContent = eventful ? 'Next key moment' : 'Start review'
     ;(el('key') as HTMLButtonElement).disabled = !reviewed.length
@@ -738,6 +736,7 @@ export function mountReview(
   el('next').addEventListener('click', () => results.length && show(current + 1))
   function detail(on: boolean) {
     el('details').hidden = !on
+    el('counts').classList.toggle('all', on)
     el('toggle').textContent = on ? 'Fewer details' : 'More details'
     el('toggle').setAttribute('aria-expanded', String(on))
   }
