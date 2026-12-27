@@ -1,6 +1,6 @@
 // A small plan for each week, made from what costs you the most in your own games. No DOM, no files.
 import { DRILLS, type Drill } from '../endgames/drills'
-import { THEMES, weaknesses, type Studied, type Theme } from '../improve/lessons'
+import { fair, THEMES, weaknesses, type Studied, type Theme } from '../improve/lessons'
 import { LESSONS, type Lesson } from '../lessons/lessons'
 import type { Progress } from '../practice/puzzles'
 
@@ -63,9 +63,6 @@ export const left = (plan: Plan): Step[] => [
   ...(plan.solved.length >= GOAL ? [] : ['puzzles' as const]),
   ...(plan.drillDone || !plan.drill ? [] : ['drill' as const]),
 ]
-
-/** Games graded the way they are now. Older grades are too different to plan from. */
-export const fair = (games: Studied[]) => games.filter((g) => !g.old)
 
 /** `games` are newest first. Nothing with too few games, or no mistakes in them. */
 export function make(games: Studied[], lessons: Record<string, number>, endgames: Progress, day: number): Plan | undefined {

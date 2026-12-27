@@ -158,6 +158,9 @@ export function clockTrouble(games: Studied[]) {
   return { low: low[1] / low[0], calm: calm[1] / calm[0], moves: low[0] }
 }
 
+/** Games graded the way they are now. Older grades are too different to plan from or compare. */
+export const fair = (games: Studied[]) => games.filter((g) => !g.old)
+
 export const NEED = 20 // games on each side, before they are compared…
 const MOST = 50 // …and the most: more would reach too far back
 export const ENOUGH_MOVES = 300 // on each side: a few very short games say little
@@ -171,10 +174,10 @@ export interface Change { now: number; before: number; trend: Trend } // mistake
 /** Your newest games against as many before them. `games` are newest first. Nothing until there are enough. Those
  *  graded the old way are left out, as a change in the grading would look like one in your play. */
 export function changes(games: Studied[]): { span: number; all: Change; themes: ({ theme: Theme } & Change)[]; harder: number } | undefined {
-  const fair = games.filter((g) => !g.old)
-  const span = Math.min(MOST, Math.floor(fair.length / 2))
+  const recent = fair(games)
+  const span = Math.min(MOST, Math.floor(recent.length / 2))
   if (span < NEED) return
-  const [now, before] = [fair.slice(0, span), fair.slice(span, span * 2)]
+  const [now, before] = [recent.slice(0, span), recent.slice(span, span * 2)]
   /** Mistakes per move, and how sure that is. Some games are much messier than others, so it goes by how much they
    *  differ: counting every mistake as separate luck found a change in 14 of 100 pairs of samples with none. */
   const count = (some: Studied[], theme?: Theme) => {

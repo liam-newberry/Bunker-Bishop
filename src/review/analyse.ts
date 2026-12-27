@@ -4,7 +4,7 @@ import { parseUci } from 'chessops/util'
 import type { NormalMove } from 'chessops/types'
 import type { GameRecord, ReviewedMove } from '../types'
 import { MATE, type Engine, type Evaluation } from './engine'
-import { classify, deliversMate, newlyOffered, offered, sacrificed } from './classify'
+import { choices, classify, deliversMate, newlyOffered, offered, sacrificed } from './classify'
 import data from './book.json'
 
 /** How deep the second look goes, for moves in doubt and moves that might be brilliant. */
@@ -192,7 +192,7 @@ export function grade(asked: Graded) {
     winDrop,
     accuracy: accuracy(winDrop),
     cls,
-    choices: [...pos.allDests().values()].reduce((sum, to) => sum + to.size(), 0),
+    choices: choices(pos),
     ...(inBook && book[reached] && { opening: book[reached] }),
   }
   return { reviewed, inBook, before: g.before, capturedOn: captured ? played.to : undefined }

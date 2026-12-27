@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fromPgn } from './pgn/pgn'
+import { fromPgn, toPgn } from './pgn/pgn'
+import { earnedAccuracy } from './saved'
 
 const disk = new Map<string, string>()
 let full = false // nothing can be written
@@ -26,7 +27,7 @@ vi.mock('@tauri-apps/plugin-fs', () => ({
   },
 }))
 
-const { deleteGame, flush, keepReview, listGames, marked, newestGame, readGame, saveGame, savedReview, setMark, setSummary, summaries } = await import('./library')
+const { deleteGame, flush, keepReview, listGames, marked, newestGame, readGame, renewSummaries, saveGame, savedReview, setMark, setSummary, summaries } = await import('./library')
 
 describe('library', () => {
   beforeEach(() => disk.clear())
@@ -38,6 +39,25 @@ describe('library', () => {
     await Promise.all([first, saveGame(game)])
     expect(disk.size).toBe(1)
     expect(fromPgn([...disk.values()][0]).moves).toHaveLength(2)
+  })
+
+  it('brings old accuracy up to date once, and takes nothing away that was earned', async () => {
+    const game = fromPgn('[White "You"]\n[Black "Bot Rosie (1000)"]\n[Result "1-0"]\n\n1. e4 e5 2. Ke2 a6 1-0')
+    const at = (cls: string, winDrop: number) => ({ cls, winDrop, accuracy: 50, cpWhite: 0, bestUci: 'e2e4' }) as never
+    disk.set('games/a.pgn', toPgn(game))
+    disk.set('games/b.pgn', '1. d4 *') // never reviewed
+    disk.set('summaries.json', JSON.stringify({ 'a.pgn': { accuracy: 99.5, scale: 2 }, 'b.pgn': { accuracy: 70, scale: 2 }, 'gone.pgn': { accuracy: 60, scale: 2 } }))
+    await keepReview(game, [at('best', 0), at('best', 0), at('blunder', 40), at('best', 0)], 12)
+    await renewSummaries(await listGames())
+    const all = await summaries()
+    expect(all['a.pgn'].accuracy).toBeLessThan(90)
+    expect(all['a.pgn']).toMatchObject({ scale: 3, best: 99.5 })
+    expect(earnedAccuracy(all['a.pgn'])).toBe(99.5)
+    expect(all['b.pgn']).toEqual({ accuracy: 70, scale: 3 })
+    expect(all['gone.pgn']).toEqual({ accuracy: 60, scale: 2 })
+
+    await setSummary('a.pgn', { accuracy: 40, scale: 3 }) // reviewed again
+    expect((await summaries())['a.pgn']).toEqual({ accuracy: 40, scale: 3, best: 99.5 })
   })
 
   it('keeps a new game back until what it is for is noted', async () => {
@@ -155,7 +175,7 @@ describe('library', () => {
 
   it('keeps the deepest review, and drops it with the game', async () => {
     const game = fromPgn('1. e4 *')
-    const move = (cpWhite: number) => [{ cpWhite, bestUci: 'e2e4', winDrop: 0, accuracy: 100, cls: 'book' as const }]
+    const move = (cpWhite: number) => [{ cpWhite, bestUci: 'e2e4', winDrop: 0, accuracy: 100, cls: 'book' as const, choices: 20 }]
     await keepReview(game, move(20), 14)
     expect(await savedReview(game, 16)).toBeUndefined()
     await keepReview(game, move(30), 18)

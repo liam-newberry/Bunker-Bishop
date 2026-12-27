@@ -1,6 +1,7 @@
 // Finished reviews, kept so a game opens at once the next time. No files here: see library.ts.
 import { getPref } from '../prefs'
 import type { Evidenced } from './analyse'
+import { choicesAt } from './classify'
 import type { Evaluation } from './engine'
 import { LEVELS, type Ratings, type Scale } from './rating'
 import type { GameRecord, MoveClass, ReviewedMove } from '../types'
@@ -66,7 +67,9 @@ export function unpackReview(text: string, game: GameRecord, depth = 0): Reviewe
   try {
     const saved = JSON.parse(text)
     const fits = saved.version === VERSION && saved.depth >= depth && saved.game === contents(game)
-    if (fits && saved.moves.length === game.moves.length && saved.moves.every(isMove)) return saved.moves
+    if (fits && saved.moves.length === game.moves.length && saved.moves.every(isMove))
+      // Reviews from before beta 5 don't say how many moves there were to choose from.
+      return saved.moves.map((m: Evidenced, i: number) => ({ ...m, choices: m.choices ?? choicesAt(game.moves[i].fenBefore) }))
   } catch {
     // Damaged: review the game again.
   }

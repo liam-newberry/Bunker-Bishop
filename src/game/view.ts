@@ -66,8 +66,8 @@ export interface GameDeps {
 /** The game while another screen is open: what it waits for, or how it ended. */
 export interface Away { text: string; clock?: string; low?: boolean; over?: boolean }
 
-/** Form fields kept between launches. */
 const EASY = 600 // the weakest bot, for a first game
+/** Form fields kept between launches. */
 const REMEMBERED = ['mode', 'character', 'ratedtime', 'color', 'elo', 'time', 'seconds', 'increment']
 
 /** Better words for some of the values kept in the settings. */
