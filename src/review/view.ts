@@ -30,9 +30,10 @@ import { gameRatings, MIN_MOVES, type Ratings, type Scale } from './rating'
 import { phaseGrades } from './phases'
 import { mountTimes } from './timesView'
 import { solves } from './retry'
+import { chance, takeaway, type Moment, type Takeaway } from './takeaway'
 import { createReview } from './review'
 import { faceOf } from '../characters/faces'
-import { botOf, mySide as sideOf, titleOf } from '../saved'
+import { botOf, mySide as sideOf, outcome, titleOf } from '../saved'
 import { chosenDepth } from './store'
 import './review.css'
 
@@ -52,6 +53,8 @@ export function mountReview(
   ratings?: { saved(reviewed: ReviewedMove[]): Promise<Ratings | undefined>; keep(reviewed: ReviewedMove[], ratings: Ratings): void },
   /** Whose ratings the game ratings follow. */
   scale?: Scale,
+  /** Opens puzzles of one kind. */
+  practice?: (theme: string) => void,
 ) {
   const depth = chosenDepth()
   root.innerHTML = `
@@ -73,6 +76,11 @@ export function mountReview(
         <svg class="graph" data-id="graph" viewBox="0 0 100 100" preserveAspectRatio="none" role="img"
           aria-label="White's winning chances over the game"></svg>
         <div class="coach" data-id="coach">${bubbleHtml}</div>
+        <div class="lesson" data-id="lesson" hidden>
+          <button data-id="lesson-show">Show me</button>
+          <button data-id="lesson-retry">Try it again</button>
+          <button data-id="lesson-puzzles">Practice</button>
+        </div>
         <p data-id="find" title="An estimate from the model behind the bots, asked as players rated 1000, 1800 and 2600."></p>
         <p data-id="line"></p>
         <p data-id="opening"></p>
@@ -218,9 +226,12 @@ export function mountReview(
   /** Where move `i` captured something, if it did. */
   const took = (i: number) => (game.moves[i]?.san.includes('x') ? game.moves[i].uci.slice(2, 4) : undefined)
 
+  /** What the engine saw before and after move `i`, looking again if the review did not keep it. */
+  const around = (i: number) => Promise.all([results[i].before ?? live.evaluate(positions[i]), results[i].after ?? live.evaluate(positions[i + 1])])
+
   async function explainMove(i: number) {
-    const { cls, opening, ...seen } = results[i]
-    const [before, after] = await Promise.all([seen.before ?? live.evaluate(positions[i]), seen.after ?? live.evaluate(positions[i + 1])])
+    const { cls, opening } = results[i]
+    const [before, after] = await around(i)
     if (closed || trying || retry || current !== i) return
     const side = mySide()
     bubble.show(
@@ -259,6 +270,7 @@ export function mountReview(
   /** The board has left the game, so what was said about the place in it goes. */
   function aside() {
     better = false
+    closeLesson()
     el('where').textContent = el('find').textContent = ''
     el('better').textContent = 'Show better move'
     ;(el('better') as HTMLButtonElement).disabled = true
@@ -362,6 +374,7 @@ export function mountReview(
   function setRetry(next: typeof retry) {
     tries++
     retry = next
+    closeLesson()
     el('answer').hidden = el('skip').hidden = !retry
     el('retry').textContent = retry ? 'Stop retrying' : 'Retry mistakes'
     ;(el('follow') as HTMLButtonElement).disabled = !!retry || !results.length
@@ -444,8 +457,8 @@ export function mountReview(
     el('line').textContent = ''
     followed = 0
     el('follow').textContent = 'Show follow-up'
-    bubble.show(move ? '' : `${summary(results, mySide())} ${costliest()}`.trim())
-    if (move) void explainMove(current).catch(lost)
+    if (move) bubble.show('')
+    void (move ? explainMove(current) : showLesson()).catch(lost)
     void showLine().catch(lost)
     // The arrow is Stockfish's choice for whoever moves next.
     const next = results[current + 1]?.bestUci
@@ -483,12 +496,38 @@ export function mountReview(
     })
   }
 
-  /** Your move that lost the most, if one lost much. */
-  function costliest() {
-    const mine = mySide()
-    const list = results.flatMap((m, i) => (mine !== undefined && i % 2 === mine && m.winDrop >= 10 ? [{ i, drop: m.winDrop }] : []))
-    const worst = list.sort((a, b) => b.drop - a.drop)[0]
-    return worst ? `The move that cost you most was ${numbered(worst.i)}.` : ''
+  /** The one thing to take away from the game. Undefined for other people's games, and when nothing stands out. */
+  let lesson: Promise<Takeaway | undefined> | undefined
+  async function findLesson() {
+    const side = mySide()
+    if (side === undefined) return
+    const yours: Moment[] = []
+    for (const [i, graded] of results.entries()) {
+      if (i % 2 !== side) continue
+      // Only the moves worth a word need what the engine saw.
+      const [before, after] = KEY.includes(graded.cls) ? await around(i) : [{ cp: 0, best: '' }, { cp: 0, best: '' }]
+      yours.push({ ply: i, name: numbered(i), fen: positions[i], uci: game.moves[i].uci, graded, before, after, last: took(i - 1) })
+    }
+    const beaten = outcome(game) === 'loss' && !Chess.fromSetup(parseFen(positions[results.length]).unwrap()).unwrap().isEnd()
+    const end = beaten ? chance(await lookAt(results.length), results.length % 2 === side) : 0
+    return takeaway(yours, { lost: beaten, end })
+  }
+
+  /** Before the first move the coach says what to take away, with ways to work on it. */
+  async function showLesson() {
+    const found = await (lesson ??= findLesson())
+    if (closed || current >= 0 || trying || retry) return
+    if (!found) return bubble.show(summary(results, mySide()))
+    bubble.show(found.text, found.tip ?? '')
+    el('status').textContent = found.retry || found.ply === undefined ? 'One thing to take away' : 'Well played'
+    root.querySelector('.report')!.classList.add('opening-lesson')
+    el('lesson').hidden = found.ply === undefined
+    el('lesson-retry').hidden = !found.retry
+    el('lesson-puzzles').hidden = !found.puzzles || !practice
+  }
+  function closeLesson() {
+    el('lesson').hidden = true
+    root.querySelector('.report')!.classList.remove('opening-lesson')
   }
 
   /** Steps through the game by itself, until the end or until you do something else. */
@@ -532,6 +571,7 @@ export function mountReview(
 
   function draw(reviewed: ReviewedMove[]) {
     results = reviewed
+    lesson = undefined
     const x = (i: number) => (i / Math.max(1, reviewed.length - 1)) * 100
     const dots = reviewed.map((m, i) => `${x(i)},${100 - winPercent(m.cpWhite)}`)
     // One move is drawn as a flat line, so it can be seen.
@@ -665,6 +705,15 @@ export function mountReview(
     setRetry({ list, at: 0 })
     ask()
   })
+  const withLesson = (id: string, act: (found: Takeaway) => void) =>
+    el(id).addEventListener('click', () => void lesson?.then((found) => found && !closed && act(found)))
+  withLesson('lesson-show', ({ ply }) => show(ply!))
+  withLesson('lesson-retry', ({ ply }) => {
+    const list = mistakes()
+    setRetry({ list, at: list.indexOf(ply!) })
+    ask()
+  })
+  withLesson('lesson-puzzles', ({ puzzles }) => practice?.(puzzles!))
   el('skip').addEventListener('click', () => {
     if (!retry) return
     retry.at = (retry.at + 1) % retry.list.length

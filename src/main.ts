@@ -287,6 +287,7 @@ function review(game: GameRecord, name = fileOf(game), key = name && `bot:${name
     // Kept only to save time, so a failure doesn't matter.
     { saved: (reviewed) => savedRatings(game, reviewed, scale), keep: (reviewed, found) => void keepRatings(game, reviewed, found, scale).catch(() => {}) },
     scale,
+    practiceTheme,
   )
   leave = () => {
     close()
