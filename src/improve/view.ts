@@ -89,7 +89,7 @@ function better(games: Studied[], plan?: Plan | null) {
 const habitList = (habits: Puzzle[], progress: Progress) =>
   !habits.length ? '' : `<h3>Mistakes you repeat</h3>
     <p class="quiet">The same move, in the same position, in game after game.</p>
-    <ul class="habits">${habits.map((p) => {
+    <ul class="rows habits">${habits.map((p) => {
       const wait = (progress[p.id]?.due ?? 0) - today()
       return `<li><div class="small-board" data-board="${p.id}" aria-hidden="true"></div>
         <div><b>${lineSan(p.fen, [p.uci])[0]} on move ${p.fen.split(' ')[5]}</b><p>Played in ${p.times} games, last ${p.ago ? `${plural(p.ago, 'game')} ago` : 'in your newest one'}. It costs about ${cost(p.lost)} each time.</p></div>

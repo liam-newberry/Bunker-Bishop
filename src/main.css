@@ -1,5 +1,5 @@
 #app { display: flex; gap: 20px; height: 100%; }
-aside { width: 180px; flex: none; display: flex; flex-direction: column; gap: 22px; background: var(--card); border-right: 1px solid var(--line); padding: 20px 10px 16px; overflow: auto; }
+aside { width: 180px; flex: none; display: flex; flex-direction: column; gap: 22px; background: color-mix(in srgb, var(--card) 55%, var(--bg)); border-right: 1px solid var(--line); padding: 20px 10px 16px; overflow: auto; }
 .brand { display: flex; gap: 8px; align-items: center; padding: 0 5px; font-size: 15px; font-weight: 750; letter-spacing: -.4px; line-height: 1.25; }
 .brand svg { color: var(--gold-ink); }
 .brand small { display: block; margin-top: 3px; font-size: 11px; font-weight: 500; letter-spacing: .15px; color: var(--muted); }
@@ -10,9 +10,10 @@ nav button svg { width: 18px; height: 18px; color: var(--muted); stroke-width: 1
 nav button:hover:enabled { background: var(--raised); border-color: transparent; }
 nav button:hover svg { color: var(--text); }
 nav button[aria-current='page'], nav button[aria-current='page']:hover:enabled {
-  background: var(--tint); color: var(--gold-ink); border-color: transparent; box-shadow: inset 3px 0 var(--gold); font-weight: 650;
+  background: var(--raised); color: var(--text); border-color: transparent; font-weight: 650;
 }
-nav button[aria-current='page'] svg { color: inherit; }
+nav button[aria-current='page'] svg { color: var(--gold-ink); }
+body[data-mode='Light'] nav button:is([aria-current='page'], :hover):enabled { background: var(--inset); }
 /* On a phone the menu is a grid of every screen instead: see phone.css. */
 @media (min-width: 1001px) {
   nav { flex: 1; }
@@ -32,7 +33,7 @@ nav button[aria-current='page'] svg { color: inherit; }
 }
 aside [data-id='message'] { color: var(--error); }
 /* Always in view, also when a small window makes the sidebar scroll. */
-aside [data-id='message']:not(:empty) { position: sticky; bottom: -16px; margin: 0 -10px -16px; padding: 10px 14px 14px; background: var(--card); border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+aside [data-id='message']:not(:empty) { position: sticky; bottom: -16px; margin: 0 -10px -16px; padding: 10px 14px 14px; background: color-mix(in srgb, var(--card) 55%, var(--bg)); border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 /* The game waiting for you while another screen is open. */
 aside [data-id='waiting'] { flex: none; display: grid; gap: 2px; padding: 10px 12px; text-align: left; border-color: var(--gold); background: var(--tint); }
 aside [data-id='waiting'] b { font-size: 20px; line-height: 1.1; font-variant-numeric: tabular-nums; }
@@ -44,8 +45,12 @@ aside [data-id='waiting'].low b { color: var(--error); }
 [hidden] { display: none !important; }
 h2[tabindex='-1'] { outline: none; }
 [data-id='other'] > label, [data-id='other'] > p label { margin-right: 16px; }
-[data-id='other'] > ul { list-style: none; padding: 0; display: grid; gap: 9px; max-width: 720px; }
-[data-id='other'] > ul li { display: flex; gap: 2px; align-items: stretch; min-width: 0; padding: 3px; background: var(--card); border: 1px solid var(--line); border-left-width: 3px; border-radius: 12px; box-shadow: var(--shadow); }
+/* Rows that belong together share one card, with a hairline between them. */
+.rows, [data-id='other'] > ul { list-style: none; margin: 0; padding: 0; display: block; max-width: 720px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); }
+.rows:empty, [data-id='other'] > ul:empty { display: none; }
+.rows > li + li, [data-id='other'] > ul li + li { border-top: 1px solid var(--line); }
+[data-id='other'] > ul { margin-block: 14px; }
+[data-id='other'] > ul li { display: flex; gap: 2px; align-items: stretch; min-width: 0; padding: 4px; }
 [data-id='other'] > ul li button { background: transparent; border-color: transparent; box-shadow: none; padding: 8px 11px; }
 [data-id='other'] > ul li button:hover:enabled { background: var(--raised); }
 [data-id='other'] > ul li button.open { flex: 1; min-width: 0; text-align: left; padding: 9px 10px; }
@@ -54,9 +59,9 @@ h2[tabindex='-1'] { outline: none; }
 button.risky { color: var(--error); }
 button.risky:hover:enabled { border-color: var(--error); }
 [data-id='other'] > ul li button svg { display: block; width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-[data-id='other'] > ul li[data-result='win'] { border-left-color: #4caf50; }
-[data-id='other'] > ul li[data-result='loss'] { border-left-color: #e5534b; }
-[data-id='other'] > ul li[data-result='draw'] { border-left-color: #8b8b8b; }
+[data-id='other'] > ul li[data-result='win'] .head span { color: #5fbf64; }
+[data-id='other'] > ul li[data-result='loss'] .head span { color: var(--error); }
+body[data-mode='Light'] [data-id='other'] > ul li[data-result='win'] .head span { color: #26712a; }
 button.open { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; row-gap: 5px; align-items: center; }
 button.open:has(.avatar) { grid-template-columns: auto minmax(0, 1fr) auto; }
 button.open .avatar { grid-row: 1 / 3; width: 38px; height: 38px; font-size: 16px; }
@@ -65,7 +70,7 @@ button.open .avatar ~ .head, button.open .avatar ~ .meta { grid-column: 2; }
 button.open .avatar ~ .accuracy { grid-column: 3; }
 button.open .head { grid-column: 1; grid-row: 1; display: flex; align-items: center; min-width: 0; }
 button.open .head b { flex: 1; font-size: 15px; font-weight: 650; letter-spacing: -.2px; overflow-wrap: anywhere; }
-button.open .accuracy { grid-column: 2; grid-row: 1 / 3; align-self: center; display: grid; place-items: center; box-sizing: border-box; min-width: 80px; padding: 9px 12px; background: var(--tint); color: var(--gold-ink); border-radius: 9px; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; white-space: nowrap; }
+button.open .accuracy { grid-column: 2; grid-row: 1 / 3; align-self: center; display: grid; place-items: center; box-sizing: border-box; min-width: 80px; padding: 9px 12px; color: var(--text); font-size: 18px; font-weight: 650; letter-spacing: -.3px; font-variant-numeric: tabular-nums; line-height: 1; white-space: nowrap; }
 button.open .head:has(span) { gap: 9px; }
 button.open .head:has(span) b { flex: 0 1 auto; }
 button.open .head span { color: var(--muted); font-size: 13px; font-weight: 600; }
@@ -90,15 +95,12 @@ button.open .grade { width: 18px; height: 18px; vertical-align: -4px; margin-lef
 .about { max-width: 720px; }
 .about code { user-select: text; }
 .about pre { white-space: pre-wrap; font-size: 11px; background: var(--card); border-radius: 10px; padding: 12px; user-select: text; }
-@media (prefers-reduced-motion: no-preference) {
-  [data-id='other'] > ul li { transition: background-color 120ms, box-shadow 120ms; }
-}
 .search { width: min(720px, 100%); box-sizing: border-box; background: var(--card); border: 1px solid var(--control-line); border-radius: 11px; padding: 10px 14px; }
 .search::placeholder { color: var(--muted); opacity: 1; }
 .search:focus { border-color: var(--gold-ink); }
 .page { max-width: 720px; display: flex; flex-direction: column; gap: 16px; }
 .page h2, .page h3, .page p { margin: 0; }
-.page h2, [data-id='other'] > h2 { font-size: 24px; font-weight: 700; letter-spacing: -.7px; }
+.page h2, [data-id='other'] > h2 { font-size: 26px; font-weight: 700; letter-spacing: -.8px; }
 [data-id='other'] > h2 { margin: 0 0 16px; }
 .page h3 { font-size: 16px; font-weight: 650; letter-spacing: -.25px; }
 .page .quiet { color: var(--muted); font-size: 13px; }
@@ -110,12 +112,12 @@ button.open .grade { width: 18px; height: 18px; vertical-align: -4px; margin-lef
 .tiles { display: grid; grid-template-columns: 1.35fr repeat(4, 1fr); gap: 10px; }
 .tile { min-width: 0; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 13px; color: var(--muted); font-size: 12px; font-weight: 500; box-shadow: var(--shadow); }
 .tile b { display: block; margin-bottom: 3px; font-size: 26px; font-weight: 650; letter-spacing: -.6px; color: var(--text); font-variant-numeric: tabular-nums; }
-.tile:first-child { background: var(--tint); border-color: var(--accent-line); }
-.tile:first-child b { color: var(--gold-ink); }
 .chart { width: 100%; box-sizing: border-box; background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); }
-.chart line { stroke: var(--line); }
+.chart line { stroke: var(--line); stroke-dasharray: 2 5; }
 .chart text { fill: var(--muted); font-size: 11px; text-anchor: end; }
 .chart polyline { fill: none; stroke: var(--gold-ink); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart polygon { fill: url(#chart-fill); }
+.chart .last { fill: var(--gold-ink); stroke: var(--card); stroke-width: 3; pointer-events: none; }
 .chart .dot { fill: var(--gold-ink); stroke: var(--card); stroke-width: 2; }
 .chart .hit { fill: transparent; }
 .chart g:hover .dot { stroke: var(--text); }
@@ -142,13 +144,18 @@ input[type='checkbox'] { -webkit-appearance: none; appearance: none; width: 17px
 input[type='checkbox']:checked { background: var(--gold); border-color: var(--gold); }
 input[type='checkbox']:checked::after { content: ''; width: 9px; height: 5px; margin-top: -2px; border-left: 2.5px solid var(--on-gold); border-bottom: 2.5px solid var(--on-gold); rotate: -45deg; }
 
+/* Small things: quiet scrollbars, and headings that never leave one word alone. */
+* { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--muted) 45%, transparent) transparent; }
+h2, h3 { text-wrap: balance; }
+::selection { background: color-mix(in srgb, var(--gold) 35%, transparent); }
+
 /* Third pass: one type scale and one spacing rhythm.
    Page title 24/700, section label 12/600 caps, body 14, caption 12-13, big numbers tabular. */
 /* Pages other than the review sit in a centered column of one reading width. */
 [data-id='other']:not(:has(.review)) { max-width: 780px; margin-inline: auto; }
 [data-id='other']:not(:has(.review)) :is(.page, ul, .last10, .about) { max-width: none; }
 .search { width: 100%; }
-legend, .card legend { font-size: 12px; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-bottom: 9px; }
+legend, .card legend { font-size: 12.5px; font-weight: 600; color: var(--muted); margin-bottom: 8px; }
 /* Choices sit on an even grid, so no row is ragged. */
 .chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
 .card .chips { grid-template-columns: repeat(3, 1fr); gap: 7px; }

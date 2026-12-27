@@ -24,7 +24,7 @@ const file = jsonFile<Best>('vision.json', 'board vision', (saved) =>
 const KINDS = Object.keys(DRILLS) as Drill[]
 const EMPTY = '8/8/8/8/8/8/8/8'
 const chips = (name: string, label: string, all: readonly (readonly [string, string])[]) =>
-  `<fieldset class="chips lengths" data-id="${name}" aria-label="${label}">${all.map(([value, text]) => `<label><input type="radio" name="${name}" value="${value}" /><span>${text}</span></label>`).join('')}</fieldset>`
+  `<fieldset class="chips seg lengths" data-id="${name}" aria-label="${label}">${all.map(([value, text]) => `<label><input type="radio" name="${name}" value="${value}" /><span>${text}</span></label>`).join('')}</fieldset>`
 
 /** Call the returned function before removing it. */
 export function mountVision(root: HTMLElement) {

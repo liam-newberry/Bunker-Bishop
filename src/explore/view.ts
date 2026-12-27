@@ -57,7 +57,7 @@ export function mountExplore(root: HTMLElement, importPgn: () => void, mine: Min
         </div>
         <label class="check"><input type="checkbox" data-id="arrow" checked /> Show the best move</label>
         <section class="mine" data-id="mine">
-          <div class="mine-head"><b>Your games</b><fieldset class="chips" aria-label="You play">${(['white', 'black'] as const).map((s) => `<label><input type="radio" name="side" value="${s}" /><span>${s === 'white' ? 'White' : 'Black'}</span></label>`).join('')}</fieldset></div>
+          <div class="mine-head"><b>Your games</b><fieldset class="chips seg" aria-label="You play">${(['white', 'black'] as const).map((s) => `<label><input type="radio" name="side" value="${s}" /><span>${s === 'white' ? 'White' : 'Black'}</span></label>`).join('')}</fieldset></div>
           <p class="quiet" data-id="mine-note"></p>
           <ul data-id="mine-moves"></ul>
         </section>
@@ -95,7 +95,7 @@ export function mountExplore(root: HTMLElement, importPgn: () => void, mine: Min
       <form data-id="line-form">
         <label>Name<input data-id="line-name" maxlength="60" autocomplete="off" required /></label>
         <label>Why you play it, if you like<input data-id="line-note" maxlength="200" autocomplete="off" /></label>
-        <fieldset class="chips" aria-label="You play">${(['white', 'black'] as const).map((s) => `<label><input type="radio" name="line-side" value="${s}" /><span>As ${s === 'white' ? 'White' : 'Black'}</span></label>`).join('')}</fieldset>
+        <fieldset class="chips seg" aria-label="You play">${(['white', 'black'] as const).map((s) => `<label><input type="radio" name="line-side" value="${s}" /><span>As ${s === 'white' ? 'White' : 'Black'}</span></label>`).join('')}</fieldset>
         <p class="problem" data-id="line-trouble" role="alert"></p>
         <div class="tools"><button class="primary" data-id="line-keep">Save</button><button type="button" data-id="line-close">Cancel</button></div>
       </form>

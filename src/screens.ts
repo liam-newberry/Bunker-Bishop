@@ -114,7 +114,7 @@ export function applySettings() {
 export function renderSettings(root: HTMLElement) {
   const choice = (key: string) => CHOICES.find((c) => c.key === key)!
   const radio = (key: string, v: string, label: string) => `<label title="${v}"><input type="radio" name="${key}" value="${v}" aria-label="${v}"${v === document.body.dataset[key] ? ' checked' : ''} />${label}</label>`
-  const chips = (key: string) => `<fieldset class="chips"><legend>${choice(key).title}</legend>${choice(key).options.map((v) => radio(key, v, `<span>${v}</span>`)).join('')}</fieldset>`
+  const chips = (key: string) => `<fieldset class="chips seg"><legend>${choice(key).title}</legend>${choice(key).options.map((v) => radio(key, v, `<span>${v}</span>`)).join('')}</fieldset>`
   /** Colors only, with the name of the chosen one beside the title. */
   const swatches = (key: string, colors: (name: string) => string) =>
     `<fieldset class="swatches"><legend>${choice(key).title}<b data-name="${key}">${document.body.dataset[key]}</b></legend>${choice(key).options.map((v) => radio(key, v, `<span style="${colors(v)}"></span>`)).join('')}</fieldset>`

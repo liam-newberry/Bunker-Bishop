@@ -22,13 +22,13 @@
 
 @media (prefers-reduced-motion: no-preference) {
   /* Opacity only: moving the board while it is being set up would throw off where clicks land. */
-  body:not([data-effects='Off']) .screen > section:not([hidden]) { animation: screen-in 160ms ease-out; }
-  body:not([data-effects='Off']) dialog[open] { animation: dialog-in 200ms cubic-bezier(.2, .9, .3, 1.2); }
+  body:not([data-effects='Off']) .screen > section:not([hidden]) { animation: screen-in 140ms var(--ease); }
+  body:not([data-effects='Off']) dialog[open] { animation: dialog-in 200ms var(--ease); }
   body:not([data-effects='Off']) dialog[open]::backdrop { animation: screen-in 200ms ease-out; }
   body:not([data-effects='Off']) .player.active .clock.low { animation: clock-low 1s ease-in-out infinite; }
   body:not([data-effects='Off']) cg-board square.check { animation: check-pulse 700ms ease-out 2; }
 }
 @keyframes screen-in { from { opacity: 0; } }
-@keyframes dialog-in { from { opacity: 0; transform: translateY(14px) scale(.96); } }
+@keyframes dialog-in { from { opacity: 0; transform: translateY(6px) scale(.97); } }
 @keyframes clock-low { 50% { box-shadow: 0 0 0 5px #c4362c40; } }
 @keyframes check-pulse { 0% { opacity: .35; } 40% { opacity: 1; } }

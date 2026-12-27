@@ -23,8 +23,8 @@ export function mountPuzzles(root: HTMLElement) {
     <div class="review practice puzzles">
       <div class="column" data-id="host"></div>
       <div class="panel report">
-        <fieldset class="chips" aria-label="Kind of puzzle">${MODES.map((m) => `<label><input type="radio" name="puzzles" value="${m}" /><span>${m}</span></label>`).join('')}</fieldset>
-        <fieldset class="chips lengths" data-id="lengths" aria-label="Length" hidden>${Object.keys(LENGTHS).map((l) => `<label><input type="radio" name="length" value="${l}" /><span>${l}</span></label>`).join('')}</fieldset>
+        <fieldset class="chips seg" aria-label="Kind of puzzle">${MODES.map((m) => `<label><input type="radio" name="puzzles" value="${m}" /><span>${m}</span></label>`).join('')}</fieldset>
+        <fieldset class="chips seg lengths" data-id="lengths" aria-label="Length" hidden>${Object.keys(LENGTHS).map((l) => `<label><input type="radio" name="length" value="${l}" /><span>${l}</span></label>`).join('')}</fieldset>
         <div class="race" data-id="race" hidden><b data-id="clock" role="timer"></b><span data-id="lives"></span></div>
         <div class="elo"><small data-id="label"></small><b data-id="number">…</b><small data-id="record"></small></div>
         <select data-id="theme" aria-label="Theme" hidden></select>
