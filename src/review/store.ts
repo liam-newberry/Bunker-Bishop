@@ -8,7 +8,7 @@ import type { GameRecord, MoveClass, ReviewedMove } from '../types'
 /** Raise this when grading changes, so old results are worked out again. */
 const VERSION = 6
 /** Raise this when the game rating changes. */
-const RATINGS_VERSION = 5
+const RATINGS_VERSION = 6
 
 /** How far Stockfish looks at each move, by the name shown in Settings. */
 export const DEPTHS: Record<string, number> = { Normal: 12, Deep: 14, Deepest: 16 }

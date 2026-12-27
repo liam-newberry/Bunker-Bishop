@@ -63,9 +63,9 @@ export function run(net: Net, x: number[], scale?: Scale) {
 
 /**
  * Asks which rating these moves, their mistakes and the time spent on them look most like. The weights in rating.json
- * were trained on 6,000 Lichess games and 1,600 from Chess.com (December 2026), evenly over all ratings. On games kept
- * out of the training half came within 150 of the player's Lichess rating, or 200 on Chess.com. In them, bigger
- * mistakes can only lower the rating.
+ * were trained on 14,500 Lichess games and 2,650 from Chess.com together (December 2026), evenly over all ratings. On
+ * games kept out of the training half came within 150 of the player's Lichess rating, or 200 on Chess.com. In them,
+ * bigger mistakes can only lower the rating.
  */
 export function gameRatings(game: GameRecord, reviewed: ReviewedMove[], odds: Odds[], scale?: Scale): Ratings {
   const { baseMs, incrementMs } = game.timeControl
