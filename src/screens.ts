@@ -34,7 +34,7 @@ export function renderStats(root: HTMLElement, entries: Entry[], ledger?: Ledger
   const played = history(entries.map((e) => e.game))
   const mine = entries.filter((e) => history([e.game]).length)
   const main = mainRating(played, ledger)
-  root.innerHTML = `<div class="page"><h2>Your stats</h2>${main ? progressHtml(main, mine) : `<p>Finish a game against the bot to see stats.</p>${PLAY_BUTTON}`}</div>`
+  root.innerHTML = `<div class="page"><h2>Your stats</h2>${main ? progressHtml(main, mine) : `<p>Finish a game against a bot, without the coach, to see stats.</p>${PLAY_BUTTON}`}</div>`
   const page = root.querySelector<HTMLElement>('.page')!
   if (!main) {
     renderRated(page, ledger)
@@ -80,9 +80,8 @@ function renderResults(place: HTMLElement, played: Played[], withChart: boolean)
     })
     .join('')
   place.insertAdjacentHTML('beforeend', `
-    <h3>Estimated rating: ${played[played.length - 1].rating}</h3>
-    ${withChart ? chart(played) : ''}
-    <p class="quiet">An estimate from your results against the bot, not an official rating.</p>
+    ${withChart ? `<h3>Estimated rating: ${played[played.length - 1].rating}</h3>${chart(played)}` : '<h3>Results by bot</h3>'}
+    <p class="quiet">The estimated rating comes from your results against the bot. It is not an official rating.</p>
     <table><tr><th>To the nearest 100</th><th>Games</th><th>Won</th><th>Drew</th><th>Lost</th></tr>${rows}</table>`)
 }
 

@@ -58,9 +58,13 @@ describe('the plan', () => {
     const weeks = [0, 7, 14].map((d) => make(five('line'), all, learned, friday + d)!)
     expect(new Set(weeks.map((p) => p.lesson)).size).toBe(3)
   })
+  it('teaches defending, not mating, to someone who walks into mate', () => {
+    expect(make(five('mate'), {}, {}, friday)).toMatchObject({ lesson: 'defend', puzzles: 'defensiveMove' })
+    expect(make(five('mate'), { defend: all.defend }, {}, friday)).toMatchObject({ lesson: 'four-move-mate', puzzles: 'defensiveMove' })
+  })
   it('has an endgame only when it has to do with the weakness', () => {
-    for (const theme of ['fork', 'loose', 'line'] as const) expect(make(five(theme), {}, {}, friday)!.drill).toBeUndefined()
-    for (const [theme, group] of [['mate', 'Checkmates'], ['missedMate', 'Checkmates'], ['pawn', 'Pawn endings']] as const)
+    for (const theme of ['fork', 'loose', 'line', 'mate'] as const) expect(make(five(theme), {}, {}, friday)!.drill).toBeUndefined()
+    for (const [theme, group] of [['missedMate', 'Checkmates'], ['pawn', 'Pawn endings']] as const)
       for (const known of [{}, learned]) expect(drillOf(make(five(theme), {}, known, friday)!)!.group).toBe(group)
   })
   it('is about the same thing the Improve screen names', () => {
@@ -71,7 +75,7 @@ describe('the plan', () => {
     const plan = make(five('fork'), {}, {}, friday)!
     expect(left(plan)).toEqual(['lesson', 'puzzles'])
     expect(left({ ...plan, lessonDone: true, solved: Array(GOAL).fill('a') })).toEqual([])
-    expect(left({ ...make(five('mate'), {}, {}, friday)!, lessonDone: true })).toEqual(['puzzles', 'drill'])
+    expect(left({ ...make(five('missedMate'), {}, {}, friday)!, lessonDone: true })).toEqual(['puzzles', 'drill'])
   })
   it('ticks off only what is in it, each puzzle once', () => {
     const plan = make(five('fork'), all, learned, friday)! // done before, and still to do this week
@@ -80,7 +84,7 @@ describe('the plan', () => {
     expect(tick(plan, { puzzle: 'a', themes: ['pin'] })).toBe(plan)
     expect(tick(plan, { lesson: 'fork' }).lessonDone).toBe(true)
     expect(tick(plan, { drill: DRILLS[0].id })).toBe(plan)
-    const mate = make(five('mate'), {}, {}, friday)!
+    const mate = make(five('missedMate'), {}, {}, friday)!
     expect(tick(mate, { drill: mate.drill! }).drillDone).toBe(true)
     let now = tick(tick(plan, { puzzle: 'a', themes: ['fork'] }), { puzzle: 'a', themes: ['fork'] })
     expect(now.solved).toEqual(['a'])

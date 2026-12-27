@@ -26,7 +26,24 @@ export interface Lesson { id: string; group: string; name: string; about: string
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
 
+/** For people who have never played. */
+export const FIRST = 'pieces'
+
 export const LESSONS: Lesson[] = [
+  {
+    id: FIRST, group: 'First moves', name: 'How the pieces move', about: 'Start here if you have never played.',
+    steps: [
+      { fen: '4k3/8/8/8/8/8/4P3/4K3 w - - 0 1', line: 'e4', show: true, arrows: 'e2e4', say: 'Click a piece, then the square it should go to. A pawn moves one square forward. The first time it moves, it may go two.', after: 'Pawns never move backward.' },
+      { fen: '4k3/8/8/3n4/4P3/8/8/4K3 w - - 0 1', line: 'exd5', show: true, arrows: 'e4d5', say: 'A pawn takes differently: one square forward, but diagonally. You take a piece by landing on its square.', after: 'The knight is gone, and your pawn stands in its place.' },
+      { fen: '4k3/8/8/p7/8/8/8/R3K3 w - - 0 1', line: 'Rxa5', show: true, arrows: 'a1a5', say: 'A rook moves in straight lines, as far as you like, until something is in the way.', after: 'It took the pawn, and had to stop there.' },
+      { fen: '4k3/8/8/6n1/8/8/8/2B1K3 w - - 0 1', line: 'Bxg5', show: true, arrows: 'c1g5', say: 'A bishop moves diagonally, as far as you like. It always stays on squares of the same color.', after: 'That one crossed four squares in one move.' },
+      { fen: '4k3/8/3r4/8/8/8/8/3QK3 w - - 0 1', line: 'Qxd6', show: true, arrows: 'd1d6', say: 'The queen can do both: straight lines and diagonals. She is your strongest piece.', after: 'Take good care of her.' },
+      { fen: '4k3/8/8/8/8/5r2/5PPP/4K1N1 w - - 0 1', line: 'Nxf3', show: true, arrows: 'g1f3', say: 'A knight moves in an L: two squares straight, then one to the side. It is the only piece that jumps over others.', after: 'Your pawns were in the way, and it did not matter.' },
+      { fen: '4k3/8/8/8/8/8/3r4/4K3 w - - 0 1', line: 'Kxd2', show: true, arrows: 'e1d2', say: 'The king moves one square, in any direction. He may never step onto a square where he could be taken.', after: 'Nothing guarded the rook, so the king could take it.' },
+      { fen: '4k3/8/8/8/8/8/8/R3K3 w - - 0 1', line: 'Ra8+', show: true, arrows: 'a1a8 a8e8', say: 'Attacking the king is called check. The other side has to answer it at once.', after: 'Black must move the king, put something in between, or take the rook.' },
+      { fen: '4k3/1R6/8/8/8/8/8/R3K3 w - - 0 1', line: 'Ra8#', say: 'If there is no answer to a check, it is checkmate and you win. One rook already keeps the king on the last row. Find the move that ends the game.', after: 'Checkmate. That is the goal of every game.' },
+    ],
+  },
   {
     id: 'opening', group: 'First moves', name: 'How to start a game', about: 'Center, pieces out, king safe.',
     steps: [

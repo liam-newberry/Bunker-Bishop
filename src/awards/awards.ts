@@ -3,7 +3,7 @@ import { Chess } from 'chessops/chess'
 import { parseFen } from 'chessops/fen'
 import { parseUci } from 'chessops/util'
 import { material } from '../game/material'
-import { botOf, mySide, outcome, type Summary } from '../saved'
+import { botOf, earnedAccuracy, mySide, outcome, type Summary } from '../saved'
 import type { GameRecord } from '../types'
 
 export interface Finished { game: GameRecord; summary?: Summary; brilliant: boolean }
@@ -97,8 +97,8 @@ export function awards(all: Finished[]): Award[] {
     count('Not a queen', 'Promote to a rook, bishop or knight and win.', KIND.crown, 1, underpromoted),
     count('Who needs her?', 'Win without a queen on your side at the end.', KIND.crown, 1, noQueen),
     count('Brilliant!', 'Play a game with a brilliant move in it.', KIND.gem, 1, (f) => f.brilliant),
-    count('Sharp', 'Win with 75% accuracy or better.', KIND.target, 1, (f) => won(f) && (f.summary?.accuracy ?? 0) >= 75),
-    count('Near perfect', 'Win with 85% accuracy or better, in 20 moves or more.', KIND.target, 1, (f) => won(f) && (f.summary?.accuracy ?? 0) >= 85 && f.game.moves.length >= 39),
+    count('Sharp', 'Win with 75% accuracy or better.', KIND.target, 1, (f) => won(f) && earnedAccuracy(f.summary) >= 75),
+    count('Near perfect', 'Win with 85% accuracy or better, in 20 moves or more.', KIND.target, 1, (f) => won(f) && earnedAccuracy(f.summary) >= 85 && f.game.moves.length >= 39),
     { name: 'Explorer', about: 'Play 10 different openings.', icon: KIND.gem, goal: 10, have: Math.min(10, openings.size), date: [...openings.values()][9] },
   ]
 }

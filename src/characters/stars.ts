@@ -1,6 +1,6 @@
 // Three stars to win from every named bot, worked out from the saved games. No DOM.
 import { KIND, type Award, type Finished } from '../awards/awards'
-import { botOf, fromStart, outcome } from '../saved'
+import { botOf, earnedAccuracy, fromStart, outcome } from '../saved'
 import { CHARACTERS } from './characters'
 
 const SHARP = 55 // accuracy, in percent
@@ -8,7 +8,7 @@ const SHARP = 55 // accuracy, in percent
 const GOALS: { about: string; met: (f: Finished) => boolean }[] = [
   { about: 'Win', met: () => true },
   { about: 'Win with a clock', met: ({ game }) => !!game.timeControl.baseMs },
-  { about: `Win with ${SHARP}% accuracy`, met: ({ summary }) => (summary?.accuracy ?? 0) >= SHARP },
+  { about: `Win with ${SHARP}% accuracy`, met: ({ summary }) => earnedAccuracy(summary) >= SHARP },
 ]
 export const STARS = CHARACTERS.length * GOALS.length
 

@@ -9,12 +9,12 @@ label.check:hover, label.check:has(input:checked) { color: var(--text); }
 .coach-card { gap: 10px; padding: 13px; }
 .coach-card .coach-buttons { display: flex; gap: 8px; }
 .coach-card .coach-buttons button { flex: 1; font-size: 13px; padding: 7px 6px; }
-.game:has(.coach-card:not([hidden])) .moves { max-height: 18vh; min-height: 40px; }
+.game:has(.coach-card:not([hidden])) .moves { height: calc(20vh - 72px); min-height: 40px; }
 .coach-buttons button svg { width: 18px; height: 18px; vertical-align: -4px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .moves .grade { width: 16px; height: 16px; vertical-align: -3px; }
 /* Room for the eval bar beside the board. */
 .game:has(.evalbar:not([hidden])) { --board: min(calc(100vh - 144px), calc(100vw - 598px)); gap: 12px; }
 .game .evalbar[hidden] { display: none; }
 
-/* In a game too: the card keeps its height, so the moves below stay put. */
-.coach-card .bubble { min-height: 6em; max-height: 6em; overflow-y: auto; }
+/* In a game too: the card keeps its height, so the moves and buttons below stay put. */
+.coach-card .bubble { height: clamp(6em, 22vh, 11em); overflow-y: auto; }

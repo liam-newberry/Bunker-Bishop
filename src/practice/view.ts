@@ -79,7 +79,7 @@ export function mountPractice(root: HTMLElement, list: Puzzle[], done: () => voi
     el('ask').textContent = `${side === 'white' ? 'White' : 'Black'} to move`
     // textContent: names come from downloaded games.
     const san = lineSan(p.fen, [p.uci])[0]
-    el('about').textContent = `${p.times > 1 ? `You played ${san} here in ${p.times} games.` : `Against ${p.against} you played ${san} here.`} Find something better.`
+    el('about').textContent = `${p.times > 1 ? `You played ${san} here in ${p.times} games.` : `Against ${p.against.replace(/^Bot (?=[^(])/, '')} you played ${san} here.`} Find something better.`
     verdict('')
     el('next').hidden = true
     for (const id of ['hint', 'answer']) el<HTMLButtonElement>(id).disabled = false
@@ -90,7 +90,7 @@ export function mountPractice(root: HTMLElement, list: Puzzle[], done: () => voi
     const p = round[at]
     if (!helped) solved++
     void trained().catch(() => {})
-    keepAnswer(p.id, !helped, today()).catch((error) => closed || verdict(`${el('verdict').textContent} (Could not save: ${error})`))
+    keepAnswer(p.id, !helped, today(), p.day).catch((error) => closed || verdict(`${el('verdict').textContent} (Could not save: ${error})`))
     for (const id of ['hint', 'answer']) el<HTMLButtonElement>(id).disabled = true
     el('next').hidden = false
     el('next').textContent = at + 1 < round.length ? 'Next' : 'Finish'

@@ -112,6 +112,7 @@ export function mountGuide(root: HTMLElement, opening: Opening, { said, go, trai
     )
   })
   const onKey = (event: KeyboardEvent) => {
+    if (document.querySelector('dialog[open]') || event.target instanceof HTMLInputElement || event.metaKey || event.ctrlKey || event.altKey) return
     if (event.key === 'ArrowLeft') turn(-1)
     if (event.key === 'ArrowRight') turn(1)
   }

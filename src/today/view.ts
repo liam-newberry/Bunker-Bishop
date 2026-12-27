@@ -15,7 +15,8 @@ export const TICK = 'M5 12.5l4.5 4.5L19 7.5'
 export const drawing = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`
 
 export function renderToday(root: HTMLElement, found: Found & { days: Set<number>; tries: Try[]; planned?: boolean; plan?: boolean }, day: number, open: (id: Task['id'] | 'lessons' | 'first') => void) {
-  const list = tasks(found, day)
+  // Your own mistakes go right after the plan made from them.
+  const list = tasks(found, day).sort((a, b) => (found.planned ? Number(b.id === 'improve' && !b.done) - Number(a.id === 'improve' && !a.done) : 0))
   const now = streak(found.days, day)
   const best = longest(found.days)
   const date = new Date(day * 86_400_000)
@@ -44,7 +45,7 @@ export function renderToday(root: HTMLElement, found: Found & { days: Set<number
         <div class="starts"><button class="primary" data-task="${found.unfinished ? 'play' : 'first'}">${found.unfinished ? 'Carry on' : 'Play my first game'}</button><button data-task="lessons">Start a lesson</button></div>
       </section>` : `<section class="streak">
         <div><b>${now}</b><span>${now === 1 ? 'day' : 'days'} in a row</span>
-          <p>${found.days.has(day) ? 'Done for today. Come back tomorrow.' : now ? 'Do any one of these to keep it going.' : 'Do any one of these to start a streak.'}</p>
+          <p>${found.days.has(day) ? 'Done for today. Anything more is extra.' : now ? 'Do any one of these to keep it going.' : 'Do any one of these to start a streak.'}</p>
           <small>Longest: ${best} ${best === 1 ? 'day' : 'days'}</small></div>
         <div class="month" role="img" aria-label="${calendar(found.days, day).filter((d) => d.done).length} active days in the last five weeks">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d) => `<em>${d}</em>`).join('')}${calendar(found.days, day).map(cell).join('')}</div>
       </section>`}

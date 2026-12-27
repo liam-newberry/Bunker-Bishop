@@ -20,4 +20,3 @@ body[data-mode='Light'] .change.up { color: var(--muted); }
 .rated h3 b { color: var(--gold-ink); }
 .rated .up, .rated .down { font-variant-numeric: tabular-nums; }
 .card[data-id='setup'] { gap: 13px; }
-.card .chips.mode { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }

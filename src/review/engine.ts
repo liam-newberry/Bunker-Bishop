@@ -20,12 +20,12 @@ export interface Transport {
 
 /** Talks UCI to Stockfish. One evaluation at a time. */
 export function createEngine(transport: Transport, depth = DEPTH) {
-  let cp = 0
-  let second: number | undefined
+  type Look = Omit<Evaluation, 'best'>
+  let first: Look = { cp: 0 } // the newest answer for the best move…
+  let depthOf: string | undefined // …and how deep it looked
+  let pair: Look | undefined // the newest where the second-best move was looked at just as deep
   let pending: { resolve: (e: Evaluation) => void; reject: (e: Error) => void } | undefined
   let failure: Error | undefined
-  let mate: number | undefined
-  let pv: string[] | undefined
   let turn: Promise<unknown> = Promise.resolve()
   let queued = 0 // searches asked for and not yet finished
 
@@ -33,21 +33,19 @@ export function createEngine(transport: Transport, depth = DEPTH) {
     const score = / score (cp|mate) (-?\d+)\b(?! (lower|upper)bound)/.exec(line)
     if (line.startsWith('info') && score) {
       const value = score[1] === 'cp' ? Number(score[2]) : Number(score[2]) > 0 ? MATE : -MATE
-      if (/ multipv 2 /.test(line)) second = value
-      else {
-        cp = value
-        mate = score[1] === 'mate' ? Number(score[2]) : undefined
-        pv = / pv (.+)$/.exec(line)?.[1].trim().split(' ')
+      const depth = / depth (\d+)/.exec(line)?.[1]
+      if (/ multipv 2 /.test(line)) {
+        if (depth === depthOf) pair = { ...first, second: value }
+      } else {
+        const pv = / pv (.+)$/.exec(line)?.[1].trim().split(' ')
+        first = { cp: value, ...(score[1] === 'mate' && { mate: Number(score[2]) }), ...(pv && { pv }) }
+        depthOf = depth
       }
     } else if (line.startsWith('bestmove')) {
       const best = line.split(' ')[1]
-      pending?.resolve({
-        cp,
-        best: best === '(none)' ? '' : best,
-        ...(second !== undefined && { second }),
-        ...(mate !== undefined && { mate }),
-        ...(pv && { pv }),
-      })
+      // Stopped partway, the last depth may have only one of its two scores. They are compared, so both come from the one before.
+      const found = pair ?? first
+      pending?.resolve({ best: found.pv?.[0] ?? (best === '(none)' ? '' : best), ...found })
       pending = undefined
     }
   }
@@ -64,8 +62,8 @@ export function createEngine(transport: Transport, depth = DEPTH) {
     new Promise<Evaluation>((resolve, reject) => {
       if (failure) return reject(failure)
       pending = { resolve, reject }
-      cp = 0
-      second = mate = pv = undefined
+      first = { cp: 0 }
+      depthOf = pair = undefined
       transport.send(`position fen ${fen}`)
       transport.send(`go depth ${deep} nodes ${MOST_NODES}`)
     })

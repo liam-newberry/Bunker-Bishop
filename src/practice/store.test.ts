@@ -19,11 +19,11 @@ beforeEach(() => ((full = false), disk.clear()))
 
 it('keeps answers that could not be saved for the next time', async () => {
   full = true
-  await expect(keepAnswer('a', true, 1)).rejects.toThrow('full')
-  await expect(keepAnswer('b', false, 1)).rejects.toThrow('full')
+  await expect(keepAnswer('a', true, 1, [])).rejects.toThrow('full')
+  await expect(keepAnswer('b', false, 1, [])).rejects.toThrow('full')
   expect(await finishUp()).toBe(false)
   full = false
   expect(await finishUp()).toBe(true)
   expect(await finishUp()).toBe(true) // each counts once
-  expect(await readProgress()).toEqual({ a: { level: 1, due: 2 }, b: { level: 0, due: 2 } })
+  expect(await readProgress()).toEqual({ a: { level: 1, due: 2, seen: [] }, b: { level: 0, due: 2, seen: [] } })
 })

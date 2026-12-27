@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { fromUci } from '../review/fixtures'
 import type { Evaluation } from '../review/engine'
 import type { GameRecord, MoveClass, ReviewedMove } from '../types'
-import { known, byPhase, changes, clockTrouble, mine, study, themeOf, weaknesses, type Studied } from './lessons'
+import { myPlies } from '../saved'
+import { known, byPhase, changes, clockTrouble, study, themeOf, weaknesses, type Studied } from './lessons'
 
 const move = (cls: MoveClass, winDrop = 0): ReviewedMove => ({ cls, winDrop, accuracy: 90, cpWhite: 0, bestUci: 'e4d5' })
 // 1. e4 d5 2. Qg4 Bxg4: White gives the queen away.
@@ -13,9 +14,9 @@ const look = async (fen: string): Promise<Evaluation> =>
 
 describe('one game', () => {
   it('finds your moves whichever side you had', () => {
-    expect(mine(game())).toEqual([0, 2])
-    expect(mine(game({ white: 'Bot (1500)', black: 'You' }))).toEqual([1, 3])
-    expect(mine(game({ white: 'Someone' }))).toEqual([])
+    expect(myPlies(game())).toEqual([0, 2])
+    expect(myPlies(game({ white: 'Bot (1500)', black: 'You' }))).toEqual([1, 3])
+    expect(myPlies(game({ white: 'Someone' }))).toEqual([])
   })
   it('says what went wrong, and that the answer stood out', async () => {
     const found = await study(game(), reviewed, look)

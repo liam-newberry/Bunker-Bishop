@@ -36,3 +36,8 @@ it('copes with reviews saved without the two looks', () => {
   expect(big).toBeLessThan(small)
   expect(small).toBeLessThan(100)
 })
+
+it('charges nothing for a move that gave nothing away, whatever it is called', () => {
+  for (const cls of ['book', 'excellent', 'good', 'great'] as const)
+    expect(gameAccuracy([best(), { ...best(), cls, after: { cp: 5, best: '' } } as Evidenced])).toBe(100)
+})

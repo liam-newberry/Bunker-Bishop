@@ -9,7 +9,7 @@ import { fromPgn, toPgn } from './pgn/pgn'
 import { overall } from './review/accuracy'
 import type { Ratings, Scale } from './review/rating'
 import { packRatings, packReview, reviewName, unpackRatings, unpackReview } from './review/store'
-import type { Summary } from './saved'
+import { renewed, summarise, type Summary } from './saved'
 import type { GameRecord, ReviewedMove } from './types'
 
 const DIR = 'games'
@@ -112,7 +112,7 @@ export async function summaries(): Promise<Record<string, Summary>> {
     if (!all || typeof all !== 'object' || Array.isArray(all)) return {}
     // The old ones hold the plain average, so they can be brought up to date without a new review.
     for (const one of Object.values(all) as Summary[])
-      if (one && one.scale !== 2) Object.assign(one, { scale: 2, ...(one.accuracy !== undefined && { accuracy: Math.round(overall(one.accuracy) * 10) / 10 }) })
+      if (one && !one.scale) Object.assign(one, { scale: 2, ...(one.accuracy !== undefined && { accuracy: Math.round(overall(one.accuracy) * 10) / 10 }) })
     return all
   } catch {
     return {} // damaged: worked out again from the reviews
@@ -123,9 +123,27 @@ export function setSummary(name: string, summary: Summary | undefined) {
   return queue(async () => {
     if (summary && deleted.has(name)) return
     const all = await summaries()
-    if (summary) all[name] = summary
+    if (summary) all[name] = renewed(all[name], summary)
     else delete all[name]
     await mkdir('', { ...inAppData, recursive: true })
+    await replace('summaries.json', JSON.stringify(all))
+  })
+}
+
+/** Works out accuracy the newest way for games whose summary is older, from their kept reviews. Once for each game. */
+export async function renewSummaries(games: Listed[]) {
+  const all = await summaries()
+  const old = games.flatMap(({ name, game }) => (game && all[name] && all[name].scale !== 3 ? [{ name, game }] : []))
+  if (!old.length) return
+  const found: [string, Summary | undefined][] = []
+  for (const { name, game } of old) {
+    const review = await savedReview(game)
+    found.push([name, review && summarise(game, review)])
+  }
+  return queue(async () => {
+    const all = await summaries() // it may have changed since
+    for (const [name, now] of found)
+      if (all[name] && all[name].scale !== 3) all[name] = now ? renewed(all[name], now) : { ...all[name], scale: 3 } // no review to go by: it stays
     await replace('summaries.json', JSON.stringify(all))
   })
 }

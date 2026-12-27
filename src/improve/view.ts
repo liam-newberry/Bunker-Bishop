@@ -1,12 +1,12 @@
 // The Improve screen: what costs you games, and the button that finds out.
 import { PLAY_BUTTON } from '../screens'
-import { known, byPhase, changes, clockTrouble, NEED, THEMES, TIPS, turnOf, weaknesses, type Studied, type Theme } from './lessons'
+import { known, byPhase, changes, clockTrouble, fair, NEED, THEMES, TIPS, turnOf, weaknesses, type Studied, type Theme } from './lessons'
 import { readBook, type Book } from './store'
 import { run, sources, type Source } from './study'
 import { due, isLearned, learned, puzzles, repeats, today, type Progress, type Puzzle } from '../practice/puzzles'
 import { readProgress } from '../practice/store'
 import { mountPractice } from '../practice/view'
-import { fair, puzzlesFor, RECENT, worstOf, type Plan, type Step } from '../plan/plan'
+import { puzzlesFor, RECENT, worstOf, type Plan, type Step } from '../plan/plan'
 import { steps } from '../plan/view'
 import { Chessground } from 'chessground'
 import type { Key } from 'chessground/types'
@@ -193,12 +193,12 @@ export function mountImprove(root: HTMLElement, themed: (theme: string) => void,
     plan = await planner.of(job ? [] : done) // not made from half the games while the rest are being checked
     if (left || closePractice) return
     el('about').textContent = !all.length
-      ? 'Play the bot with the coach off, or add your username in My games, Online games. Then come back to see what costs you the most. Games with the coach don’t count, as hints would hide your mistakes.'
+      ? 'Play a game without the coach, then see here what costs you the most. (With the coach, hints hide your mistakes.) You can also add your Chess.com or Lichess games under My games, Online games.'
       : done.length
         ? `From ${done.length} of your ${plural(all.length, 'game')}, newest first.`
         : 'Finds what your mistakes have in common. Each game takes up to half a minute, and you can keep using the app.'
     listed = habits()
-    el('report').innerHTML = done.length ? report(done, (theme) => ready(theme).length, habitList(listed, progress), plan) : all.length ? '' : PLAY_BUTTON
+    el('report').innerHTML = done.length ? report(done, (theme) => (others(theme) ? ready(theme).length : 0), habitList(listed, progress), plan) : all.length ? '' : PLAY_BUTTON
     drawBoards()
     // One thing stands out: the plan's next step, while there is one.
     const busy = !!el('report').querySelector('.next')
@@ -210,6 +210,8 @@ export function mountImprove(root: HTMLElement, themed: (theme: string) => void,
   const mine = () => puzzles(Object.fromEntries(all.flatMap((s) => (book[s.key] ? [[s.key, book[s.key]]] : []))), progress)
   /** Those to do now, of every kind or of one. */
   const ready = (theme?: Theme) => due(mine().filter((p) => !theme || p.theme === theme), progress, today())
+  /** Whether there is more to practice than the repeated mistakes, which have their own buttons. */
+  const others = (theme?: Theme) => ready(theme).some((p) => !listed.some((l) => l.id === p.id))
   /** Mistakes you repeat, but for those you have learned since. */
   const habits = () => repeats(mine()).filter((p) => !isLearned(p, progress) || progress[p.id].due <= today()).slice(0, HABITS)
   function drawBoards() {
@@ -224,7 +226,7 @@ export function mountImprove(root: HTMLElement, themed: (theme: string) => void,
     const list = mine()
     const waiting = ready().length
     const known = learned(list, progress)
-    el('practise').hidden = !list.length
+    el('practise').hidden = !list.length || (waiting > 0 && !others())
     el('practise').querySelector('p')!.textContent =
       (waiting ? `${plural(waiting, 'position')} from your own games, ready to try again.` : 'All done for today. Solved positions come back later.') + (known ? ` ${known} learned.` : '')
     el('practise').querySelector('button')!.hidden = !waiting

@@ -66,8 +66,8 @@ export interface GameDeps {
 /** The game while another screen is open: what it waits for, or how it ended. */
 export interface Away { text: string; clock?: string; low?: boolean; over?: boolean }
 
-/** Form fields kept between launches. */
 const EASY = 600 // the weakest bot, for a first game
+/** Form fields kept between launches. */
 const REMEMBERED = ['mode', 'character', 'ratedtime', 'color', 'elo', 'time', 'seconds', 'increment']
 
 /** Better words for some of the values kept in the settings. */
@@ -98,6 +98,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
       </div>
       <div class="panel">
         <p class="status" data-id="status" role="status">Loading bot…</p>
+        <button data-id="reload" hidden>Try again</button>
         <form class="card" data-id="setup">
           <fieldset class="chips seg mode" aria-label="Kind of game">${chips('mode', ['Casual', 'Bots', ...(deps.rated ? ['Rated'] : [])], 'Casual')}</fieldset>
           <div class="summary"><p><b data-id="setup-title"></b><span data-id="setup-details"></span></p><button type="button" data-id="change-setup" aria-expanded="false">Change</button></div>
@@ -664,7 +665,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     avatar(character?.name, rated?.name[0])
     el('bottom-name').textContent = rated ? `You (${rated.rating})` : 'You'
     el('warning').hidden = true
-    el('top-name').textContent = `${rated?.name ?? character?.name ?? (options.coach ? 'Coach' : 'Bot')} (${options.botElo})${!character && options.style && options.style !== 'Human' ? ` · ${options.style}` : ''}`
+    el('top-name').textContent = `${rated?.name ?? character?.name ?? 'Bot'} (${options.botElo})${!character && options.style && options.style !== 'Human' ? ` · ${options.style}` : ''}`
     game = new Game(
       options,
       deps.bot,
@@ -855,8 +856,14 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
       el('status').textContent = 'Ready to play'
       resume.hidden = !waiting
     },
-    (error) => (el('status').textContent = `Could not load the bot: ${error}`),
+    (error) => {
+      el('status').textContent = 'The bot could not be loaded.'
+      el('status').title = String(error)
+      el('reload').hidden = false
+    },
   )
+
+  el('reload').addEventListener('click', () => location.reload()) // without the bot no game can be going on
 
   void refresh()
 
@@ -866,10 +873,12 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     // Only once it is certain that no game is waiting: that one is on this screen, to carry on.
     if (!(await refresh()) || waiting || deps.rated?.unsure || busy() || away) return
     if (getPref('setup-mode') === undefined) {
-      // Nothing chosen yet, so the game after this one is an easy one too, instead of a sudden 1500.
+      // Nothing chosen yet, so the game after this one is an easy one too, instead of a sudden 1500 with a clock.
+      ;(setup.elements.namedItem('time') as RadioNodeList).value = 'No clock'
       ;(setup.elements.namedItem('elo') as HTMLInputElement).value = String(EASY)
       showSetup()
       remember()
+      unfold(false)
     }
     start({ playerColor: 'white', playerElo: EASY, botElo: EASY, timeControl: { baseMs: 0, incrementMs: 0 }, coach: true })
   }

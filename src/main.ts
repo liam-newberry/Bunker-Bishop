@@ -7,7 +7,7 @@ import { splitGames } from './import/split'
 import { mountPicker } from './import/view'
 import { fromPgn, toPgn } from './pgn/pgn'
 import { mountGame } from './game/view'
-import { adopt, deleteGame, exportGame, fileOf, flush, keepRatings, keepReview, listGames, marked, newestGame, openGame, readGame, savedRatings, savedReview, saveGame, setMark, setSummary, settled, summaries, type Listed, type Mark } from './library'
+import { adopt, deleteGame, exportGame, fileOf, flush, keepRatings, keepReview, listGames, marked, newestGame, openGame, readGame, renewSummaries, savedRatings, savedReview, saveGame, setMark, setSummary, settled, summaries, type Listed, type Mark } from './library'
 import { afterGames } from './afterGames'
 import { leave as leaveApp, onClosing } from './closing'
 import { getCurrentWindow } from '@tauri-apps/api/window'
@@ -29,7 +29,7 @@ import { createRated } from './rated/rated'
 import { readLedger, writeLedger } from './rated/store'
 import { due, puzzles, today } from './practice/puzzles'
 import { readProgress } from './practice/store'
-import { known, type Studied } from './improve/lessons'
+import { fair, known, type Studied } from './improve/lessons'
 import { restudy, sources } from './improve/study'
 import { readBook } from './improve/store'
 import { LINES, state as lineState } from './openings/lines'
@@ -43,7 +43,7 @@ import { renderTournament } from './tournament/view'
 import { jsonFile } from './jsonFile'
 import { endgamesFile, mountEndgames } from './endgames/view'
 import { lessonsFile, mountLessons } from './lessons/view'
-import { fair, left, make, type Plan, type Step } from './plan/plan'
+import { left, make, type Plan, type Step } from './plan/plan'
 import { weekPlan } from './plan/store'
 import { renderPlan } from './plan/view'
 import { mountOpenings, openingsFile } from './openings/view'
@@ -207,9 +207,14 @@ function freshStars(games: Finished[]) {
 const say = (text: string) => (el('message').textContent = text)
 
 /** Runs a file action and shows what went wrong. */
-const attempt = (what: string, action: () => Promise<unknown>) => {
+const attempt = (what: string, action: () => Promise<unknown>, place = (): Element | null => null) => {
   say('')
-  return action().catch((error) => say(`${what}: ${error instanceof Error ? error.message : error}`))
+  return action().catch((error) => {
+    const words = `${what}: ${error instanceof Error ? error.message : error}`
+    const near = place() // a spot beside the button, if there is one
+    if (near) near.textContent = words
+    else say(words)
+  })
 }
 
 /** The game stays mounted (and its clock running) while other screens show. */
@@ -321,7 +326,7 @@ const importPgn = () =>
     const games = splitGames(text)
     if (games.length > 1) choose(games)
     else reviewImport(text)
-  })
+  }, () => other.querySelector('[data-id="problem"]'))
 
 /** Imports open from Analysis, so that stays marked. */
 function reviewImport(text: string) {
@@ -429,7 +434,7 @@ backfill(async () => {
   return [...games.flatMap(({ game }) => (game && botOf(game) && game.result !== '*' ? [game] : [])), ...(solved?.tries.filter((t) => t.score) ?? [])].map((x) => x.date)
 })
 // So awards and stars earned before these features arrived are not announced as new.
-void finishedGames().then((games) => (fresh(awards(games)), freshStars(games)), (error) => say(`Could not list your games: ${error instanceof Error ? error.message : error}`))
+void listGames().then(renewSummaries).catch(() => {}).then(finishedGames).then((games) => (fresh(awards(games)), freshStars(games)), (error) => say(`Could not list your games: ${error instanceof Error ? error.message : error}`))
 
 /** What to do today. A part that can't be read counts as nothing, so the rest still shows. */
 async function daily() {

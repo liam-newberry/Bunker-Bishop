@@ -5,8 +5,9 @@ import { labelOf } from './review/classify'
 import type { GameRecord, MoveClass, ReviewedMove, TimeControl } from './types'
 
 export type Outcome = 'win' | 'loss' | 'draw'
-/** `scale` is missing in summaries from before accuracy was matched to Chess.com's. */
-export interface Summary { accuracy?: number; opening?: string; scale?: 2 }
+/** `scale` says how accuracy was worked out: missing is a plain average, 2 the first match to Chess.com's, 3 the one learned from it.
+ *  `best` is the highest it has been, if that is higher, so a new way of working it out can't take away what you earned. */
+export interface Summary { accuracy?: number; opening?: string; scale?: 2 | 3; best?: number }
 
 /** Whether a game began at the usual start. Games from a position don't count in your results. */
 export const fromStart = ({ moves }: GameRecord) => !moves[0]?.fenBefore || moves[0].fenBefore.startsWith(INITIAL_BOARD_FEN)
@@ -57,13 +58,17 @@ export function timeLabel(control: TimeControl) {
   return `${clockKind(control)} ${incrementMs ? `${base}+${incrementMs / 1000}` : base === `${seconds / 60}` ? `${base} min` : base}`
 }
 
-/** Your own moves in a review; none in an imported game. */
-function myMoves(game: GameRecord, reviewed: ReviewedMove[]) {
+/** Which half of a game's moves is yours: 0 for the first, the third and so on. Nothing for an imported game. */
+function myParity(game: GameRecord) {
   const side = mySide(game)
-  const firstIsWhite = game.moves[0]?.fenBefore.split(' ')[1] !== 'b'
-  const parity = side && (side === 'white') === firstIsWhite ? 0 : 1
-  return side ? reviewed.filter((_, i) => i % 2 === parity) : []
+  return side && ((side === 'white') === (game.moves[0]?.fenBefore.split(' ')[1] === 'b') ? 1 : 0)
 }
+
+/** The numbers of your moves in this game. */
+export const myPlies = (game: GameRecord) => game.moves.flatMap((_, i) => (i % 2 === myParity(game) ? [i] : []))
+
+/** Your own moves in a review. */
+const myMoves = (game: GameRecord, reviewed: ReviewedMove[]) => reviewed.filter((_, i) => i % 2 === myParity(game))
 
 /** How many of your moves are shown with this grade. */
 export function countOf(game: GameRecord, reviewed: ReviewedMove[], cls: MoveClass) {
@@ -77,8 +82,17 @@ export function summarise(game: GameRecord, reviewed: ReviewedMove[]): Summary {
   const mine = myMoves(game, reviewed)
   // Playing from a book says nothing about you, though it is 100% right.
   const accuracy = mine.some((m) => m.cls !== 'book') ? Math.round(gameAccuracy(mine) * 10) / 10 : undefined
-  return { accuracy, opening, scale: 2 }
+  return { accuracy, opening, scale: 3 }
 }
+
+/** A game's new summary in place of its old one. */
+export function renewed(old: Summary | undefined, now: Summary): Summary {
+  const best = Math.max(old?.best ?? 0, old?.accuracy ?? 0)
+  return { ...now, ...(best > (now.accuracy ?? 0) && { best }) }
+}
+
+/** What awards go by. */
+export const earnedAccuracy = (summary?: Summary) => summary?.best ?? summary?.accuracy ?? 0
 
 /** Wins, draws and losses of the newest games, newest first. */
 export const recent = (newestFirst: GameRecord[], count = 10) =>

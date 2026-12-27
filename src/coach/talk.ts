@@ -5,11 +5,13 @@ import { opposite } from 'chessops/util'
 import type { MoveClass, ReviewedMove } from '../types'
 import type { Evaluation } from '../review/engine'
 import { MIN_MOVES } from '../review/rating'
+import { labelOf } from '../review/classify'
 import { explain, lineSan, praise, sacrifice } from '../review/explain'
 import { facts, hanging, position, threatensMate, VALUE, type Facts } from './facts'
 
 const pick = (options: string[], turn: number) => options[turn % options.length]
 
+const ONLY = 'It is the only legal move.'
 const PRAISE: Partial<Record<MoveClass, string[]>> = {
   best: ['That’s the best move.', 'Spot on.', 'Just what I would play.'],
   excellent: ['Very nice.', 'Strong move.', 'Well played.'],
@@ -66,7 +68,7 @@ export function comment({ fen, uci, cls, opening, before, after, ply, yours = tr
   else if (cls === 'book') text = `A book move${opening ? `: ${opening}` : ''}. ${why()}`
   else if (WEAK.includes(cls)) text = `${pick(WORRY[cls]!, turn)} ${explain(fen, uci, before, after)}`
   else if (allowsMate) text = `Careful. ${allowsMate}`
-  else if (why() === 'It is the only legal move.') text = 'Forced. It is the only legal move.'
+  else if (labelOf(cls, fen) === 'forced') text = `Forced. ${ONLY}${why() === ONLY ? '' : ` ${why()}`}`
   else text = `${pick(PRAISE[cls]!, turn)} ${why()}`
   text = text.trim()
   if (yours) return text

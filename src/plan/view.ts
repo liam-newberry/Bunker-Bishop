@@ -37,7 +37,7 @@ export function renderPlan(page: HTMLElement, plan: Plan | undefined, checked: n
       ${next ? `<ul class="rows tasks">${row(next, first)}</ul>` : '<p class="quiet">All done. A new plan comes on Monday.</p>'}
       <details><summary>${all.filter((s) => s.done).length} of ${all.length} steps done. See all</summary><ul class="rows tasks">${all.map((s) => row(s)).join('')}</ul></details>`
   } else
-    section.innerHTML = `<h3>Your plan this week</h3><p class="quiet"><b>${checked} of ${NEEDED} games checked.</b> After ${NEEDED}, a plan made from your own mistakes appears here.${more ? '' : ' Play with the coach off for this: hints would hide your mistakes.'}</p>${more ? '<button class="check-games" data-step="improve">Check my games</button>' : ''}`
+    section.innerHTML = `<h3>Your plan this week</h3><p class="quiet">${more ? `<b>${checked} of ${NEEDED} games checked.</b> After ${NEEDED}, a plan made from your own mistakes appears here.` : `Play ${NEEDED - checked}${checked ? ' more' : ''} ${NEEDED - checked === 1 ? 'game' : 'games'} without the coach, and a plan made from your own mistakes appears here.`}</p>${more ? '<button class="check-games" data-step="improve">Check my games</button>' : ''}`
   section.addEventListener('click', (event) => {
     const step = (event.target as HTMLElement).dataset.step
     if (step) open(step as Step | 'improve')

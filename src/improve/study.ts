@@ -5,7 +5,7 @@ import { playedBy, rated, toRecord, type Account, type OnlineGame } from '../onl
 import { createLive } from '../review/live'
 import { createReview } from '../review/review'
 import { DEPTHS } from '../review/store'
-import { mySide } from '../saved'
+import { youMoved } from '../saved'
 import type { GameRecord, ReviewedMove } from '../types'
 import { rival, study } from './lessons'
 import { update } from './store'
@@ -18,7 +18,7 @@ export const onlineKey = (account: Account, game: OnlineGame, side: string) => `
 export async function sources(saved = listGames()): Promise<Source[]> {
   const coached = await marked('coached') // hints would hide your mistakes
   const here = (await saved).flatMap(({ name, game }) =>
-    game && game.result !== '*' && mySide(game) && !coached.has(name) ? [{ key: `bot:${name}`, against: rival(game), at: game.date, game: () => game }] : [],
+    game && game.result !== '*' && youMoved(game) && !coached.has(name) ? [{ key: `bot:${name}`, against: rival(game), at: game.date, game: () => game }] : [],
   )
   const online: Source[] = []
   for (const account of await listAccounts())

@@ -35,6 +35,21 @@ describe('puzzles', () => {
       expect(again).toMatchObject([{ id: 'again#6', times: 3 }])
       expect(due(again, solved, day + 2)).toHaveLength(1)
     })
+    it('comes back when you make it again later the same day', () => {
+      const day = today(new Date(2026, 11, 10))
+      const game1 = { ...a, at: '2026.12.10' }
+      const [before] = puzzles({ game1 })
+      const solved = record({ [before.id]: { level: 2, due: day } }, before.id, true, day, before.day)
+      expect(due(puzzles({ game1 }, solved), solved, day)).toEqual([])
+      for (const book of [{ game2: game1, game1 }, { game1, game2: game1 }]) { // games of one day can come in any order
+        const again = due(puzzles(book, solved), solved, day)
+        expect(again).toMatchObject([{ id: 'game2#6', times: 2 }])
+        const both = record(solved, 'game2#6', true, day, again[0].day)
+        expect(due(puzzles(book, both), both, day)).toEqual([])
+      }
+      const { seen: _, ...older } = solved[before.id] // kept by beta 4
+      expect(puzzles({ game2: game1, game1 }, { [before.id]: older })).toMatchObject([{ id: 'game1#6' }])
+    })
     it('costs the average of its games', () => {
       expect(puzzles({ a: game(at(4, { lost: 10 })), b: game(at(4, { lost: 40 })) })).toMatchObject([{ lost: 25 }])
     })

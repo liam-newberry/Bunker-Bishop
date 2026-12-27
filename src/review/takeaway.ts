@@ -4,7 +4,7 @@ import type { ReviewedMove } from '../types'
 import { gameAccuracy } from './accuracy'
 import { winPercent } from './analyse'
 import type { Evaluation } from './engine'
-import { cause, explain, praise, sacrifice, type Cause } from './explain'
+import { cause, explain, lineSan, praise, sacrifice, type Cause } from './explain'
 import type { Kind } from './motifs'
 import { MIN_MOVES } from './rating'
 
@@ -29,9 +29,11 @@ const puzzlesFor = ({ how, kind }: Cause, mate = 0) =>
   kind !== 'mate' ? kind && PUZZLES[kind] : how === 'allowed' ? 'defensiveMove' : mate === 1 ? 'mateIn1' : 'mateIn2'
 
 /** Not every theme's tip suits a single move. */
-function tipFor(found: Cause, theme: Theme, { fen }: Moment) {
+function tipFor(found: Cause, theme: Theme, { fen, before }: Moment) {
   if (found.how === 'quiet')
-    return !/[qrbn]/i.test(fen.split(' ')[0]) // only kings and pawns
+    return /[x+#]/.test(lineSan(fen, [before.best])[0] ?? '')
+      ? 'Before you choose a move, compare every check and every capture you have.'
+      : !/[qrbn]/i.test(fen.split(' ')[0]) // only kings and pawns
       ? 'With only pawns left, bring your king forward, and count who gets a pawn home first.'
       : 'Before a quiet move, ask what they want to do next, and which piece of yours is doing the least.'
   if (found.how === 'allowed' && found.kind === 'mate') return 'Before you move, look at every check they would have, and where your king could go.'

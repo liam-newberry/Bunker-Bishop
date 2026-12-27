@@ -191,6 +191,25 @@ describe('engine', () => {
     expect((await result).cp).toBe(-MATE)
   })
 
+  it('compares two moves looked at equally deep, when stopped partway', async () => {
+    const { t } = fakeTransport()
+    const engine = createEngine(t)
+    const say = (depth: number, rank: number, rest: string) => t.onLine(`info depth ${depth} seldepth 40 multipv ${rank} score ${rest}`)
+    let result = engine.evaluate('x')
+    say(26, 1, 'cp 29 nodes 1 pv e2e4 e7e5')
+    say(26, 2, 'cp 20 nodes 1 pv d2d4')
+    say(27, 1, 'cp 24 nodes 1 pv c2c4 e7e5')
+    say(27, 2, 'cp 21 upperbound nodes 1 pv d2d4')
+    say(26, 2, 'cp 20 nodes 1 pv d2d4')
+    t.onLine('bestmove c2c4')
+    expect(await result).toEqual({ cp: 29, second: 20, best: 'e2e4', pv: ['e2e4', 'e7e5'] })
+    result = engine.evaluate('only one move')
+    say(26, 1, 'cp 5 nodes 1 pv a1a2')
+    say(27, 1, 'mate 3 nodes 1 pv a1a2')
+    t.onLine('bestmove a1a2')
+    expect(await result).toEqual({ cp: MATE, mate: 3, best: 'a1a2', pv: ['a1a2'] })
+  })
+
   it('can search deeper for one position', async () => {
     const { t, sent } = fakeTransport()
     const engine = createEngine(t, 14)

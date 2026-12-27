@@ -1,6 +1,7 @@
 // Finished reviews, kept so a game opens at once the next time. No files here: see library.ts.
 import { getPref } from '../prefs'
 import type { Evidenced } from './analyse'
+import { choicesAt } from './classify'
 import type { Evaluation } from './engine'
 import { LEVELS, type Ratings, type Scale } from './rating'
 import type { GameRecord, MoveClass, ReviewedMove } from '../types'
@@ -59,14 +60,16 @@ const isLook = (e: Evaluation | undefined) =>
     (e.pv === undefined || (Array.isArray(e.pv) && e.pv.every((uci) => MOVE.test(uci)))))
 const isMove = (m: Evidenced) =>
   !!m && CLASSES.includes(m.cls) && [m.cpWhite, m.winDrop, m.accuracy].every(isNumber) &&
-  MOVE.test(m.bestUci) && isLook(m.before) && isLook(m.after) && (m.choices === undefined || isNumber(m.choices)) && (m.opening === undefined || typeof m.opening === 'string')
+  MOVE.test(m.bestUci) && isLook(m.before) && isLook(m.after) && (m.choices === undefined || (Number.isInteger(m.choices) && m.choices > 0)) && (m.opening === undefined || typeof m.opening === 'string')
 
 /** The saved review, or nothing if it is damaged, old, too shallow or about another game. */
 export function unpackReview(text: string, game: GameRecord, depth = 0): ReviewedMove[] | undefined {
   try {
     const saved = JSON.parse(text)
     const fits = saved.version === VERSION && saved.depth >= depth && saved.game === contents(game)
-    if (fits && saved.moves.length === game.moves.length && saved.moves.every(isMove)) return saved.moves
+    if (fits && saved.moves.length === game.moves.length && saved.moves.every(isMove))
+      // Reviews from before beta 5 don't say how many moves there were to choose from.
+      return saved.moves.map((m: Evidenced, i: number) => ({ ...m, choices: m.choices ?? choicesAt(game.moves[i].fenBefore) }))
   } catch {
     // Damaged: review the game again.
   }

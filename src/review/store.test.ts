@@ -1,17 +1,21 @@
 import { describe, expect, it } from 'vitest'
+import type { Evidenced } from './analyse'
 import type { ReviewedMove } from '../types'
 import { fromUci } from './fixtures'
 import { packRatings, packReview, reviewName, unpackRatings, unpackReview } from './store'
 
 const game = fromUci(['e2e4', 'e7e5'])
-const moves: ReviewedMove[] = [
-  { cpWhite: 25, bestUci: 'e2e4', winDrop: 0, accuracy: 100, cls: 'book', opening: "King's Pawn Game" },
-  { cpWhite: 20, bestUci: '', winDrop: 1.5, accuracy: 93, cls: 'excellent' },
+const moves: Evidenced[] = [
+  { cpWhite: 25, bestUci: 'e2e4', winDrop: 0, accuracy: 100, cls: 'book', choices: 20, opening: "King's Pawn Game" },
+  { cpWhite: 20, bestUci: '', winDrop: 1.5, accuracy: 93, cls: 'excellent', choices: 20 },
 ]
 const text = packReview(game, moves, 14)
 
 describe('kept reviews', () => {
   it('come back as they were', () => expect(unpackReview(text, game, 14)).toEqual(moves))
+
+  it('from beta 4 are told how many moves there were to choose from', () =>
+    expect(unpackReview(packReview(game, moves.map(({ choices: _, ...m }) => m), 14), game)).toEqual(moves))
 
   it('keep what each grade was based on, and drop it if it was tampered with', () => {
     const look = { cp: 20, best: 'e2e4', second: 10, pv: ['e2e4', 'e7e5'] }
@@ -37,7 +41,7 @@ describe('kept reviews', () => {
 
   it('are ignored when damaged or tampered with', () => {
     const bad = (change: object) => packReview(game, [{ ...moves[0], ...change }, moves[1]] as ReviewedMove[], 14)
-    for (const t of ['', '{}', 'null', text.slice(0, -5), bad({ cls: '<img>' }), bad({ cpWhite: null }), bad({ bestUci: '"><b' })])
+    for (const t of ['', '{}', 'null', text.slice(0, -5), bad({ cls: '<img>' }), bad({ cpWhite: null }), bad({ bestUci: '"><b' }), bad({ choices: -1 }), bad({ choices: 0 }), bad({ choices: 2.5 })])
       expect(unpackReview(t, game)).toBeUndefined()
   })
 })
