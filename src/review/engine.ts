@@ -9,6 +9,8 @@ export interface Evaluation {
 export const MATE = 10_000
 /** For one look at one position. */
 const DEPTH = 14
+/** Where a search stops short of its depth. Ordinary ones stay under 2 million, but a rare position takes 60 and holds up a review for a minute. */
+const MOST_NODES = 5_000_000
 
 export interface Transport {
   send(line: string): void
@@ -65,7 +67,7 @@ export function createEngine(transport: Transport, depth = DEPTH) {
       cp = 0
       second = mate = pv = undefined
       transport.send(`position fen ${fen}`)
-      transport.send(`go depth ${deep}`)
+      transport.send(`go depth ${deep} nodes ${MOST_NODES}`)
     })
 
   return {

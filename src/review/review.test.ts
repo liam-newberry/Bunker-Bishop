@@ -199,7 +199,7 @@ describe('engine', () => {
     t.onLine('bestmove a1a2')
     await Promise.resolve()
     await Promise.resolve()
-    expect(sent.filter((l) => l.startsWith('go'))).toEqual(['go depth 14', 'go depth 20'])
+    expect(sent.filter((l) => l.startsWith('go'))).toEqual(['go depth 14 nodes 5000000', 'go depth 20 nodes 5000000'] /* a rare position would run for a minute */)
   })
 
   it('rejects the running search when closed', async () => {
