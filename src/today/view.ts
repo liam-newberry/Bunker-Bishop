@@ -14,7 +14,7 @@ const ICON: Record<Task['id'], string> = {
 export const TICK = 'M5 12.5l4.5 4.5L19 7.5'
 export const drawing = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`
 
-export function renderToday(root: HTMLElement, found: Found & { days: Set<number>; tries: Try[] }, day: number, open: (id: Task['id'] | 'lessons' | 'first') => void) {
+export function renderToday(root: HTMLElement, found: Found & { days: Set<number>; tries: Try[]; planned?: boolean }, day: number, open: (id: Task['id'] | 'lessons' | 'first') => void) {
   const list = tasks(found, day)
   const now = streak(found.days, day)
   const best = longest(found.days)
@@ -31,7 +31,8 @@ export function renderToday(root: HTMLElement, found: Found & { days: Set<number
   }
   // Before you have done anything there is no streak or week to show.
   const begun = found.days.size > 0
-  const next = list.findIndex((t) => !t.done)
+  // One thing stands out: the game you are in, else the next step of your plan (drawn by plan/view.ts), else the first thing left.
+  const next = found.planned && !found.unfinished ? -1 : list.findIndex((t) => !t.done)
   const waiting = faceOf(found.unfinished)
   const item = (t: Task) => `<li${t.done ? ' class="done"' : ''}>${t.id === 'play' && waiting ? `<span class="mark">${waiting}</span>` : `<span class="mark">${drawing(t.done ? TICK : ICON[t.id])}</span>`}<div><b>${t.name}</b><p data-about="${t.id}"></p></div><button data-task="${t.id}">${t.button}</button></li>`
   root.innerHTML = `
@@ -48,6 +49,7 @@ export function renderToday(root: HTMLElement, found: Found & { days: Set<number
         <div class="month" role="img" aria-label="${calendar(found.days, day).filter((d) => d.done).length} active days in the last five weeks">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d) => `<em>${d}</em>`).join('')}${calendar(found.days, day).map(cell).join('')}</div>
       </section>`}
       ${next < 0 ? '' : `<ul class="tasks now">${item(list[next])}</ul>`}
+      ${found.planned ? '<h3 class="also">Also today</h3>' : ''}
       <ul class="tasks rest">${list.filter((_, i) => i !== next && (begun || i)).map(item).join('')}</ul>
       ${!begun ? '' : `<h3>This week</h3>
       <div class="tiles week">${tile('Games', games.length)}${tile('Won', games.filter((g) => outcome(g) === 'win').length)}${tile('Rated puzzles', tries.length)}${tile('Solved', tries.filter((t) => t.score).length)}</div>`}

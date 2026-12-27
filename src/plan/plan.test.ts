@@ -4,7 +4,7 @@ import { DRILLS } from '../endgames/drills'
 import { THEMES, type Studied, type Theme } from '../improve/lessons'
 import { LESSONS } from '../lessons/lessons'
 import { dayOf } from '../today/today'
-import { current, drillOf, GOAL, lessonOf, make, mondayOf, tick, type Plan } from './plan'
+import { current, drillOf, GOAL, left, lessonOf, make, mondayOf, tick, worstOf, type Plan } from './plan'
 
 const disk = new Map<string, string>()
 vi.mock('@tauri-apps/plugin-fs', () => ({
@@ -29,7 +29,7 @@ describe('the plan', () => {
       for (const done of [{}, all]) for (let week = 0; week < 12; week++) {
         const plan = make(five(theme), done, done === all ? learned : {}, friday + week * 7)!
         expect(lessonOf(plan)).toBeDefined()
-        expect(drillOf(plan)).toBeDefined()
+        if (plan.drill) expect(drillOf(plan)).toBeDefined()
         expect(themes).toContain(plan.puzzles)
       }
   })
@@ -46,8 +46,21 @@ describe('the plan', () => {
     expect(make(five('line'), { pin: all.pin }, {}, friday)).toMatchObject({ lesson: 'skewer', puzzles: 'skewer' })
     const weeks = [0, 7, 14].map((d) => make(five('line'), all, learned, friday + d)!)
     expect(new Set(weeks.map((p) => p.lesson)).size).toBe(3)
-    expect(new Set(weeks.map((p) => p.drill)).size).toBe(3)
-    expect(drillOf(make(five('pawn'), {}, {}, friday)!)!.group).toBe('Pawn endings')
+  })
+  it('has an endgame only when it has to do with the weakness', () => {
+    for (const theme of ['fork', 'loose', 'line'] as const) expect(make(five(theme), {}, {}, friday)!.drill).toBeUndefined()
+    for (const [theme, group] of [['mate', 'Checkmates'], ['missedMate', 'Checkmates'], ['pawn', 'Pawn endings']] as const)
+      for (const known of [{}, learned]) expect(drillOf(make(five(theme), {}, known, friday)!)!.group).toBe(group)
+  })
+  it('is about the same thing the Improve screen names', () => {
+    const games = [...Array.from({ length: 30 }, () => game('fork')), ...Array.from({ length: 90 }, () => game('loose', 'loose'))]
+    expect(worstOf(games)!.theme).toBe(make(games, {}, {}, friday)!.theme)
+  })
+  it('knows what is left, with an endgame and without', () => {
+    const plan = make(five('fork'), {}, {}, friday)!
+    expect(left(plan)).toEqual(['lesson', 'puzzles'])
+    expect(left({ ...plan, lessonDone: true, solved: Array(GOAL).fill('a') })).toEqual([])
+    expect(left({ ...make(five('mate'), {}, {}, friday)!, lessonDone: true })).toEqual(['puzzles', 'drill'])
   })
   it('ticks off only what is in it, each puzzle once', () => {
     const plan = make(five('fork'), all, learned, friday)! // done before, and still to do this week
@@ -55,7 +68,9 @@ describe('the plan', () => {
     expect(tick(plan, { lesson: 'pin' })).toBe(plan)
     expect(tick(plan, { puzzle: 'a', themes: ['pin'] })).toBe(plan)
     expect(tick(plan, { lesson: 'fork' }).lessonDone).toBe(true)
-    expect(tick(plan, { drill: plan.drill }).drillDone).toBe(true)
+    expect(tick(plan, { drill: DRILLS[0].id })).toBe(plan)
+    const mate = make(five('mate'), {}, {}, friday)!
+    expect(tick(mate, { drill: mate.drill! }).drillDone).toBe(true)
     let now = tick(tick(plan, { puzzle: 'a', themes: ['fork'] }), { puzzle: 'a', themes: ['fork'] })
     expect(now.solved).toEqual(['a'])
     for (let i = 0; i < 20; i++) now = tick(now, { puzzle: `${i}`, themes: ['fork'] })

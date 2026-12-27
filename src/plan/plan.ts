@@ -6,7 +6,7 @@ import type { Progress } from '../practice/puzzles'
 
 export const GOAL = 10 // puzzles
 export const NEEDED = 5 // checked games, before there is a plan
-const RECENT = 30 // games it looks at
+export const RECENT = 30 // games it looks at
 
 /** Fixed for the week, so checking more games doesn't change what you are in the middle of. */
 export interface Plan {
@@ -16,7 +16,7 @@ export interface Plan {
   games: number // …in this many games
   lesson: string
   puzzles: string // their theme
-  drill: string
+  drill?: string // only when an endgame has to do with it
   solved: string[] // puzzles
   lessonDone?: true
   drillDone?: true
@@ -36,6 +36,7 @@ const TEACH: Record<Theme, string[]> = {
 /** Puzzles that train against a weakness. */
 export const puzzlesFor = (theme: Theme) => TEACH[theme].map((id) => LESSONS.find((l) => l.id === id)?.theme).find(Boolean) ?? 'quietMove'
 const ENDINGS: Partial<Record<Theme, string>> = { mate: 'Checkmates', missedMate: 'Checkmates', pawn: 'Pawn endings' }
+const ENDINGS_FOR: Record<string, string> = { 'king-pawn': 'Pawn endings', 'rook-endings': 'Rook endings' } // by lesson
 
 export const mondayOf = (day: number) => day - ((day + 3) % 7) // day 0 was a Thursday
 
@@ -44,14 +45,28 @@ export const drillOf = (plan: Plan): Drill | undefined => DRILLS.find((d) => d.i
 
 /** The plan, if it is this week's and what it names is still in the app. */
 export const current = (plan: Plan | undefined, day: number) =>
-  plan?.week === mondayOf(day) && lessonOf(plan) && drillOf(plan) ? plan : undefined
+  plan?.week === mondayOf(day) && lessonOf(plan) && (!plan.drill || drillOf(plan)) ? plan : undefined
+
+/** What to work on: the costliest kind of mistake lately. `games` are newest first.
+ *  A named weakness is easier to work on than "quieter mistakes", even when those cost more. */
+export function worstOf(games: Studied[]) {
+  const weak = weaknesses(games.slice(0, RECENT))
+  return weak.find((w) => w.theme !== 'quiet') ?? weak[0]
+}
+
+export type Step = 'lesson' | 'puzzles' | 'drill'
+/** What is left to do, in order. */
+export const left = (plan: Plan): Step[] => [
+  ...(plan.lessonDone ? [] : ['lesson' as const]),
+  ...(plan.solved.length >= GOAL ? [] : ['puzzles' as const]),
+  ...(plan.drillDone || !plan.drill ? [] : ['drill' as const]),
+]
 
 /** `games` are newest first. Nothing with too few games, or no mistakes in them. */
 export function make(games: Studied[], lessons: Record<string, number>, endgames: Progress, day: number): Plan | undefined {
   const recent = games.slice(0, RECENT)
   if (recent.length < NEEDED) return
-  const weak = weaknesses(recent)
-  const worst = weak.find((w) => w.theme !== 'quiet') ?? weak[0] // as on the Improve screen
+  const worst = worstOf(recent)
   if (!worst) return
   const week = mondayOf(day)
   const turn = <T>(all: T[]) => all[(week / 7 | 0) % all.length] // once all are done, a different one each week
@@ -59,11 +74,11 @@ export function make(games: Studied[], lessons: Record<string, number>, endgames
   const taught = TEACH[worst.theme].map((id) => LESSONS.find((l) => l.id === id)!)
   const lesson = taught.find((l) => (lessons[l.id] ?? 0) < l.steps.length) ?? turn(taught)
   const learned = (d: Drill) => (endgames[d.id]?.level ?? 0) >= 2
-  const group = DRILLS.filter((d) => d.group === ENDINGS[worst.theme])
-  const drill = [...group, ...DRILLS].find((d) => !learned(d)) ?? turn(DRILLS)
+  const group = DRILLS.filter((d) => d.group === (ENDINGS[worst.theme] ?? ENDINGS_FOR[lesson.id]))
+  const drill = group.find((d) => !learned(d)) ?? (group.length ? turn(group) : undefined)
   return {
     week, theme: worst.theme, count: worst.count, games: recent.length,
-    lesson: lesson.id, puzzles: lesson.theme ?? 'quietMove', drill: drill.id, solved: [],
+    lesson: lesson.id, puzzles: lesson.theme ?? 'quietMove', ...(drill && { drill: drill.id }), solved: [],
   }
 }
 

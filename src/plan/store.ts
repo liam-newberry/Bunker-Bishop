@@ -5,7 +5,7 @@ import { today } from '../practice/puzzles'
 import { current, tick, type Did, type Plan } from './plan'
 
 const file = jsonFile<Plan>('plan.json', 'plan', (p) =>
-  [p?.week, p?.count, p?.games].every(Number.isInteger) && [p.theme, p.lesson, p.puzzles, p.drill].every((s) => typeof s === 'string') && Array.isArray(p.solved))
+  [p?.week, p?.count, p?.games].every(Number.isInteger) && [p.theme, p.lesson, p.puzzles, p.drill ?? ''].every((s) => typeof s === 'string') && Array.isArray(p.solved))
 
 let last: Promise<unknown> = Promise.resolve()
 onClosing(() => last.catch(file.settled)) // first the change itself: it may still be reading, with nothing to write yet
