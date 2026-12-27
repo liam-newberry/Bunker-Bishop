@@ -14,7 +14,7 @@ const ICONS: Record<Label, [color: string, art: string]> = {
   excellent: ['#3fa05a', line('M20 53l14 14 24-29', 8) + line('M47 66l2 2 29-34', 8)],
   good: ['#7d9b8c', line('M27 53l16 16 30-35', 9)],
   book: ['#a98765', '<path fill="#fff" d="M21 30q16-5 27 5v38q-11-8-27-3zM79 30q-16-5-27 5v38q11-8 27-3z"/>'],
-  forced: ['#7f8894', line('M25 50h46M53 31l19 19-19 19', 9)],
+  forced: ['#7f8894', line('M37 46v-9a13 13 0 0 1 26 0v9', 7.5) + '<rect x="28" y="45" width="44" height="31" rx="6" fill="#fff"/><path d="M50 57v7" stroke="#7f8894" stroke-width="7" stroke-linecap="round"/>'],
   inaccuracy: ['#cf9a14', `<g transform="translate(-4 0)">${query(38)}${bang(72)}</g>`],
   mistake: ['#e0802c', query(50)],
   miss: ['#d4605f', line('M33 33l34 34M67 33L33 67', 9.5)],
