@@ -454,7 +454,7 @@ export function mountReview(
 
   /** How many people would have found the best move here. It comes with the game ratings. */
   function showFind() {
-    const chances = current >= 0 && !retry && !trying ? finds[current] : undefined
+    const chances = current >= 0 && !retry && !trying && !teaching ? finds[current] : undefined
     const san = chances && lineSan(positions[current], [results[current].bestUci])[0]
     el('find').textContent = san ? findable(san, chances) : ''
   }
