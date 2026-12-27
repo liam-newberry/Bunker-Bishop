@@ -1,6 +1,7 @@
 // What the saved-games list shows about a game. No DOM.
 import { INITIAL_BOARD_FEN } from 'chessops/fen'
 import { gameAccuracy } from './review/accuracy'
+import { labelOf } from './review/classify'
 import type { GameRecord, MoveClass, ReviewedMove, TimeControl } from './types'
 
 export type Outcome = 'win' | 'loss' | 'draw'
@@ -64,9 +65,11 @@ function myMoves(game: GameRecord, reviewed: ReviewedMove[]) {
   return side ? reviewed.filter((_, i) => i % 2 === parity) : []
 }
 
-/** How many of your moves got this grade. */
-export const countOf = (game: GameRecord, reviewed: ReviewedMove[], cls: MoveClass) =>
-  myMoves(game, reviewed).filter((m) => m.cls === cls).length
+/** How many of your moves are shown with this grade. */
+export function countOf(game: GameRecord, reviewed: ReviewedMove[], cls: MoveClass) {
+  const mine = new Set(myMoves(game, reviewed))
+  return reviewed.filter((m, i) => mine.has(m) && m.cls === cls && (cls !== 'best' || labelOf(cls, game.moves[i].fenBefore) === cls)).length
+}
 
 /** Your accuracy and the opening reached, from a review. */
 export function summarise(game: GameRecord, reviewed: ReviewedMove[]): Summary {

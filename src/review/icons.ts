@@ -1,5 +1,5 @@
 // Our own icons for the move grades, drawn here (not copied from any site).
-import type { MoveClass } from '../types'
+import type { Label } from './classify'
 
 const dot = (x: number, y = 73) => `<circle cx="${x}" cy="${y}" r="5.6" fill="#fff"/>`
 const line = (d: string, width = 8.5) =>
@@ -7,13 +7,14 @@ const line = (d: string, width = 8.5) =>
 const bang = (x: number) => line(`M${x} 27V54`, 9) + dot(x)
 const query = (x: number) => line(`M${x - 11} 36c0-14 23-14 22 0 0 9-11 9-11 19`, 8) + dot(x)
 
-const ICONS: Record<MoveClass, [color: string, art: string]> = {
+const ICONS: Record<Label, [color: string, art: string]> = {
   brilliant: ['#16a79f', bang(38) + bang(62)],
   great: ['#4a86d6', bang(50)],
   best: ['#5ea04a', '<path fill="#fff" stroke="#fff" stroke-width="4" stroke-linejoin="round" d="M50 22l7.5 16.5 18 2-13.4 12.2 3.8 17.8L50 61.3 34.1 70.5l3.8-17.8L24.5 40.5l18-2z"/>'],
   excellent: ['#3fa05a', line('M20 53l14 14 24-29', 8) + line('M47 66l2 2 29-34', 8)],
   good: ['#7d9b8c', line('M27 53l16 16 30-35', 9)],
   book: ['#a98765', '<path fill="#fff" d="M21 30q16-5 27 5v38q-11-8-27-3zM79 30q-16-5-27 5v38q11-8 27-3z"/>'],
+  forced: ['#7f8894', line('M25 50h46M53 31l19 19-19 19', 9)],
   inaccuracy: ['#cf9a14', `<g transform="translate(-4 0)">${query(38)}${bang(72)}</g>`],
   mistake: ['#e0802c', query(50)],
   miss: ['#d4605f', line('M33 33l34 34M67 33L33 67', 9.5)],
@@ -29,7 +30,7 @@ function mix(hex: string, amount: number) {
 }
 
 /** The icon's shapes in a 100 x 100 box, for drawing onto the board: a flat disc with a soft gradient and a fine inner ring. */
-export const iconShapes = (cls: MoveClass) => {
+export const iconShapes = (cls: Label) => {
   const [color, art] = ICONS[cls]
   const id = `grade-${cls}`
   return (
@@ -45,5 +46,5 @@ export const iconShapes = (cls: MoveClass) => {
 }
 
 /** A standalone icon. Hidden from screen readers: the grade is written beside it. */
-export const icon = (cls: MoveClass) =>
+export const icon = (cls: Label) =>
   `<svg class="grade" viewBox="0 0 100 100" aria-hidden="true">${iconShapes(cls)}</svg>`

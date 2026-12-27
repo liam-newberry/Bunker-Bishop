@@ -6,6 +6,7 @@ import { makeFen } from 'chessops/fen'
 import { parseUci } from 'chessops/util'
 import { lastMoveBy, type Game } from '../game/game'
 import { grade } from '../review/analyse'
+import { labelOf } from '../review/classify'
 import { getPref } from '../prefs'
 import { createLive } from '../review/live'
 import { iconShapes } from '../review/icons'
@@ -54,10 +55,14 @@ export function mountCoach(root: HTMLElement, ground: Api, takeBack: () => void,
   /** Names a game by its moves up to and including `index`. */
   const keyOf = (index: number) => game!.record.moves.slice(0, index + 1).map((m) => m.uci).join(' ')
   const gradedAt = (index: number) => (game && index >= 0 ? done.get(keyOf(index))?.reviewed : undefined)
+  const labelAt = (index: number) => {
+    const graded = gradedAt(index)
+    return graded && labelOf(graded.cls, game!.record.moves[index].fenBefore)
+  }
 
   /** The hint, and the grade on the square the last shown piece landed on. */
   function drawShapes() {
-    const cls = gradedAt(shown - 1)?.cls
+    const cls = labelAt(shown - 1)
     const shapes: DrawShape[] = []
     if (cls) {
       const to = game!.record.moves[shown - 1].uci.slice(2, 4) as Key
@@ -202,7 +207,7 @@ export function mountCoach(root: HTMLElement, ground: Api, takeBack: () => void,
   return {
     update,
     /** The grade of move number `index`, once worked out. */
-    gradeOf: (index: number) => gradedAt(index)?.cls,
+    gradeOf: labelAt,
     /** White's score at the latest graded position up to `onBoard` moves. */
     score(onBoard: number) {
       for (let i = onBoard - 1; i >= 0; i--) {

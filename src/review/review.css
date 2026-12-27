@@ -50,6 +50,7 @@
 .review .great, .graph .great { color: #6da8ff; }
 .review .best, .review .excellent { color: #9ccc65; }
 .review .book { color: #c7a27c; }
+.review .forced { color: #a9b2bd; }
 .review .inaccuracy { color: #f4d35e; }
 .review .mistake, .graph .mistake { color: #f0a94a; }
 .review .miss, .graph .miss { color: #ff8f8f; }
@@ -79,6 +80,7 @@ body[data-mode='Light'] :is(.review, .graph) .brilliant { color: #0b7d70; }
 body[data-mode='Light'] :is(.review, .graph) .great { color: #1f5fb8; }
 body[data-mode='Light'] .review :is(.best, .excellent) { color: #3f7a16; }
 body[data-mode='Light'] .review .book { color: #8a6038; }
+body[data-mode='Light'] .review .forced { color: #5b6570; }
 body[data-mode='Light'] .review .inaccuracy { color: #8a6a00; }
 body[data-mode='Light'] :is(.review, .graph) .mistake { color: #a85a00; }
 body[data-mode='Light'] :is(.review, .graph) .miss { color: #c23b3b; }
