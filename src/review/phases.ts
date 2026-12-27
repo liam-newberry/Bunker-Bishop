@@ -1,5 +1,5 @@
 // A grade for each part of a game, worked out from the review. No DOM.
-import { overall } from './accuracy'
+import { gameAccuracy } from './accuracy'
 import type { GameRecord, MoveClass, ReviewedMove } from '../types'
 
 export interface PhaseGrade { label: string; cls?: MoveClass; note: string } // no cls: nothing to judge
@@ -46,7 +46,7 @@ export function phaseGrades(reviewed: ReviewedMove[], game: GameRecord, side: 'w
       ? { label: 'Openings', note: 'Too few opening moves' }
       : (() => {
           const accuracy = average(opening.map(({ move }) => move.accuracy))
-          return { label: 'Openings', cls: tier(fromAccuracy(accuracy)), note: `${overall(accuracy).toFixed(0)}% accuracy over ${opening.length} opening moves` }
+          return { label: 'Openings', cls: tier(fromAccuracy(accuracy)), note: `${gameAccuracy(opening.map(({ move }) => move)).toFixed(0)}% accuracy over ${opening.length} opening moves` }
         })()
 
   const chances = mine.filter(({ move }) => ['brilliant', 'great', 'miss'].includes(move.cls))
@@ -59,7 +59,7 @@ export function phaseGrades(reviewed: ReviewedMove[], game: GameRecord, side: 'w
   const stage = (label: string, picked: typeof mine): PhaseGrade => {
     if (picked.length < 3) return { label, note: `Too few ${label.toLowerCase()} moves` }
     const accuracy = average(picked.map(({ move }) => move.accuracy))
-    return { label, cls: tier(fromAccuracy(accuracy)), note: `${overall(accuracy).toFixed(0)}% accuracy over ${picked.length} moves` }
+    return { label, cls: tier(fromAccuracy(accuracy)), note: `${gameAccuracy(picked.map(({ move }) => move)).toFixed(0)}% accuracy over ${picked.length} moves` }
   }
   const middlegame = stage('Middlegame', during('middlegame'))
   const endgames = stage('Endgame', during('endgame'))
@@ -69,7 +69,7 @@ export function phaseGrades(reviewed: ReviewedMove[], game: GameRecord, side: 'w
       ? { label: 'Conversion', note: ahead.length ? 'Too few moves while ahead' : 'Never clearly ahead' }
       : (() => {
           const accuracy = average(ahead.map(({ move }) => move.accuracy))
-          return { label: 'Conversion', cls: tier(fromAccuracy(accuracy)), note: `${overall(accuracy).toFixed(0)}% accuracy while ahead` }
+          return { label: 'Conversion', cls: tier(fromAccuracy(accuracy)), note: `${gameAccuracy(ahead.map(({ move }) => move)).toFixed(0)}% accuracy while ahead` }
         })()
 
   const blunders = mine.filter(({ move }) => move.cls === 'blunder').length
