@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { Lesson, Studied } from '../improve/lessons'
-import { due, learned, puzzles, record, today, type Progress } from './puzzles'
+import { due, learned, puzzles, record, repeats, today, type Progress } from './puzzles'
 
-const lesson = (ply: number, lost: number, clear = true, best = `e2e${ply}`): Lesson => ({ ply, lost, clear, best, fen: '', uci: 'e2e3', theme: 'fork', phase: 'opening', low: false })
+const lesson = (ply: number, lost: number, clear = true, best = `e2e${ply}`): Lesson => ({ ply, lost, clear, best, fen: `position-${ply}-${lost} w - - 0 1`, uci: 'e2e3', theme: 'fork', phase: 'opening', low: false })
 const game = (...lessons: Lesson[]): Studied => ({ at: '2026.12.01', against: 'Bot', lessons, moves: { opening: [0, 0], middlegame: [0, 0], endgame: [0, 0] }, low: [0, 0], calm: [0, 0] })
 const all = puzzles({ a: game(lesson(4, 20), lesson(8, 60), lesson(10, 90, false)), b: game(lesson(4, 40)) })
 
@@ -16,6 +16,33 @@ describe('puzzles', () => {
   })
   it('keeps two chances on the same square far apart', () => {
     expect(puzzles({ a: game(lesson(12, 30, true, 'e4d5'), lesson(48, 50, true, 'c3d5')) }).map((p) => p.id)).toEqual(['a#12', 'a#48'])
+  })
+  describe('a mistake you repeat', () => {
+    const at = (move: number, over: Partial<Lesson> = {}): Lesson => ({ ...lesson(6, 20), fen: `same w KQkq - ${move} ${move}`, ...over })
+    const [a, b, c] = [game(at(4)), game(at(4)), game(at(5))] // a move later is still the same position
+    it('is one puzzle, from the newest game', () => {
+      expect(puzzles({ a, b, c })).toMatchObject([{ id: 'a#6', times: 3, ago: 0 }])
+      expect(puzzles({ x: game(lesson(4, 9)), a, b, c }).at(-1)).toMatchObject({ id: 'a#6', times: 3, ago: 1 })
+    })
+    it('needs three games, the same side of the board, and the same move', () => {
+      expect(repeats(puzzles({ a, b }))).toEqual([])
+      expect(repeats(puzzles({ a: game(at(4), at(9)), b }))).toEqual([]) // twice in one game
+      expect(repeats(puzzles({ a, b, c: game(at(4, { uci: 'e2e4', best: 'd2d4' })) }))).toEqual([])
+      expect(repeats(puzzles({ a, b, c: game(at(4, { fen: 'same w - - 0 4' })) }))).toEqual([]) // castling was gone
+      expect(repeats(puzzles({ a, b, c }))).toHaveLength(1)
+    })
+    it('counts with several good moves too, but never when it was the best move', () => {
+      const vague = (best?: string) => game(at(4, { clear: false, ...(best && { best }) }))
+      expect(repeats(puzzles({ a: vague(), b: vague(), c: vague() }))).toHaveLength(1)
+      expect(puzzles({ a: vague(), b: vague() })).toEqual([])
+      expect(puzzles({ a: vague('e2e3'), b: vague('e2e3'), c: vague('e2e3') })).toEqual([])
+    })
+    it('is forgotten once it has not happened for long, and goes by what it cost in all', () => {
+      const quiet = Object.fromEntries(Array.from({ length: 50 }, (_, i) => [`q${i}`, game()]))
+      expect(repeats(puzzles({ ...quiet, a, b, c }))).toEqual([])
+      const big = () => game(lesson(8, 50))
+      expect(repeats(puzzles({ a, b, c, d: big(), e: big(), f: big() })).map((p) => p.id)).toEqual(['d#8', 'a#6'])
+    })
   })
   it('puts what is due first, then new ones by cost', () => {
     const progress: Progress = { 'a#4': { level: 1, due: 9 } }

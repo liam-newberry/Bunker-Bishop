@@ -1,16 +1,23 @@
 // The Improve screen: what costs you games, and the button that finds out.
 import { PLAY_BUTTON } from '../screens'
-import { known, byPhase, clockTrouble, THEMES, TIPS, weaknesses, type Studied, type Theme } from './lessons'
+import { known, byPhase, clockTrouble, THEMES, TIPS, turnOf, weaknesses, type Studied, type Theme } from './lessons'
 import { readBook, type Book } from './store'
 import { run, sources, type Source } from './study'
-import { due, learned, puzzles, today, type Progress } from '../practice/puzzles'
+import { due, isLearned, learned, puzzles, repeats, today, type Progress, type Puzzle } from '../practice/puzzles'
 import { readProgress } from '../practice/store'
 import { mountPractice } from '../practice/view'
 import { puzzlesFor, RECENT, worstOf, type Plan, type Step } from '../plan/plan'
 import { steps } from '../plan/view'
+import { Chessground } from 'chessground'
+import type { Key } from 'chessground/types'
+import 'chessground/assets/chessground.base.css'
+import 'chessground/assets/chessground.brown.css'
+import 'chessground/assets/chessground.cburnett.css'
+import { lineSan } from '../review/explain'
 import './improve.css'
 
 const BATCH = 10
+const HABITS = 3 // mistakes you repeat, shown at once
 const FEW = 5 // games, below which the picture is only a first guess
 
 // Studying carries on while you use the rest of the app, so it lives outside the screen.
@@ -58,8 +65,19 @@ function focus(games: Studied[], plan?: Plan | null) {
     </section>`
 }
 
+/** The mistakes you repeat. `drawBoards` puts the positions in. */
+const habitList = (habits: Puzzle[], progress: Progress) =>
+  !habits.length ? '' : `<h3>Mistakes you repeat</h3>
+    <p class="quiet">The same move, in the same position, in game after game.</p>
+    <ul class="habits">${habits.map((p) => {
+      const wait = (progress[p.id]?.due ?? 0) - today()
+      return `<li><div class="small-board" data-board="${p.id}" aria-hidden="true"></div>
+        <div><b>${lineSan(p.fen, [p.uci])[0]} on move ${p.fen.split(' ')[5]}</b><p>Played in ${p.times} games, last ${p.ago ? `${plural(p.ago, 'game')} ago` : 'in your newest one'}. It costs about ${cost(p.lost)} each time.</p></div>
+        ${wait > 0 ? `<span>Practiced. Back ${wait === 1 ? 'tomorrow' : `in ${wait} days`}.</span>` : `<button data-habit="${p.id}" aria-label="Practice ${lineSan(p.fen, [p.uci])[0]} on move ${p.fen.split(' ')[5]}">Practice</button>`}</li>`
+    }).join('')}</ul>`
+
 /** Our own words and numbers only, so this is safe as HTML. `ready` counts the puzzles to do now. */
-function report(games: Studied[], ready: (theme: Theme) => number, plan?: Plan | null): string {
+function report(games: Studied[], ready: (theme: Theme) => number, repeated: string, plan?: Plan | null): string {
   const practice = (theme: Theme) =>
     ready(theme) ? `<button data-theme="${theme}" aria-label="Practice: ${THEMES[theme]}">Practice ${ready(theme)}</button>` : `<button data-puzzles="${puzzlesFor(theme)}" aria-label="Puzzles for: ${THEMES[theme]}">Puzzles</button>`
   const weak = weaknesses(games)
@@ -73,6 +91,7 @@ function report(games: Studied[], ready: (theme: Theme) => number, plan?: Plan |
   return `
     ${focus(games, plan)}
     ${games.length < FEW ? '<p class="quiet">This is a first guess. Check more games for a clearer picture.</p>' : ''}
+    ${repeated}
     <h3>What costs you games</h3>
     <p class="quiet">Each mistake lowers your chance of winning. Those drops are added up here: 100% makes one whole win.</p>
     <ul class="bars">${weak
@@ -106,6 +125,7 @@ export function mountImprove(root: HTMLElement, themed: (theme: string) => void,
   let loaded = false
   let progress: Progress = {}
   let closePractice: (() => void) | undefined
+  let boards: { destroy(): void }[] = []
   root.innerHTML = `
     <div class="page improve">
       <h2>Improve</h2>
@@ -146,7 +166,8 @@ export function mountImprove(root: HTMLElement, themed: (theme: string) => void,
       : done.length
         ? `From ${done.length} of your ${plural(all.length, 'game')}, newest first.`
         : 'Finds what your mistakes have in common. Each game takes up to half a minute, and you can keep using the app.'
-    el('report').innerHTML = done.length ? report(done, (theme) => ready(theme).length, plan) : all.length ? '' : PLAY_BUTTON
+    el('report').innerHTML = done.length ? report(done, (theme) => ready(theme).length, habitList(habits(), progress), plan) : all.length ? '' : PLAY_BUTTON
+    drawBoards()
     // One thing stands out: the plan's next step, while there is one.
     const busy = !!el('report').querySelector('.next')
     for (const button of [el('check'), el('practise').querySelector('button')!]) button.classList.toggle('primary', !busy)
@@ -157,6 +178,16 @@ export function mountImprove(root: HTMLElement, themed: (theme: string) => void,
   const mine = () => puzzles(Object.fromEntries(all.flatMap((s) => (book[s.key] ? [[s.key, book[s.key]]] : []))))
   /** Those to do now, of every kind or of one. */
   const ready = (theme?: Theme) => due(mine().filter((p) => !theme || p.theme === theme), progress, today())
+  /** Mistakes you repeat, but for those you have learned since. */
+  const habits = () => repeats(mine()).filter((p) => !isLearned(p, progress) || progress[p.id].due <= today()).slice(0, HABITS)
+  function drawBoards() {
+    for (const board of boards) board.destroy()
+    boards = habits().map((p) =>
+      Chessground(el('report').querySelector<HTMLElement>(`[data-board="${p.id}"]`)!, {
+        viewOnly: true, coordinates: false, fen: p.fen, orientation: turnOf(p.fen),
+        drawable: { autoShapes: [{ orig: p.uci.slice(0, 2) as Key, dest: p.uci.slice(2, 4) as Key, brush: 'red' }] },
+      }))
+  }
   function drawPractice() {
     const list = mine()
     const waiting = ready().length
@@ -166,21 +197,23 @@ export function mountImprove(root: HTMLElement, themed: (theme: string) => void,
       (waiting ? `${plural(waiting, 'position')} from your own games, ready to try again.` : 'All done for today. Solved positions come back later.') + (known ? ` ${known} learned.` : '')
     el('practise').querySelector('button')!.hidden = !waiting
   }
-  function practise(theme?: Theme) {
-    const list = ready(theme)
+  function practise(list: Puzzle[]) {
     if (!list.length) return
+    for (const board of boards) board.destroy()
+    boards = []
     closePractice = mountPractice(root, list, () => {
       closePractice?.()
       left = true
       inner = mountImprove(root, themed, planner)
     })
   }
-  el('practise').querySelector('button')!.addEventListener('click', () => practise())
+  el('practise').querySelector('button')!.addEventListener('click', () => practise(ready()))
   el('report').addEventListener('click', (event) => {
-    const { theme, puzzles: other, step } = (event.target as HTMLElement).dataset
+    const { theme, puzzles: other, step, habit } = (event.target as HTMLElement).dataset
     if (step && plan) planner.open(plan, step as Step)
     if (other) themed(other)
-    if (theme) practise(theme as Theme)
+    if (theme) practise(ready(theme as Theme))
+    if (habit) practise(habits().filter((p) => p.id === habit))
   })
   let inner: (() => void) | undefined
   el('check').addEventListener('click', () => loaded && void start(todo()))
@@ -190,6 +223,7 @@ export function mountImprove(root: HTMLElement, themed: (theme: string) => void,
   return () => {
     if (inner) return inner()
     closePractice?.()
+    for (const board of boards) board.destroy()
     left = true
     if (!job) status = ''
   }
