@@ -14,7 +14,7 @@ const ICON: Record<Task['id'], string> = {
 export const TICK = 'M5 12.5l4.5 4.5L19 7.5'
 export const drawing = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`
 
-export function renderToday(root: HTMLElement, found: Found & { days: Set<number>; tries: Try[] }, day: number, open: (id: Task['id'] | 'lessons') => void) {
+export function renderToday(root: HTMLElement, found: Found & { days: Set<number>; tries: Try[] }, day: number, open: (id: Task['id'] | 'lessons' | 'first') => void) {
   const list = tasks(found, day)
   const now = streak(found.days, day)
   const best = longest(found.days)
@@ -38,9 +38,9 @@ export function renderToday(root: HTMLElement, found: Found & { days: Set<number
     <div class="page today">
       <div><h2>Today</h2><p class="quiet">${heading}</p></div>
       ${!begun ? `<section class="streak first">
-        <div><h3>Play your first game</h3><p>Pick a bot you can beat. Afterwards you see your best and worst moves.</p>
+        <div><h3>${found.unfinished ? 'Finish' : 'Play'} your first game</h3><p>${found.unfinished ? 'It is waiting for you.' : 'An easy bot, no clock, and a coach to help.'} Afterwards you see what to work on.</p>
           <small>Do any one thing a day and your streak starts here.</small></div>
-        <div class="starts"><button class="primary" data-task="play">Play a bot</button><button data-task="lessons">Start a lesson</button></div>
+        <div class="starts"><button class="primary" data-task="${found.unfinished ? 'play' : 'first'}">${found.unfinished ? 'Carry on' : 'Play my first game'}</button><button data-task="lessons">Start a lesson</button></div>
       </section>` : `<section class="streak">
         <div><b>${now}</b><span>${now === 1 ? 'day' : 'days'} in a row</span>
           <p>${found.days.has(day) ? 'Done for today. Come back tomorrow.' : now ? 'Do any one of these to keep it going.' : 'Do any one of these to start a streak.'}</p>
@@ -58,6 +58,6 @@ export function renderToday(root: HTMLElement, found: Found & { days: Set<number
   root.querySelector('.tasks.now button')?.classList.add('primary')
   root.querySelector('.page')!.addEventListener('click', (event) => {
     const id = (event.target as HTMLElement).dataset.task
-    if (id) open(id as Task['id'] | 'lessons')
+    if (id) open(id as Task['id'] | 'lessons' | 'first')
   })
 }

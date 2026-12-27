@@ -6,6 +6,7 @@ import { makeFen } from 'chessops/fen'
 import { parseUci } from 'chessops/util'
 import { lastMoveBy, type Game } from '../game/game'
 import { grade } from '../review/analyse'
+import { getPref } from '../prefs'
 import { createLive } from '../review/live'
 import { iconShapes } from '../review/icons'
 import { bubbleHtml, mountBubble } from './bubble'
@@ -159,7 +160,8 @@ export function mountCoach(root: HTMLElement, ground: Api, takeBack: () => void,
     if (game.over) {
       const won = game.record.result === (mine === 'w' ? '1-0' : '0-1')
       news = `${game.record.result === '1/2-1/2' ? 'A draw.' : won ? 'You won. Well done!' : 'I got this one.'} Press Review game and we’ll go over it.`
-    } else if (index < 0 && !news) news = 'Hi! I’ll watch your moves. Ask for a hint any time.'
+    } else if (index < 0 && !news)
+      news = getPref('played') || mine === 'b' ? 'Hi! I’ll watch your moves. Ask for a hint any time.' : 'Hi! You have the white pieces, so you go first. Click a piece to see where it can go. If you get stuck, press Hint.'
 
     const judgedKey = index < 0 ? '' : keyOf(index)
     if (judgedKey !== judged) {
