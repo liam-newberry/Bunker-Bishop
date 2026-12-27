@@ -1,4 +1,5 @@
 // The rating a side played like in one game. No DOM, no engine.
+import { fromStart } from '../saved'
 import type { GameRecord, ReviewedMove } from '../types'
 import { findsOf, type Finds } from './finds'
 import nets from './rating.json'
@@ -11,7 +12,7 @@ export const LEVELS = [1000, 1800, 2600]
 const [RAREST, RAREST_TIME] = [1e-6, 1e-4]
 /** Seconds. Slower games, and games without a clock, count as fifteen minutes. */
 const [FAST, SLOW] = [30, 900]
-/** Losses are counted from here on: before it, everyone knows the moves. */
+/** Losses are counted from here on: before it, everyone knows the moves. Not in a game from a position. */
 const OPENING = 8
 /** Where in the clues the clock is. */
 const CLOCK = 10
@@ -74,7 +75,7 @@ export function gameRatings(game: GameRecord, reviewed: ReviewedMove[], odds: Od
     const mine = game.moves.flatMap((m, i) => ((m.fenBefore.split(' ')[1] === 'b') === (side === 'black') ? [i] : []))
     // Book moves say little about how well someone played.
     if (mine.filter((i) => reviewed[i].cls !== 'book').length < MIN_MOVES) return undefined
-    const drops = mine.filter((i) => i >= OPENING).map((i) => reviewed[i].winDrop)
+    const drops = mine.filter((i) => i >= OPENING || !fromStart(game)).map((i) => reviewed[i].winDrop)
     const times = mine.flatMap((i) => (odds[i].time ? [odds[i].time!] : []))
     const timed = baseMs > 0 && times.length > mine.length / 2
     const rating = run(timed ? nets.timed : nets.untimed, clues(mine.map((i) => odds[i].move), drops.length ? drops : [0], seconds, timed ? times : undefined), scale)

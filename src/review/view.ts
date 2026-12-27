@@ -384,8 +384,7 @@ export function mountReview(
 
   /** The mistakes worth another go: yours, or both sides' in an imported game. */
   function mistakes() {
-    const first = blackToMove(positions[0] ?? INITIAL_BOARD_FEN) ? 1 : 0
-    const mine = game.white === 'You' ? first : game.black === 'You' ? 1 - first : undefined
+    const mine = mySide()
     return results.flatMap((m, i) =>
       ['mistake', 'miss', 'blunder'].includes(m.cls) && (mine === undefined || i % 2 === mine) ? [i] : [],
     )

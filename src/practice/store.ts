@@ -33,8 +33,8 @@ async function read(): Promise<Progress> {
 }
 
 /** Adds one answer to the progress on disk. */
-export function keepAnswer(id: string, unaided: boolean, day: number): Promise<unknown> {
-  owed.push([id, unaided, day])
+export function keepAnswer(id: string, unaided: boolean, day: number, seen: string[]): Promise<unknown> {
+  owed.push([id, unaided, day, seen])
   return save()
 }
 

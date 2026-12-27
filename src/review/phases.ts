@@ -40,37 +40,24 @@ export function phaseGrades(reviewed: ReviewedMove[], game: GameRecord, side: 'w
   const sign = side === 'white' ? 1 : -1
 
   const during = (phase: Phase) => mine.filter(({ i }) => phaseOf(game.moves[i]?.fenBefore ?? '', i) === phase)
+  /** One part of the game, or `few` when there is too little of it. */
+  const stage = (label: string, picked: typeof mine, few: string, over = `over ${picked.length} moves`): PhaseGrade => {
+    if (picked.length < 3) return { label, note: few }
+    const moves = picked.map(({ move }) => move)
+    return { label, cls: tier(fromAccuracy(average(moves.map((m) => m.accuracy)))), note: `${gameAccuracy(moves).toFixed(0)}% accuracy ${over}` }
+  }
   const opening = during('opening')
-  const openings: PhaseGrade =
-    opening.length < 3
-      ? { label: 'Openings', note: 'Too few opening moves' }
-      : (() => {
-          const accuracy = average(opening.map(({ move }) => move.accuracy))
-          return { label: 'Openings', cls: tier(fromAccuracy(accuracy)), note: `${gameAccuracy(opening.map(({ move }) => move)).toFixed(0)}% accuracy over ${opening.length} opening moves` }
-        })()
+  const openings = stage('Openings', opening, 'Too few opening moves', `over ${opening.length} opening moves`)
+  const middlegame = stage('Middlegame', during('middlegame'), 'Too few middlegame moves')
+  const endgames = stage('Endgame', during('endgame'), 'Too few endgame moves')
+  const ahead = mine.filter(({ i }) => i > 0 && sign * cap(reviewed[i - 1].cpWhite) >= 150)
+  const conversion = stage('Conversion', ahead, ahead.length ? 'Too few moves while ahead' : 'Never clearly ahead', 'while ahead')
 
   const chances = mine.filter(({ move }) => ['brilliant', 'great', 'miss'].includes(move.cls))
   const found = chances.filter(({ move }) => move.cls !== 'miss').length
   const tactics: PhaseGrade = chances.length
     ? { label: 'Tactics', cls: tier(found / chances.length), note: `Found ${found} of ${chances.length} tactical chances` }
     : { label: 'Tactics', note: 'No tactical chances' }
-
-  const ahead = mine.filter(({ i }) => i > 0 && sign * cap(reviewed[i - 1].cpWhite) >= 150)
-  const stage = (label: string, picked: typeof mine): PhaseGrade => {
-    if (picked.length < 3) return { label, note: `Too few ${label.toLowerCase()} moves` }
-    const accuracy = average(picked.map(({ move }) => move.accuracy))
-    return { label, cls: tier(fromAccuracy(accuracy)), note: `${gameAccuracy(picked.map(({ move }) => move)).toFixed(0)}% accuracy over ${picked.length} moves` }
-  }
-  const middlegame = stage('Middlegame', during('middlegame'))
-  const endgames = stage('Endgame', during('endgame'))
-
-  const conversion: PhaseGrade =
-    ahead.length < 3
-      ? { label: 'Conversion', note: ahead.length ? 'Too few moves while ahead' : 'Never clearly ahead' }
-      : (() => {
-          const accuracy = average(ahead.map(({ move }) => move.accuracy))
-          return { label: 'Conversion', cls: tier(fromAccuracy(accuracy)), note: `${gameAccuracy(ahead.map(({ move }) => move)).toFixed(0)}% accuracy while ahead` }
-        })()
 
   const blunders = mine.filter(({ move }) => move.cls === 'blunder').length
   const mistakes = mine.filter(({ move }) => move.cls === 'mistake' || move.cls === 'miss').length

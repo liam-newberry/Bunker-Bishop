@@ -92,3 +92,8 @@ describe('take back', () => {
     game.close()
   })
 })
+
+it('does not praise the only legal move, though it says what the move does', () => {
+  const said = comment({ fen: '8/8/8/8/8/8/5k1r/7K w - - 0 1', uci: 'h1h2', cls: 'best', before: { cp: 0, best: 'h1h2' }, after: { cp: 0, best: '' }, ply: 0 })
+  expect(said).toMatch(/^Forced\. It is the only legal move\. .*rook/)
+})

@@ -41,7 +41,7 @@ describe('kept reviews', () => {
 
   it('are ignored when damaged or tampered with', () => {
     const bad = (change: object) => packReview(game, [{ ...moves[0], ...change }, moves[1]] as ReviewedMove[], 14)
-    for (const t of ['', '{}', 'null', text.slice(0, -5), bad({ cls: '<img>' }), bad({ cpWhite: null }), bad({ bestUci: '"><b' })])
+    for (const t of ['', '{}', 'null', text.slice(0, -5), bad({ cls: '<img>' }), bad({ cpWhite: null }), bad({ bestUci: '"><b' }), bad({ choices: -1 }), bad({ choices: 0 }), bad({ choices: 2.5 })])
       expect(unpackReview(t, game)).toBeUndefined()
   })
 })

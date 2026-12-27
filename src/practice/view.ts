@@ -90,7 +90,7 @@ export function mountPractice(root: HTMLElement, list: Puzzle[], done: () => voi
     const p = round[at]
     if (!helped) solved++
     void trained().catch(() => {})
-    keepAnswer(p.id, !helped, today()).catch((error) => closed || verdict(`${el('verdict').textContent} (Could not save: ${error})`))
+    keepAnswer(p.id, !helped, today(), p.day).catch((error) => closed || verdict(`${el('verdict').textContent} (Could not save: ${error})`))
     for (const id of ['hint', 'answer']) el<HTMLButtonElement>(id).disabled = true
     el('next').hidden = false
     el('next').textContent = at + 1 < round.length ? 'Next' : 'Finish'

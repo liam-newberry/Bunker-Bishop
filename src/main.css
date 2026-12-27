@@ -7,8 +7,8 @@ aside svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentCo
 aside [data-id='search'] { flex: none; display: flex; align-items: center; gap: 9px; margin: -4px 0 -10px; padding: 7px 10px; color: var(--muted); background: var(--inset); font-weight: 500; text-align: left; box-shadow: none; }
 aside [data-id='search'] svg { width: 15px; height: 15px; }
 aside kbd { margin-left: auto; font: inherit; font-size: 12px; opacity: .8; }
-/* The Mac app draws under the title bar, so the menu leaves room for the window's three buttons. */
-.mac aside { padding-top: 44px; }
+/* The Mac app draws under the title bar, so the menu leaves room for the window's three buttons. A border, as it stays when the menu scrolls. */
+.mac aside { padding-top: 0; border-top: 44px solid transparent; border-right: 0; box-shadow: 1px 0 var(--line); }
 .grip { position: fixed; z-index: 5; inset: 0 0 auto; height: 14px; }
 .grip::before { content: ''; position: absolute; top: 0; left: 0; width: 180px; height: 40px; }
 nav { display: flex; flex-direction: column; gap: 4px; }

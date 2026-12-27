@@ -5,9 +5,10 @@ import { dayOf } from '../today/today'
 export interface Puzzle extends Lesson { id: string; against: string; at: string
   times: number // games you made this mistake in, in this position…
   ago: number // …and how many games ago the last one was
+  day: string[] // its copies from that day
 }
-/** `level` is how many times running it was solved unaided; `due` is a day number. */
-export type Progress = Record<string, { level: number; due: number }>
+/** `level` is how many times running it was solved unaided; `due` is a day number. `seen` is the puzzle's `day` back then. */
+export type Progress = Record<string, { level: number; due: number; seen?: string[] }>
 
 const WAIT = [1, 3, 7, 21, 60] // days until a solved puzzle comes back, longer each time
 const waitOf = (level: number) => WAIT[Math.min(Math.max(level, 1), WAIT.length) - 1]
@@ -34,15 +35,19 @@ const LATELY = 50 // games
 export const puzzles = (book: Record<string, Studied>, progress: Progress = {}): Puzzle[] => {
   const games = Object.entries(book)
   const habit = (l: Lesson) => `${l.fen.split(' ', 4).join(' ')} ${l.uci}` // the position without its move numbers
-  const copies = new Map<string, { id: string; lost: number }[]>() // one for each game
-  for (const [key, { lessons }] of games)
+  const copies = new Map<string, { id: string; at: string; lost: number }[]>() // one for each game
+  for (const [key, { lessons, at }] of games)
     for (const l of new Map(lessons.map((l) => [habit(l), l])).values())
-      copies.set(habit(l), [...(copies.get(habit(l)) ?? []), { id: idOf(key, l), lost: l.lost }])
+      copies.set(habit(l), [...(copies.get(habit(l)) ?? []), { id: idOf(key, l), at, lost: l.lost }])
   const times = (l: Lesson) => copies.get(habit(l))!.length
   const repeated = (l: Lesson) => times(l) >= REPEATED && l.best !== l.uci
+  const dayIds = (l: Lesson, at: string) => copies.get(habit(l))!.flatMap((c) => (c.at === at ? [c.id] : []))
+  /** Whether you made the mistake after practicing it. On the same day, that is in a game it did not know of. */
+  const madeAgain = (done: Progress[string], day: number, ids: string[]) =>
+    lastDone(done) < day || (lastDone(done) === day && !!done.seen && ids.some((id) => !done.seen!.includes(id)))
   /** The copy whose practice still counts, if there is one. */
   const practiced = (l: Lesson, at: string) =>
-    copies.get(habit(l))!.map(({ id }) => id).filter((id) => progress[id] && lastDone(progress[id]) >= (dayOf(at) ?? 0))
+    copies.get(habit(l))!.map(({ id }) => id).filter((id) => progress[id] && !madeAgain(progress[id], dayOf(at) ?? 0, dayIds(l, at)))
       .sort((a, b) => lastDone(progress[b]) - lastDone(progress[a]) || progress[b].level - progress[a].level)[0]
   const seen = new Set<string>()
   return games.flatMap(([key, { lessons, against, at }], ago) => {
@@ -51,7 +56,7 @@ export const puzzles = (book: Record<string, Studied>, progress: Progress = {}):
     return worth
       .filter((l) => repeated(l) || !worth.some((o) => o !== l && same(o, l) && (o.lost > l.lost || (o.lost === l.lost && o.ply < l.ply))))
       .filter((l) => !seen.has(habit(l)) && seen.add(habit(l)))
-      .map((l) => ({ ...l, id: practiced(l, at) ?? idOf(key, l), against, at, times: times(l), ago, lost: copies.get(habit(l))!.reduce((sum, c) => sum + c.lost, 0) / times(l) }))
+      .map((l) => ({ ...l, id: practiced(l, at) ?? dayIds(l, at).find((id) => !progress[id]) ?? idOf(key, l), day: dayIds(l, at), against, at, times: times(l), ago, lost: copies.get(habit(l))!.reduce((sum, c) => sum + c.lost, 0) / times(l) }))
   })
 }
 
@@ -67,9 +72,9 @@ export function due(all: Puzzle[], progress: Progress, day: number): Puzzle[] {
 }
 
 /** Solved unaided, it waits longer each time. With help, it comes back tomorrow. */
-export function record(progress: Progress, id: string, unaided: boolean, day: number): Progress {
+export function record(progress: Progress, id: string, unaided: boolean, day: number, seen?: string[]): Progress {
   const level = unaided ? (progress[id]?.level ?? 0) + 1 : 0
-  return { ...progress, [id]: { level, due: day + waitOf(level) } }
+  return { ...progress, [id]: { level, due: day + waitOf(level), ...(seen && { seen }) } }
 }
 
 /** Solved unaided at least twice, on different days. */

@@ -57,4 +57,15 @@ describe('gameRatings', () => {
     expect(rate(MIDDLE, MIDDLE, { moves: 6 }).white).toBeUndefined()
     expect(rate(MIDDLE, MIDDLE, { cls: 'book' }).white).toBeUndefined()
   })
+
+  it('counts an early blunder in a game from a position, where nobody knows the moves', () => {
+    const at = (fen: string, bad: number) => {
+      const game = { timeControl: { baseMs: 0, incrementMs: 0 }, moves: Array.from({ length: 20 }, (_, i) => ({ fenBefore: `${fen} ${i % 2 ? 'b' : 'w'} - - 0 1` })) } as GameRecord
+      return gameRatings(game, game.moves.map((_, i) => ({ winDrop: bad >= 0 && i % 2 === 0 && i >= bad && i < bad + 8 ? 35 : 3, cls: 'good' }) as ReviewedMove), game.moves.map(() => ({ move: MIDDLE }))).white!
+    }
+    const [ending, usual] = ['8/8/8/8/8/8/4K3/R6k', 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR']
+    expect(at(ending, 0)).toBeLessThan(at(ending, -1))
+    expect(at(ending, 0)).toBe(at(ending, 12))
+    expect(at(usual, 0)).toBe(at(usual, -1))
+  })
 })

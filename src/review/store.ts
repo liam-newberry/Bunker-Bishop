@@ -60,7 +60,7 @@ const isLook = (e: Evaluation | undefined) =>
     (e.pv === undefined || (Array.isArray(e.pv) && e.pv.every((uci) => MOVE.test(uci)))))
 const isMove = (m: Evidenced) =>
   !!m && CLASSES.includes(m.cls) && [m.cpWhite, m.winDrop, m.accuracy].every(isNumber) &&
-  MOVE.test(m.bestUci) && isLook(m.before) && isLook(m.after) && (m.choices === undefined || isNumber(m.choices)) && (m.opening === undefined || typeof m.opening === 'string')
+  MOVE.test(m.bestUci) && isLook(m.before) && isLook(m.after) && (m.choices === undefined || (Number.isInteger(m.choices) && m.choices > 0)) && (m.opening === undefined || typeof m.opening === 'string')
 
 /** The saved review, or nothing if it is damaged, old, too shallow or about another game. */
 export function unpackReview(text: string, game: GameRecord, depth = 0): ReviewedMove[] | undefined {

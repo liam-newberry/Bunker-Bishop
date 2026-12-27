@@ -58,13 +58,17 @@ export function timeLabel(control: TimeControl) {
   return `${clockKind(control)} ${incrementMs ? `${base}+${incrementMs / 1000}` : base === `${seconds / 60}` ? `${base} min` : base}`
 }
 
-/** Your own moves in a review; none in an imported game. */
-function myMoves(game: GameRecord, reviewed: ReviewedMove[]) {
+/** Which half of a game's moves is yours: 0 for the first, the third and so on. Nothing for an imported game. */
+function myParity(game: GameRecord) {
   const side = mySide(game)
-  const firstIsWhite = game.moves[0]?.fenBefore.split(' ')[1] !== 'b'
-  const parity = side && (side === 'white') === firstIsWhite ? 0 : 1
-  return side ? reviewed.filter((_, i) => i % 2 === parity) : []
+  return side && ((side === 'white') === (game.moves[0]?.fenBefore.split(' ')[1] === 'b') ? 1 : 0)
 }
+
+/** The numbers of your moves in this game. */
+export const myPlies = (game: GameRecord) => game.moves.flatMap((_, i) => (i % 2 === myParity(game) ? [i] : []))
+
+/** Your own moves in a review. */
+const myMoves = (game: GameRecord, reviewed: ReviewedMove[]) => reviewed.filter((_, i) => i % 2 === myParity(game))
 
 /** How many of your moves are shown with this grade. */
 export function countOf(game: GameRecord, reviewed: ReviewedMove[], cls: MoveClass) {

@@ -7,7 +7,7 @@ import type { Evaluation } from '../review/engine'
 import { cause, type Cause } from '../review/explain'
 import type { Kind } from '../review/motifs'
 import { PHASES, phaseOf, type Phase } from '../review/phases'
-import { mySide } from '../saved'
+import { mySide, myPlies } from '../saved'
 import type { GameRecord } from '../types'
 
 export type { Phase }
@@ -65,16 +65,6 @@ const GROUP: Partial<Record<Kind, Theme>> = {
 export const themeOf = ({ how, kind }: Cause): Theme =>
   how === 'quiet' ? 'quiet' : how === 'missed' ? (kind === 'mate' ? 'missedMate' : 'chance') : (GROUP[kind!] ?? 'loose')
 
-const blackFirst = (game: GameRecord) => game.moves[0]?.fenBefore.split(' ')[1] === 'b'
-
-/** The numbers of your moves in this game. */
-export function mine(game: GameRecord): number[] {
-  const side = mySide(game)
-  if (!side) return []
-  const parity = (side === 'white') === blackFirst(game) ? 1 : 0
-  return game.moves.flatMap((_, i) => (i % 2 === parity ? [i] : []))
-}
-
 const lowOn = (game: GameRecord, i: number) => {
   const { baseMs } = game.timeControl
   const left = game.moves[i].clockMs
@@ -88,7 +78,7 @@ export async function study(game: GameRecord, reviewed: Evidenced[], look: (fen:
   const calm: Studied['calm'] = [0, 0]
   const lessons: Lesson[] = []
   const timed = game.moves.some((m) => m.clockMs > 0) && game.timeControl.baseMs > 0
-  for (const i of mine(game)) {
+  for (const i of myPlies(game)) {
     const [move, graded] = [game.moves[i], reviewed[i]]
     const phase = phaseOf(move.fenBefore, i)
     const bad = BAD.includes(graded.cls)
