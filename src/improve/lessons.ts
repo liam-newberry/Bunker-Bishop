@@ -158,5 +158,51 @@ export function clockTrouble(games: Studied[]) {
   return { low: low[1] / low[0], calm: calm[1] / calm[0], moves: low[0] }
 }
 
+export const NEED = 20 // games on each side, before they are compared…
+const MOST = 50 // …and the most: more would reach too far back
+// How far apart the two must be, in standard errors, to be more than luck: about 1 time in 20. More for one kind of
+// mistake: with eight kinds to look at, one of them often moves by chance.
+const CERTAIN = { all: 2, one: 2.5 }
+
+export type Trend = 'fewer' | 'more' | 'unclear'
+export interface Change { now: number; before: number; trend: Trend } // mistakes in every 100 of your moves
+
+/** Your newest games against as many before them. `games` are newest first. Nothing until there are enough. Those
+ *  graded the old way are left out, as a change in the grading would look like one in your play. */
+export function changes(games: Studied[]): { span: number; all: Change; themes: ({ theme: Theme } & Change)[]; harder: number } | undefined {
+  const fair = games.filter((g) => !g.old)
+  const span = Math.min(MOST, Math.floor(fair.length / 2))
+  if (span < NEED) return
+  const [now, before] = [fair.slice(0, span), fair.slice(span, span * 2)]
+  /** Mistakes per move, and how sure that is. Some games are much messier than others, so it goes by how much they
+   *  differ: counting every mistake as separate luck found a change in 14 of 100 pairs of samples with none. */
+  const rate = (some: Studied[], theme?: Theme) => {
+    const each = some.map((g) => ({ moves: PHASES.reduce((m, p) => m + g.moves[p][0], 0), bad: g.lessons.filter((l) => !theme || l.theme === theme).length }))
+    const [moves, bad] = each.reduce(([m, b], g) => [m + g.moves, b + g.bad], [0, 0])
+    const per = bad / moves
+    const spread = (each.reduce((sum, g) => sum + (g.bad - per * g.moves) ** 2, 0) * span) / (span - 1)
+    return { per, error: Math.max(spread, bad) / moves ** 2 }
+  }
+  if (!Number.isFinite(rate(now).per) || !Number.isFinite(rate(before).per)) return // no moves
+  const compare = (theme?: Theme): Change => {
+    const [x, y] = [rate(now, theme), rate(before, theme)]
+    const far = x.error + y.error && (x.per - y.per) / Math.sqrt(x.error + y.error)
+    const bar = theme ? CERTAIN.one : CERTAIN.all
+    return { now: x.per * 100, before: y.per * 100, trend: far <= -bar ? 'fewer' : far >= bar ? 'more' : 'unclear' }
+  }
+  // How much stronger your opponents were, by the rating beside their names.
+  const strength = (some: Studied[]) => {
+    const elos = some.flatMap((g) => /\((\d+)\)$/.exec(g.against)?.[1] ?? []).map(Number)
+    return elos.length > some.length / 2 ? elos.reduce((x, y) => x + y, 0) / elos.length : undefined
+  }
+  const [late, early] = [strength(now), strength(before)]
+  return {
+    span,
+    all: compare(),
+    themes: (Object.keys(THEMES) as Theme[]).map((theme) => ({ theme, ...compare(theme) })).filter((c) => c.now || c.before),
+    harder: late === undefined || early === undefined ? 0 : Math.round(late - early),
+  }
+}
+
 /** Whose turn it is, for the board. */
 export const turnOf = (fen: string) => parseFen(fen).unwrap().turn
