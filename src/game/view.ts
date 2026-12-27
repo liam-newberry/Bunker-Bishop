@@ -67,6 +67,7 @@ export interface GameDeps {
 export interface Away { text: string; clock?: string; low?: boolean; over?: boolean }
 
 /** Form fields kept between launches. */
+const EASY = 600 // the weakest bot, for a first game
 const REMEMBERED = ['mode', 'character', 'ratedtime', 'color', 'elo', 'time', 'seconds', 'increment']
 
 /** Better words for some of the values kept in the settings. */
@@ -687,7 +688,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
 
   const playingRated = () => !!game?.options.rated && !game.over && !failed
 
-  /** Shows the Continue button when there is a game to carry on and none running. */
+  /** Shows the Continue button when there is a game to carry on and none running. Says whether it could look. */
   async function refresh() {
     const mine = ++asked
     // Not during a rated game: its result isn't in yet.
@@ -695,9 +696,10 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
       await deps.rated.refresh().catch((error) => (el('my-record').textContent = `Could not load: ${error}`))
       showSetup()
     }
-    const found = await deps.unfinished?.().catch(() => undefined)
+    let looked = true
+    const found = await deps.unfinished?.().catch(() => void (looked = false))
     const wasCoached = !!found && !!(await deps.coached?.(found).catch(() => false))
-    if (mine !== asked || (game && !game.over && !failed)) return
+    if (mine !== asked || (game && !game.over && !failed)) return false
     waiting = found && resumeOptions(found) ? found : undefined
     waitingCoached = wasCoached
     resume.hidden = !ready || !waiting
@@ -705,6 +707,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     resume.textContent = rival ? 'Continue rated game' : 'Continue last game'
     el('warning').hidden = !rival
     if (rival) el('warning').textContent = `Your game with ${rival.opponent} isn't over.${rival.idle ? '' : ' A new game counts as a loss.'}`
+    return looked
   }
 
   resume.addEventListener('click', async () => {
@@ -857,18 +860,18 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
 
   void refresh()
 
-  /** A first game for someone new: the weakest bot, no clock, and the coach. The form keeps this for the next one. */
+  /** A first game for someone new: the weakest bot, no clock, and the coach. What you chose on the form stays. */
   async function first() {
     await loaded
-    if (waiting || busy()) return // the game to carry on is on this screen
-    for (const [name, value] of Object.entries({ mode: 'Casual', color: 'White', elo: '600' })) {
-      const field = setup.elements.namedItem(name) as HTMLInputElement | RadioNodeList
-      field.value = value
+    // Only once it is certain that no game is waiting: that one is on this screen, to carry on.
+    if (!(await refresh()) || waiting || deps.rated?.unsure || busy() || away) return
+    if (getPref('setup-mode') === undefined) {
+      // Nothing chosen yet, so the game after this one is an easy one too, instead of a sudden 1500.
+      ;(setup.elements.namedItem('elo') as HTMLInputElement).value = String(EASY)
+      showSetup()
+      remember()
     }
-    coachBox.checked = true
-    setup.requestSubmit()
-    ;(setup.elements.namedItem('color') as RadioNodeList).value = 'Random' // White only this once
-    remember()
+    start({ playerColor: 'white', playerElo: EASY, botElo: EASY, timeControl: { baseMs: 0, incrementMs: 0 }, coach: true })
   }
 
   /** Shows the stars won from each named bot. */

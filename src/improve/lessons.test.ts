@@ -105,11 +105,17 @@ describe('many games', () => {
       expect(changes([...span(8), ...messy])!.all).toMatchObject({ now: 1, before: 3, trend: 'unclear' })
     })
     it('goes by moves, not games, and by the newest 100', () => {
-      const short = span(20).map((g) => ({ ...g, moves: { opening: [10, 0], middlegame: [0, 0], endgame: [0, 0] } }) as Studied)
-      expect(changes([...short, ...span(20)])!.all.trend).toBe('more') // as many mistakes in a quarter of the moves
+      const short = span(40).map((g) => ({ ...g, moves: { opening: [20, 0], middlegame: [0, 0], endgame: [0, 0] } }) as Studied)
+      expect(changes([...short, ...span(20)])!.all.trend).toBe('more') // twice the mistakes in half the moves
       const fifty = (count: number) => [...span(count), ...span(count), ...span(count).slice(10)]
       expect(changes([...fifty(40), ...fifty(40), ...span(400)])).toMatchObject({ span: 50, all: { trend: 'unclear' } })
       expect(changes([...span(20), ...span(60), ...span(60).slice(19)])!.span).toBe(20)
+    })
+    it('says nothing from a few moves, and is not sure of luck because there were no mistakes', () => {
+      const games = (moves: number, count: number) => span(count).map((g) => ({ ...g, moves: { opening: [moves, 0], middlegame: [0, 0], endgame: [0, 0] } }) as Studied)
+      expect(changes([...games(1, 0), ...games(40, 40)])).toBeUndefined()
+      expect(changes([...games(15, 0), ...games(15, 5)])!.all.trend).toBe('unclear')
+      expect(changes([...games(40, 0), ...games(40, 40)])!.all.trend).toBe('fewer')
     })
     it('looks at each kind of mistake by itself', () => {
       expect(changes([...span(10, 'fork'), ...span(50, 'loose')])!.themes).toEqual([

@@ -160,6 +160,7 @@ export function clockTrouble(games: Studied[]) {
 
 export const NEED = 20 // games on each side, before they are compared…
 const MOST = 50 // …and the most: more would reach too far back
+export const ENOUGH_MOVES = 300 // on each side: a few very short games say little
 // How far apart the two must be, in standard errors, to be more than luck: about 1 time in 20. More for one kind of
 // mistake: with eight kinds to look at, one of them often moves by chance.
 const CERTAIN = { all: 2, one: 2.5 }
@@ -176,17 +177,20 @@ export function changes(games: Studied[]): { span: number; all: Change; themes: 
   const [now, before] = [fair.slice(0, span), fair.slice(span, span * 2)]
   /** Mistakes per move, and how sure that is. Some games are much messier than others, so it goes by how much they
    *  differ: counting every mistake as separate luck found a change in 14 of 100 pairs of samples with none. */
-  const rate = (some: Studied[], theme?: Theme) => {
+  const count = (some: Studied[], theme?: Theme) => {
     const each = some.map((g) => ({ moves: PHASES.reduce((m, p) => m + g.moves[p][0], 0), bad: g.lessons.filter((l) => !theme || l.theme === theme).length }))
     const [moves, bad] = each.reduce(([m, b], g) => [m + g.moves, b + g.bad], [0, 0])
-    const per = bad / moves
+    const per = bad / moves || 0
     const spread = (each.reduce((sum, g) => sum + (g.bad - per * g.moves) ** 2, 0) * span) / (span - 1)
-    return { per, error: Math.max(spread, bad) / moves ** 2 }
+    return { moves, bad, per, spread }
   }
-  if (!Number.isFinite(rate(now).per) || !Number.isFinite(rate(before).per)) return // no moves
+  if (count(now).moves < ENOUGH_MOVES || count(before).moves < ENOUGH_MOVES) return
   const compare = (theme?: Theme): Change => {
-    const [x, y] = [rate(now, theme), rate(before, theme)]
-    const far = x.error + y.error && (x.per - y.per) / Math.sqrt(x.error + y.error)
+    const [x, y] = [count(now, theme), count(before, theme)]
+    // Never surer than if both sides were alike: no mistakes at all doesn't mean none could have come.
+    const usual = (x.bad + y.bad) / (x.moves + y.moves)
+    const error = [x, y].reduce((sum, { moves, bad, spread }) => sum + Math.max(spread, bad, usual * moves) / moves ** 2, 0)
+    const far = error && (x.per - y.per) / Math.sqrt(error)
     const bar = theme ? CERTAIN.one : CERTAIN.all
     return { now: x.per * 100, before: y.per * 100, trend: far <= -bar ? 'fewer' : far >= bar ? 'more' : 'unclear' }
   }

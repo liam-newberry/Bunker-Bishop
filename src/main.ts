@@ -22,7 +22,7 @@ import { createStockfish } from './review/engine'
 import { annotatedPgn } from './review/annotate'
 import type { Scale } from './review/rating'
 import { mountOnline } from './online/view'
-import { mountImprove } from './improve/view'
+import { checking as checkingGames, mountImprove } from './improve/view'
 import { createReview } from './review/review'
 import { DEPTHS } from './review/store'
 import { createRated } from './rated/rated'
@@ -43,7 +43,7 @@ import { renderTournament } from './tournament/view'
 import { jsonFile } from './jsonFile'
 import { endgamesFile, mountEndgames } from './endgames/view'
 import { lessonsFile, mountLessons } from './lessons/view'
-import { left, make, type Plan, type Step } from './plan/plan'
+import { fair, left, make, type Plan, type Step } from './plan/plan'
 import { weekPlan } from './plan/store'
 import { renderPlan } from './plan/view'
 import { mountOpenings, openingsFile } from './openings/view'
@@ -439,6 +439,7 @@ async function daily() {
   const here = screen
   const or = <T>(what: Promise<T>, instead: T) => what.catch(() => instead)
   await settled()
+  const early = checkingGames() // so what is read here may be half of it
   const listing = listGames()
   const [games, days, solved, book, went, lines, mine, ends, own] = await Promise.all([
     listing, or(readDays(), new Set<number>()), or(readPuzzles(), undefined), or(readBook(), {}), or(readProgress(), {}), or(openingsFile.read(), undefined), or(sources(listing), []), or(readEnds(), {} as Record<string, string>), or(ownFile.read(), undefined),
@@ -454,13 +455,14 @@ async function daily() {
   const checked = known(mine, book)
   const studied = mine.flatMap(({ key }) => checked[key] ?? []) // newest first
   // If what you have done can't be read, no plan is made now, so that a poor one isn't kept all week.
-  const plan = await planFrom(studied)
+  const plan = await planFrom(early ? [] : studied)
   if (here !== screen) return
-  const mistakes = puzzles(checked)
+  const mistakes = puzzles(checked, went)
   const states = [...LINES, ...ownLines(own ?? [])].map((line) => lineState(line, lines ?? {}, day))
   renderToday(
     other,
     {
+      plan: !!plan,
       planned: !!plan && left(plan).length > 0,
       games: finished, playedToday: getPref('played') === String(day), unfinished: rival, days, tries: solved?.tries ?? [],
       dailyDone: solved?.daily?.day === day,
@@ -474,14 +476,15 @@ async function daily() {
       el(id === 'daily' ? 'puzzles' : id).click()
     },
   )
-  if (plan === null || !days.size) return
-  renderPlan(other, plan, studied.length, mine.length > studied.length, !rival, (step) => (step === 'improve' ? el('improve').click() : takeStep(plan!, step)))
+  if (plan === null || (!plan && !days.size)) return
+  const graded = fair(studied).length
+  renderPlan(other, plan, graded, mine.length > graded, !rival, (step) => (step === 'improve' ? el('improve').click() : takeStep(plan!, step)))
 }
 /** This week's plan, made now if there is none. Null if it could not be opened. `studied` are your checked games, newest first.
- *  If what you have done can't be read, none is made, so that a poor one isn't kept all week. */
+ *  If what you have done can't be read, or games are still being checked, none is made, so that a poor one isn't kept all week. */
 const planFrom = (studied: Studied[]) =>
   Promise.all([lessonsFile.read(), endgamesFile.read()])
-    .then(([taught, drilled]) => weekPlan(() => make(studied, taught ?? {}, drilled ?? {}, today())))
+    .then(([taught, drilled]) => weekPlan(() => make(checkingGames() ? [] : studied, taught ?? {}, drilled ?? {}, today())))
     .catch((error) => (say(`Could not open your plan: ${error instanceof Error ? error.message : error}`), null))
 function takeStep(plan: Plan, step: Step) {
   say('')
@@ -738,7 +741,7 @@ const play = mountGame(el('game'), {
       const [name, date] = [fileOf(game), new Date().toLocaleDateString('sv').replaceAll('-', '.')]
       if (name && date !== game.date) void endedOn(name, date).catch(() => {})
     }
-    check(game)
+    if (game.moves.length) check(game) // you may resign before the first
     void checkAwards()
   },
 })

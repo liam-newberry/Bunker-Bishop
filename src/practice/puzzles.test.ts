@@ -24,6 +24,20 @@ describe('puzzles', () => {
       expect(puzzles({ a, b, c })).toMatchObject([{ id: 'a#6', times: 3, ago: 0 }])
       expect(puzzles({ x: game(lesson(4, 9)), a, b, c }).at(-1)).toMatchObject({ id: 'a#6', times: 3, ago: 1 })
     })
+    it('keeps what you learned from an older copy, until you make the mistake again', () => {
+      const day = today(new Date(2026, 11, 10))
+      const [old, late] = [{ ...a, at: '2026.12.01' }, { ...b, at: '2026.12.05' }]
+      const solved = record(record({}, 'old#6', true, day - 3), 'old#6', true, day) // on the 10th
+      const kept = puzzles({ late, old }, solved)
+      expect(kept).toMatchObject([{ id: 'old#6', times: 2 }])
+      expect([learned(kept, solved), due(kept, solved, day + 1).length, due(kept, solved, day + 3).length]).toEqual([1, 0, 1])
+      const again = puzzles({ again: { ...a, at: '2026.12.12' }, late, old }, solved)
+      expect(again).toMatchObject([{ id: 'again#6', times: 3 }])
+      expect(due(again, solved, day + 2)).toHaveLength(1)
+    })
+    it('costs the average of its games', () => {
+      expect(puzzles({ a: game(at(4, { lost: 10 })), b: game(at(4, { lost: 40 })) })).toMatchObject([{ lost: 25 }])
+    })
     it('needs three games, the same side of the board, and the same move', () => {
       expect(repeats(puzzles({ a, b }))).toEqual([])
       expect(repeats(puzzles({ a: game(at(4), at(9)), b }))).toEqual([]) // twice in one game

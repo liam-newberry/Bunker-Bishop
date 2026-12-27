@@ -510,7 +510,7 @@ export function mountReview(
     }
     const beaten = outcome(game) === 'loss' && !Chess.fromSetup(parseFen(positions[results.length]).unwrap()).unwrap().isEnd()
     const end = beaten ? chance(await lookAt(results.length), results.length % 2 === side) : 0
-    return takeaway(yours, { lost: beaten, end })
+    return takeaway(yours, { lost: beaten, timed: !!game.timeControl.baseMs, end })
   }
 
   /** Before the first move the coach says what to take away, with ways to work on it. */

@@ -23,6 +23,17 @@ const all = Object.fromEntries(LESSONS.map((l) => [l.id, l.steps.length]))
 const learned = Object.fromEntries(DRILLS.map((d) => [d.id, { level: 2, due: friday + 9 }]))
 
 describe('the plan', () => {
+  it('is not made from games graded the old way', () => {
+    const old = five('fork').map((g) => ({ ...g, old: true }) as Studied)
+    expect(make(old, {}, {}, friday)).toBeUndefined()
+    expect(make([...old, ...five('mate')], {}, {}, friday)).toMatchObject({ theme: 'mate', games: 5 })
+  })
+  it('is dropped when it names something the app does not have', () => {
+    const plan = make(five('fork'), {}, {}, friday)!
+    expect(current(plan, friday)).toBe(plan)
+    for (const wrong of [{ theme: 'gone' }, { theme: 'toString' }, { puzzles: 'gone' }, { lesson: 'gone' }, { drill: 'gone' }])
+      expect(current({ ...plan, ...wrong } as Plan, friday)).toBeUndefined()
+  })
   it('has something real to offer for every weakness', () => {
     const themes = readFileSync('public/puzzles.csv', 'utf8').split('\n', 1)[0].split(',')
     for (const theme of Object.keys(THEMES) as Theme[])

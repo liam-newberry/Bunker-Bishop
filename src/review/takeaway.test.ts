@@ -55,3 +55,11 @@ it('only offers kinds of puzzles the lessons use too', () => {
   const kinds = new Set(LESSONS.map((l) => l.theme))
   for (const kind of ['hangingPiece', 'fork', 'skewer', 'discoveredAttack', 'doubleCheck', 'trappedPiece', 'capturingDefender', 'pin', 'promotion', 'defensiveMove', 'mateIn1', 'mateIn2']) expect(kinds).toContain(kind)
 })
+
+it('speaks of the clock only when there was one, and of pawn races only with pawns alone', () => {
+  expect(takeaway([dropped(2)], { lost: true, end: 50 })!.tip).not.toContain('clock')
+  expect(takeaway([dropped(2)], { lost: true, end: 50, timed: true })!.tip).toContain('clock')
+  const quiet = (fen: string, uci: string) => takeaway([moment(80, '41.Ke1', fen, uci, { cp: 100, best: 'e2e3', pv: ['e2e3'] }, { cp: 90, best: 'e7e6', pv: ['e7e6'] }, graded('mistake', 30))])!.tip
+  expect(quiet('8/4k3/8/8/8/8/P3K3/8 w - - 0 41', 'e2e1')).toContain('pawns')
+  expect(quiet('r7/4k3/8/8/8/8/P3K3/R7 w - - 0 41', 'e2e1')).not.toContain('pawns')
+})
