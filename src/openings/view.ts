@@ -21,7 +21,7 @@ const plural = (n: number) => `${n} line${n === 1 ? '' : 's'}`
 
 const STRAYS = 5 // shown at most
 
-/** `analyse` opens the Analysis board. `first` is one of your own lines, to practice right away. Call the returned function before removing it. */
+/** `analyse` opens the Analysis board. `first` is an opening to show, or one of your own lines to practice right away. Call the returned function before removing it. */
 export function mountOpenings(root: HTMLElement, mine: Mine, analyse: () => void, first?: string) {
   let progress: Progress = {}
   let own: Own[] = []
@@ -324,7 +324,9 @@ export function mountOpenings(root: HTMLElement, mine: Mine, analyse: () => void
       use(lines ?? [])
       list()
       const wanted = first && all.find((l) => l.alt === first && l.opening.id === 'own')
+      const shown = OPENINGS.find((o) => o.id === first)
       if (wanted) train(wanted.opening, wanted)
+      else if (shown) guide(shown)
       mine.load().then(() => closed || drawStrays(), () => {}) // without your games, the rest still works
     },
     (error) => closed || (root.firstElementChild!.textContent = `Could not open your openings: ${error instanceof Error ? error.message : error}`),

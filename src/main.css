@@ -4,6 +4,13 @@ aside { width: 180px; flex: none; display: flex; flex-direction: column; gap: 22
 .brand svg { color: var(--gold-ink); }
 .brand small { display: block; margin-top: 3px; font-size: 11px; font-weight: 500; letter-spacing: .15px; color: var(--muted); }
 aside svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+aside [data-id='search'] { flex: none; display: flex; align-items: center; gap: 9px; margin: -4px 0 -10px; padding: 7px 10px; color: var(--muted); background: var(--inset); font-weight: 500; text-align: left; box-shadow: none; }
+aside [data-id='search'] svg { width: 15px; height: 15px; }
+aside kbd { margin-left: auto; font: inherit; font-size: 12px; opacity: .8; }
+/* The Mac app draws under the title bar, so the menu leaves room for the window's three buttons. */
+.mac aside { padding-top: 44px; }
+.grip { position: fixed; z-index: 5; inset: 0 0 auto; height: 14px; }
+.grip::before { content: ''; position: absolute; top: 0; left: 0; width: 180px; height: 40px; }
 nav { display: flex; flex-direction: column; gap: 4px; }
 nav button { display: flex; gap: 11px; align-items: center; text-align: left; padding: 10px 11px; font-weight: 550; background: transparent; border-color: transparent; box-shadow: none; }
 nav button svg { width: 18px; height: 18px; color: var(--muted); stroke-width: 1.8; }

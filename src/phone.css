@@ -10,7 +10,7 @@ nav [data-id='more'] { display: none; }
   aside, nav button, aside nav button { padding: 0; }
   aside { position: fixed; z-index: 10; inset: auto 0 0; width: auto; max-height: 85dvh; gap: 0; padding-bottom: env(safe-area-inset-bottom); border: 0; border-top: 1px solid var(--line); }
   aside.open { border-radius: 18px 18px 0 0; box-shadow: 0 0 0 100vmax #0009; }
-  .brand, aside:not(.open) .volume { display: none; }
+  .brand, aside [data-id='search'], aside:not(.open) .volume { display: none; }
   nav { display: grid; grid-template-columns: repeat(20, 1fr); gap: 0; } /* 5 in the bar, 4 to a row above it */
   .group, .sub, .foot { display: contents; }
   nav [data-group] { display: none; }

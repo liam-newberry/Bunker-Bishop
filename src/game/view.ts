@@ -894,6 +894,11 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     /** Returns why it can't, if it can't. */
     playFrom,
     busy,
+    /** Chooses a named bot on the form. Returns why it can't, if it can't. */
+    pick(name: string): string | undefined {
+      if (game && !game.over && !failed) return 'Finish or resign your current game first.'
+      for (const [field, value] of [['mode', 'Bots'], ['character', name]]) setup.querySelector<HTMLInputElement>(`[name="${field}"][value="${value}"]`)?.click()
+    },
     playNamed,
     /** The game on the board, if it is not over. */
     current: () => (game && !game.over && !failed ? game.record : undefined),

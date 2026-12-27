@@ -8,6 +8,8 @@ import { setVolume, volume } from './sound'
 
 export interface MenuActions {
   open: (screen: 'today' | 'play' | 'tournaments' | 'saved' | 'online' | 'improve' | 'explore' | 'import' | 'stats' | 'awards' | 'puzzles' | 'lessons' | 'openings' | 'endgames' | 'vision' | 'settings' | 'about') => void
+  /** Opens quick search. */
+  find: () => void
   /** Presses a button on the screen that is showing, if it is there and usable. */
   press: (id: 'flip' | 'draw' | 'resign' | 'export' | 'newgame') => void
   /** A setting changed from the menu; redraw anything that shows it. */
@@ -21,7 +23,7 @@ type Kind = Parameters<typeof PredefinedMenuItem.new>[0]
 const system = (name: string, text?: string) => PredefinedMenuItem.new({ item: name, text } as Kind)
 const line = () => system('Separator')
 
-export async function installMenu({ open, press, changed }: MenuActions) {
+export async function installMenu({ open, find, press, changed }: MenuActions) {
   const ticks: (() => Promise<void>)[] = []
   /** Matches the ticks to the saved settings, wherever they were changed. */
   const sync = () => Promise.all(ticks.map((tick) => tick()))
@@ -73,6 +75,7 @@ export async function installMenu({ open, press, changed }: MenuActions) {
       // Without these, copy and paste stop working in text boxes.
       submenu('Edit', [system('Undo'), system('Redo'), line(), system('Cut'), system('Copy'), system('Paste'), system('SelectAll')]),
       submenu('View', [
+        item('Search…', find, 'CmdOrCtrl+K'), line(),
         item('Today', () => open('today'), 'CmdOrCtrl+T'),
         item('Play', () => open('play'), 'CmdOrCtrl+1'),
         item('Tournaments', () => open('tournaments')),

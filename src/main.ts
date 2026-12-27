@@ -57,6 +57,12 @@ import { installMenu } from './menu'
 import { createMine } from './explore/mine'
 import { mountExplore } from './explore/view'
 import { mountVision } from './vision/view'
+import { showSearch } from './search/view'
+import type { Item } from './search/search'
+import { CHARACTERS } from './characters/characters'
+import { DRILLS } from './endgames/drills'
+import { LESSONS } from './lessons/lessons'
+import { OPENINGS } from './openings/openings'
 import './phone.css'
 import { finishRestore, mountBackup } from './backup/view'
 import { installUpdates, mountUpdates } from './updates/view'
@@ -68,9 +74,15 @@ const app = document.getElementById('app')!
 const glyph = (d: string) =>
   `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`
 
+// The Mac window has no title bar of its own: these strips along the top are what you drag it by.
+const mac = '__TAURI_INTERNALS__' in window && /Mac/.test(navigator.userAgent)
+document.body.classList.toggle('mac', mac)
+
 app.innerHTML = `
+  ${mac ? '<div class="grip" data-tauri-drag-region></div>' : ''}
   <aside>
     <div class="brand">${glyph('M6 21h12M8 18h8M9 18c-4-4-2-9 3-13 5 4 7 9 3 13M12 5V3M10.5 12.5l3-3')} <span>Bunker Bishop<small>Offline chess</small></span></div>
+    <button data-id="search">${glyph('M11 4a7 7 0 100 14 7 7 0 000-14zM16 16l5 5')} Search <kbd>${/Mac/.test(navigator.userAgent) ? '⌘K' : 'Ctrl K'}</kbd></button>
     <nav>
       <button data-id="today">${glyph('M5 5h14v15H5zM5 10h14M9 3v4M15 3v4M9 15l2 2 4-4')} Today</button>
       <div class="group">
@@ -514,7 +526,7 @@ function lessons(first?: string) {
 }
 el('lessons').addEventListener('click', () => (say(''), lessons()))
 
-/** `line` is one of your own, to practice right away. */
+/** `line` is an opening to show, or one of your own lines to practice right away. */
 function openings(line?: string) {
   show('other')
   mark('openings')
@@ -758,8 +770,48 @@ const shown = (id: string) =>
     (b) => !b.disabled && (b.offsetParent || b.closest('.details')),
   )
 
+/** Other words people may type for a screen. */
+const ALSO: Record<string, string> = {
+  today: 'home streak plan calendar', play: 'new game bot rated coach', tournaments: 'cup league', puzzles: 'tactics rush daily themes',
+  vision: 'coordinates squares knight', saved: 'history library pgn', online: 'chess.com lichess import', explore: 'board engine position fen explorer',
+  improve: 'mistakes practice weaknesses', stats: 'rating elo accuracy progress', awards: 'badges trophies', settings: 'color theme dark light pieces sound backup updates', about: 'credits version licenses',
+}
+/** Everything quick search can open. Made each time, as some of it comes and goes. */
+function places(): Item[] {
+  const screens = [...app.querySelectorAll<HTMLElement>('nav button[data-id]:not([data-id="more"], [hidden])')].map((button) => ({
+    title: button.textContent!.trim(), kind: 'Screen', words: ALSO[button.dataset.id!], first: !!button.dataset.id, run: () => button.click(),
+  }))
+  const light = document.body.dataset.mode === 'Light'
+  const does = (title: string, run: () => void, words?: string): Item => ({ title, kind: 'Action', words, run })
+  return [
+    ...screens,
+    does('Import PGN', () => void importPgn(), 'open file game'),
+    does(`Switch to ${light ? 'Dark' : 'Light'}`, () => {
+      setPref('mode', light ? 'Dark' : 'Light')
+      applySettings()
+      document.dispatchEvent(new Event('settings'))
+      if (app.querySelector('nav [data-id="settings"][aria-current]')) settings()
+    }, 'mode theme appearance'),
+    ...(shown('flip') ? [does('Flip board', () => shown('flip')?.click(), 'turn rotate')] : []),
+    does('Show the first-time guide', showGuide, 'help welcome'),
+    ...CHARACTERS.map(({ name, elo }): Item => ({ title: name, kind: `Bot · ${elo}`, words: 'play character', run: () => (el('play').click(), say(play.pick(name) ?? '')) })),
+    ...OPENINGS.map(({ id, name }): Item => ({ title: name, kind: 'Opening', run: () => (say(''), openings(id)) })),
+    ...LESSONS.map(({ id, name }): Item => ({ title: name, kind: 'Lesson', run: () => (say(''), lessons(id)) })),
+    ...DRILLS.map(({ id, name, group }): Item => ({ title: name, kind: 'Endgame', words: group, run: () => (say(''), endgames(id)) })),
+  ]
+}
+const find = () => showSearch(places())
+el('search').addEventListener('click', find)
+// In the Mac app the menu has this shortcut as well; a second box never opens over the first.
+document.addEventListener('keydown', (event) => {
+  if (event.key.toLowerCase() !== 'k' || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return
+  event.preventDefault()
+  find()
+})
+
 if (android) installAndroid().catch((error) => say(`Could not set up the back button: ${error}`))
 else installMenu({
+  find,
   open: (to) => (to === 'import' ? void importPgn() : el(to).click()),
   press(id) {
     if (id === 'newgame') {
