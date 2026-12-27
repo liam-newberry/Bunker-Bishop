@@ -136,6 +136,7 @@ export async function analyse(
 export interface Evidenced extends ReviewedMove {
   before?: Evaluation // for the mover
   after?: Evaluation // for the opponent
+  choices?: number // legal moves there were
 }
 /** Enough of the line for every explanation, without filling the disk. */
 const brief = (e: Evaluation): Evaluation => ({ ...e, ...(e.pv && { pv: e.pv.slice(0, 10) }) })
@@ -185,12 +186,13 @@ export function grade(asked: Graded) {
   })
   // Counting pieces also catches en passant, where the landing square was empty.
   const captured = position(g.next).board.occupied.size() < pos.board.occupied.size()
-  const reviewed: ReviewedMove = {
+  const reviewed: Evidenced = {
     cpWhite: pos.turn === 'white' ? after : -after,
     bestUci: g.before.best,
     winDrop,
     accuracy: accuracy(winDrop),
     cls,
+    choices: [...pos.allDests().values()].reduce((sum, to) => sum + to.size(), 0),
     ...(inBook && book[reached] && { opening: book[reached] }),
   }
   return { reviewed, inBook, before: g.before, capturedOn: captured ? played.to : undefined }

@@ -8,7 +8,7 @@ import type { GameRecord, MoveClass, ReviewedMove } from '../types'
 /** Raise this when grading changes, so old results are worked out again. */
 const VERSION = 6
 /** Raise this when the game rating changes. */
-const RATINGS_VERSION = 5
+const RATINGS_VERSION = 6
 
 /** How far Stockfish looks at each move, by the name shown in Settings. */
 export const DEPTHS: Record<string, number> = { Normal: 12, Deep: 14, Deepest: 16 }
@@ -59,7 +59,7 @@ const isLook = (e: Evaluation | undefined) =>
     (e.pv === undefined || (Array.isArray(e.pv) && e.pv.every((uci) => MOVE.test(uci)))))
 const isMove = (m: Evidenced) =>
   !!m && CLASSES.includes(m.cls) && [m.cpWhite, m.winDrop, m.accuracy].every(isNumber) &&
-  MOVE.test(m.bestUci) && isLook(m.before) && isLook(m.after) && (m.opening === undefined || typeof m.opening === 'string')
+  MOVE.test(m.bestUci) && isLook(m.before) && isLook(m.after) && (m.choices === undefined || isNumber(m.choices)) && (m.opening === undefined || typeof m.opening === 'string')
 
 /** The saved review, or nothing if it is damaged, old, too shallow or about another game. */
 export function unpackReview(text: string, game: GameRecord, depth = 0): ReviewedMove[] | undefined {
