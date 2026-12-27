@@ -79,7 +79,7 @@ export function mountPractice(root: HTMLElement, list: Puzzle[], done: () => voi
     el('ask').textContent = `${side === 'white' ? 'White' : 'Black'} to move`
     // textContent: names come from downloaded games.
     const san = lineSan(p.fen, [p.uci])[0]
-    el('about').textContent = `${p.times > 1 ? `You played ${san} here in ${p.times} games.` : `Against ${p.against} you played ${san} here.`} Find something better.`
+    el('about').textContent = `${p.times > 1 ? `You played ${san} here in ${p.times} games.` : `Against ${p.against.replace(/^Bot (?=[^(])/, '')} you played ${san} here.`} Find something better.`
     verdict('')
     el('next').hidden = true
     for (const id of ['hint', 'answer']) el<HTMLButtonElement>(id).disabled = false

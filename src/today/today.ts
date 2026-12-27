@@ -1,5 +1,6 @@
 // What there is to do today, and how many days in a row you kept at it. No DOM, no files.
 import { outcome } from '../saved'
+import { NEEDED } from '../plan/plan'
 import type { GameRecord } from '../types'
 
 /** "2026.12.25" as a day number, the same as `today()` gives. Nothing for "????.??.??". */
@@ -48,7 +49,7 @@ const count = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`
 export function tasks({ games, playedToday, unfinished, dailyDone, mistakes, lines }: Found, today: number): Task[] {
   const played = games.filter((g) => dayOf(g.date) === today)
   const won = played.filter((g) => outcome(g) === 'win').length
-  return [
+  const list: Task[] = [
     {
       id: 'play', name: 'Play a game', done: !!played.length || !!playedToday,
       about: unfinished ? `Your game with ${unfinished} is waiting.` : played.length ? `${count(played.length, 'game')} today, ${won} won.` : playedToday ? 'Done for today.' : 'Against a bot, or for your Elo.',
@@ -57,8 +58,8 @@ export function tasks({ games, playedToday, unfinished, dailyDone, mistakes, lin
     { id: 'daily', name: 'Puzzle of the day', done: dailyDone, about: dailyDone ? 'Solved. A new one comes tomorrow.' : 'One puzzle, new every day.', button: dailyDone ? 'More puzzles' : 'Solve' },
     {
       id: 'improve', name: 'Practice your mistakes', done: !!mistakes.all && !mistakes.due,
-      about: !mistakes.all && mistakes.checked ? `Nothing to try again from ${count(mistakes.checked, 'checked game')}. Check more to find some.` : mistakes.due ? `${count(mistakes.due, 'position')} from your own games ${mistakes.due === 1 ? 'is' : 'are'} ready.` : mistakes.all ? 'All caught up. They come back when it is time.' : 'Check your games to find out what to work on.',
-      button: mistakes.due ? 'Practice' : mistakes.all ? 'Improve' : mistakes.checked ? 'Check more' : 'Find them',
+      about: !mistakes.all && mistakes.checked ? `Nothing to try again from ${count(mistakes.checked, 'checked game')}. Check more to find some.` : mistakes.due ? `${count(mistakes.due, 'position')} from your own games ${mistakes.due === 1 ? 'is' : 'are'} ready.` : 'All caught up. They come back when it is time.',
+      button: mistakes.due ? 'Practice' : mistakes.all ? 'Improve' : 'Check more',
     },
     {
       id: 'openings', name: 'Openings', done: !!lines.started && !lines.due,
@@ -66,4 +67,6 @@ export function tasks({ games, playedToday, unfinished, dailyDone, mistakes, lin
       button: lines.due ? 'Review' : 'Learn a line',
     },
   ]
+  // Until enough games are checked, the plan says how to get there, with its own button.
+  return list.filter((t) => t.id !== 'improve' || mistakes.all || mistakes.checked >= NEEDED)
 }

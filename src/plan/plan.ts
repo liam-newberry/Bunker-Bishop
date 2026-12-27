@@ -27,7 +27,7 @@ const TEACH: Record<Theme, string[]> = {
   loose: ['loose', 'guard', 'trapped'],
   fork: ['fork', 'attraction'],
   line: ['pin', 'skewer', 'discovered', 'double-check'],
-  mate: ['back-rank', 'support', 'defend', 'f7', 'smothered', 'escape'],
+  mate: ['defend', 'four-move-mate', 'f7', 'escape', 'back-rank', 'support', 'smothered'], // you walked into it, so defending comes first
   pawn: ['passed', 'promotion', 'king-pawn'],
   chance: ['loose', 'fork', 'guard', 'pin', 'skewer', 'discovered', 'trapped', 'deflection', 'intermezzo', 'attraction', 'double-check'],
   missedMate: ['support', 'back-rank', 'ladder', 'opera', 'arabian', 'f7', 'smothered', 'bishops', 'sacrifice'],
@@ -36,7 +36,7 @@ const TEACH: Record<Theme, string[]> = {
 const OTHER = 'quietMove' // puzzles, where a lesson has none of its own
 /** Puzzles that train against a weakness. */
 export const puzzlesFor = (theme: Theme) => TEACH[theme].map((id) => LESSONS.find((l) => l.id === id)?.theme).find(Boolean) ?? OTHER
-const ENDINGS: Partial<Record<Theme, string>> = { mate: 'Checkmates', missedMate: 'Checkmates', pawn: 'Pawn endings' }
+const ENDINGS: Partial<Record<Theme, string>> = { missedMate: 'Checkmates', pawn: 'Pawn endings' }
 const ENDINGS_FOR: Record<string, string> = { 'king-pawn': 'Pawn endings', 'rook-endings': 'Rook endings' } // by lesson
 
 export const mondayOf = (day: number) => day - ((day + 3) % 7) // day 0 was a Thursday
@@ -80,7 +80,7 @@ export function make(games: Studied[], lessons: Record<string, number>, endgames
   const drill = group.find((d) => !learned(d)) ?? (group.length ? turn(group) : undefined)
   return {
     week, theme: worst.theme, count: worst.count, games: recent.length,
-    lesson: lesson.id, puzzles: lesson.theme ?? OTHER, ...(drill && { drill: drill.id }), solved: [],
+    lesson: lesson.id, puzzles: (worst.theme === 'mate' ? puzzlesFor('mate') : lesson.theme) ?? OTHER, ...(drill && { drill: drill.id }), solved: [],
   }
 }
 

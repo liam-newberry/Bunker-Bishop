@@ -7,7 +7,7 @@ import { createSolver } from '../puzzles/solver'
 import '../puzzles/puzzles.css'
 import '../review/review.css'
 import { trained } from '../today/store'
-import { LESSONS, read, type Lesson } from './lessons'
+import { FIRST, LESSONS, read, type Lesson } from './lessons'
 import './lessons.css'
 
 const PIECES: Record<string, string> = { N: 'knight', B: 'bishop', R: 'rook', Q: 'queen', K: 'king' }
@@ -30,7 +30,7 @@ export function mountLessons(root: HTMLElement, practice: (theme: string) => voi
   function list() {
     closeLesson?.()
     closeLesson = undefined
-    const left = LESSONS.find((l) => done[l.id] && !finished(l)) ?? LESSONS.find((l) => !finished(l))
+    const left = LESSONS.find((l) => done[l.id] && !finished(l)) ?? LESSONS.find((l) => !finished(l) && (l.id !== FIRST || !Object.keys(done).length)) // no need for it once you have learned more
     const card = (l: Lesson) => {
       const at = Math.min(done[l.id] ?? 0, l.steps.length)
       const said = finished(l) ? '✓ Done' : at ? `<b>${at} of ${l.steps.length} steps</b>` : `${l.steps.length} steps`

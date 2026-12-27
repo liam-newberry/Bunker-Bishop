@@ -43,9 +43,9 @@ describe('tasks', () => {
     expect(all[0].about).toBe('1 game today, 1 won.')
   })
   it('tell checked games without mistakes from games not checked', () => {
-    const say = (checked: number) => tasks({ ...none, mistakes: { due: 0, all: 0, checked } }, day)[2]
-    expect(say(0).button).toBe('Find them')
-    expect(say(2)).toMatchObject({ done: false, button: 'Check more' })
+    const say = (checked: number) => tasks({ ...none, mistakes: { due: 0, all: 0, checked } }, day).find((t) => t.id === 'improve')
+    expect(say(4)).toBeUndefined() // the plan has a button for that
+    expect(say(5)).toMatchObject({ done: false, button: 'Check more' })
   })
   it('say what is waiting', () => {
     const [play, , improve, openings] = tasks({ ...none, games: [{ ...game, date: '2026.12.24' }], unfinished: 'Rosie', mistakes: { due: 1, all: 3, checked: 3 }, lines: { due: 2, started: 2 } }, day)

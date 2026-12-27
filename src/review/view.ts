@@ -17,7 +17,7 @@ import { parseSquare, parseUci } from 'chessops/util'
 import { copyText } from '../clipboard'
 import { getPref, setPref } from '../prefs'
 import { toPgn } from '../pgn/pgn'
-import { lineSan } from './explain'
+import { explain, lineSan, praise } from './explain'
 import { createLive } from './live'
 import { mountLines } from './linesView'
 import { takenHtml } from '../game/material'
@@ -78,8 +78,8 @@ export function mountReview(
           aria-label="White's winning chances over the game"></svg>
         <div class="coach" data-id="coach">${bubbleHtml}</div>
         <div class="lesson" data-id="lesson" hidden>
+          <button data-id="lesson-retry" class="primary">Try it again</button>
           <button data-id="lesson-show">Show me</button>
-          <button data-id="lesson-retry">Try it again</button>
           <button data-id="lesson-puzzles">Practice</button>
         </div>
         <p data-id="find" title="An estimate from the model behind the bots, asked as players rated 1000, 1800 and 2600."></p>
@@ -129,7 +129,8 @@ export function mountReview(
   let followed = 0 // moves of the best line played out on the board
   let fen = '' // on the board now, whether from the game or tried by hand
   let trying = false
-  let retry: { list: number[]; at: number } | undefined
+  let retry: { list: number[]; at: number; settled?: boolean } | undefined // `list` is what is left to find
+  let teaching = false // the board shows the move to take away from the game
   let closed = false
 
   // The position after each move; `positions[0]` is the start.
@@ -233,7 +234,7 @@ export function mountReview(
   async function explainMove(i: number) {
     const { cls, opening } = results[i]
     const [before, after] = await around(i)
-    if (closed || trying || retry || current !== i) return
+    if (closed || trying || retry || teaching || current !== i) return
     const side = mySide()
     bubble.show(
       comment({
@@ -302,7 +303,7 @@ export function mountReview(
   /** The next move worth stopping at, going round to the start. Without any, the first move. */
   function nextKey() {
     const keys = results.flatMap((m, i) => (KEY.includes(m.cls) ? [i] : []))
-    show(keys.find((i) => i > current) ?? keys[0] ?? 0)
+    show(keys.find((i) => teaching || i > current) ?? keys[0] ?? 0) // after the takeaway, from the start
   }
 
   const lost = (what: unknown) => void (closed || (el('line').textContent = String(what)))
@@ -348,8 +349,32 @@ export function mountReview(
     place(positions[i], game.moves[i - 1]?.uci)
     ground.setAutoShapes([])
     el('line').textContent = ''
+    setBar(scoreAt(i - 1))
+    cursor(i - 1)
+    retry.settled = false
+    retryButtons()
     bubble.show('Your turn to find something better.')
-    el('status').textContent = `${blackToMove(positions[i]) ? 'Black' : 'White'} to move. You played ${game.moves[i].san}. Find better (${retry.at + 1} of ${retry.list.length}).`
+    el('status').textContent = `${blackToMove(positions[i]) ? 'Black' : 'White'} to move. You played ${game.moves[i].san}. Find better${retry.list.length > 1 ? ` (${retry.list.length} left)` : ''}.`
+  }
+
+  /** This mistake is dealt with: on to the next one, or done. */
+  function settle(said: string) {
+    if (!retry) return
+    retry.settled = true
+    ground.set({ movable: { dests: new Map() } })
+    bubble.show(said || 'That was the one to find.')
+    retryButtons()
+  }
+
+  function retryButtons() {
+    const [on, settled] = [!!retry, !!retry?.settled]
+    const more = on && retry!.list.length > 1
+    el('answer').hidden = !on || settled
+    el('skip').hidden = !more
+    el('key').hidden = el('better').hidden = el('follow').hidden = on
+    el('retry').textContent = !on ? 'Retry mistakes' : !settled ? 'Stop retrying' : more ? 'Stop here' : 'Finish'
+    el('skip').classList.toggle('primary', settled)
+    el('retry').classList.toggle('primary', settled && !more)
   }
 
   async function judgeRetry(before: string, uci: string, after: string) {
@@ -364,7 +389,7 @@ export function mountReview(
     if (closed || !retry || mine !== tries) return
     if (solves(uci, game.moves[i].uci, results[i].bestUci, was, now)) {
       el('status').textContent = 'Good move!'
-      return
+      return settle(praise(before, uci, now))
     }
     el('status').textContent = uci === game.moves[i].uci ? 'That is the move you played. Try again.' : 'Not quite. Try again.'
     setTimeout(() => {
@@ -376,8 +401,7 @@ export function mountReview(
     tries++
     retry = next
     closeLesson()
-    el('answer').hidden = el('skip').hidden = !retry
-    el('retry').textContent = retry ? 'Stop retrying' : 'Retry mistakes'
+    retryButtons()
     ;(el('follow') as HTMLButtonElement).disabled = !!retry || !results.length
     showFind() // hidden while you look for it yourself
   }
@@ -435,13 +459,29 @@ export function mountReview(
     el('find').textContent = san ? findable(san, chances) : ''
   }
 
-  function show(i: number) {
+  /** White's score after move `i`; -1 is the starting position. */
+  function scoreAt(i: number) {
+    if (i >= 0) return results[i].cpWhite
+    // Before the first move White is a touch ahead (about +0.2).
+    // A custom start position has the score the review gave it.
+    const first = results[0]?.before?.cp ?? 0
+    return game.moves[0]?.fenBefore.startsWith(INITIAL_BOARD_FEN) ? 20 : blackToMove(positions[0] ?? INITIAL_BOARD_FEN) ? -first : first
+  }
+
+  /** The line on the graph, at move `i`. */
+  function cursor(i: number) {
+    const at = String(i < 0 ? 0 : (i / Math.max(1, results.length - 1)) * 100)
+    for (const end of ['x1', 'x2']) el('graph').querySelector('.cursor')?.setAttribute(end, at)
+  }
+
+  /** `quiet` is for getting to the takeaway: no sound, and nothing said about the move. */
+  function show(i: number, quiet = false) {
     const to = Math.max(-1, Math.min(results.length - 1, i))
     clearTimeout(cleanup)
     clearTimeout(chime)
     el('board').querySelector('.flair')?.remove()
     el('board').classList.remove('shine')
-    if (to !== current && to >= 0) {
+    if (!quiet && to !== current && to >= 0) {
       playMove(game.moves[to].san)
       if (results[to].cls === 'brilliant') {
         chime = setTimeout(() => !closed && current === to && playSound('brilliant'), 90)
@@ -449,7 +489,7 @@ export function mountReview(
       }
     }
     current = to
-    trying = better = false
+    trying = better = teaching = false
     setRetry(undefined)
     const move = game.moves[current]
     const best = results[current]?.bestUci
@@ -458,7 +498,7 @@ export function mountReview(
     followed = 0
     el('follow').textContent = 'Show follow-up'
     if (move) bubble.show('')
-    void (move ? explainMove(current) : showLesson()).catch(lost)
+    if (!quiet) void (move ? explainMove(current) : showLesson()).catch(lost)
     void showLine().catch(lost)
     // The arrow is Stockfish's choice for whoever moves next.
     const next = results[current + 1]?.bestUci
@@ -469,15 +509,8 @@ export function mountReview(
         ? [{ orig: square(move.uci, 2), customSvg: { html: `<g transform="translate(60 0) scale(0.4)">${iconShapes(labelOf(results[current].cls, move.fenBefore))}</g>` } }]
         : []),
     ])
-    // Before the first move White is a touch ahead (about +0.2).
-    // A custom start position has the score the review gave it.
-    const first = results[0]?.before?.cp ?? 0
-    const start = game.moves[0]?.fenBefore.startsWith(INITIAL_BOARD_FEN) ? 20 : blackToMove(positions[0] ?? INITIAL_BOARD_FEN) ? -first : first
-    const cp = current < 0 ? start : results[current].cpWhite
-    setBar(cp)
-    const at = String(current < 0 ? 0 : (current / Math.max(1, results.length - 1)) * 100)
-    el('graph').querySelector('.cursor')?.setAttribute('x1', at)
-    el('graph').querySelector('.cursor')?.setAttribute('x2', at)
+    setBar(scoreAt(current))
+    cursor(current)
     times.show(current)
     showFind()
     const over = game.result !== '*' && current === results.length - 1
@@ -513,20 +546,43 @@ export function mountReview(
     return takeaway(yours, { lost: beaten, timed: !!game.timeControl.baseMs, end })
   }
 
-  /** Before the first move the coach says what to take away, with ways to work on it. */
-  async function showLesson() {
+  /** Before the first move the coach says what to take away, with ways to work on it.
+   *  A review opens on that move, so the board shows what the words are about. */
+  async function showLesson(open = false) {
     const found = await (lesson ??= findLesson())
-    if (closed || current >= 0 || trying || retry) return
+    if (closed || current >= 0 || trying || retry || teaching) return
     if (!found) return bubble.show(summary(results, mySide()))
+    if (open && found.ply !== undefined) return teach(found)
+    say(found)
+    el('lesson-show').hidden = false
+  }
+  /** Shows the position the takeaway is about: the move played, and a better one if there was one. */
+  function teach(found: Takeaway) {
+    const i = found.ply!
+    show(i - 1, true)
+    teaching = true
+    const [played, best] = [game.moves[i].uci, results[i].bestUci]
+    const arrow = (uci: string, brush: string) => ({ orig: square(uci, 0), dest: square(uci, 2), brush })
+    ground.setAutoShapes(!found.retry ? [arrow(played, 'green')] : [arrow(played, 'red'), ...(best ? [arrow(best, 'green')] : [])])
+    el('where').textContent = `Before ${numbered(i)}${found.retry ? `${best ? ' · Green: better' : ''} · Red: played` : ' · Green: played'}`
+    el('find').textContent = ''
+    say(found)
+    el('lesson-show').hidden = true
+  }
+  function say(found: Takeaway) {
     bubble.show(found.text, found.tip ?? '')
     el('status').textContent = found.retry || found.ply === undefined ? 'One thing to take away' : 'Well played'
     root.querySelector('.report')!.classList.add('opening-lesson')
     el('lesson').hidden = found.ply === undefined
     el('lesson-retry').hidden = !found.retry
     el('lesson-puzzles').hidden = !found.puzzles || !practice
+    // One thing stands out: trying it again, when there is something to try.
+    el('key').classList.toggle('primary', !found.retry)
   }
   function closeLesson() {
+    teaching = false
     el('lesson').hidden = true
+    el('key').classList.add('primary')
     root.querySelector('.report')!.classList.remove('opening-lesson')
   }
 
@@ -596,6 +652,8 @@ export function mountReview(
       const side = reviewed.filter((_, i) => i % 2 === parity)
       return side.some((m) => m.cls !== 'book') ? gameAccuracy(side).toFixed(1) : '–'
     }
+    const own = (parity: number) => reviewed.filter((m, i) => i % 2 === parity && m.cls !== 'book').length
+    const rateable = Math.max(own(0), own(1)) >= MIN_MOVES
     const opening = reviewed.map((m) => m.opening).filter(Boolean).pop()
     el('opening').textContent = opening ?? ''
     const labels = reviewed.map((m, i) => labelOf(m.cls, game.moves[i].fenBefore))
@@ -625,8 +683,8 @@ export function mountReview(
     }
     el('counts').innerHTML =
       '<tr class="sides"><td>White</td><th></th><td>Black</td></tr>' +
-      boxes('Accuracy', average(white), average(1 - white)) +
-      boxes(`Game rating ±${scale ? 200 : 150}`, '…', '…', ` data-id="ratings" title="The rating whose players would most likely have chosen these moves, on the scale of ${scale ? 'Chess.com' : 'Lichess'}. Half come within ${scale ? 200 : 150} of the player’s real rating: people play above and below it."`) +
+      (own(0) || own(1) ? boxes('Accuracy', average(white), average(1 - white)) : '') +
+      (!rateable ? '<tr><td colspan="3" class="too-short">This game was too short to rate.</td></tr>' : boxes(`Game rating ±${scale ? 200 : 150}`, '…', '…', ` data-id="ratings" title="The rating whose players would most likely have chosen these moves, on the scale of ${scale ? 'Chess.com' : 'Lichess'}. Half come within ${scale ? 200 : 150} of the player’s real rating: people play above and below it."`)) +
       KEY.filter((cls) => reviewed.some((m) => m.cls === cls)).map(row).join('')
     el('others').innerHTML = OTHERS.map(row).join('') + phaseRows(white)
     const eventful = reviewed.some((m) => KEY.includes(m.cls))
@@ -653,8 +711,10 @@ export function mountReview(
       }),
     )
     root.dispatchEvent(new CustomEvent('reviewed', { detail: reviewed, bubbles: true }))
-    if (reviewed.length) show(-1)
-    else el('status').textContent = 'No moves to review'
+    if (reviewed.length) {
+      show(-1, true)
+      void showLesson(true).catch(lost)
+    } else el('status').textContent = 'No moves to review'
   }
 
   /** Fills in the game ratings, a little after the rest. */
@@ -667,6 +727,7 @@ export function mountReview(
     if (closed) return
     finds = found?.finds ?? {}
     showFind()
+    if (!root.querySelector('[data-id="ratings"]')) return // too short to rate
     const boxes = el('ratings').querySelectorAll('b')
     for (const [i, side] of (['white', 'black'] as const).entries()) boxes[i].textContent = String(found?.[side] ?? '–')
     if (found && Object.values(found).some((r) => r === undefined))
@@ -698,7 +759,7 @@ export function mountReview(
   el('better').addEventListener('click', showBetter)
   el('follow').addEventListener('click', () => void followUp().catch(lost))
   el('retry').addEventListener('click', () => {
-    if (retry) return show(current)
+    if (retry) return show(retry.settled ? retry.list[retry.at] : current)
     const list = mistakes()
     if (!list.length) return
     trying = false
@@ -707,7 +768,7 @@ export function mountReview(
   })
   const withLesson = (id: string, act: (found: Takeaway) => void) =>
     el(id).addEventListener('click', () => void lesson?.then((found) => found && !closed && act(found)))
-  withLesson('lesson-show', ({ ply }) => show(ply!))
+  withLesson('lesson-show', teach)
   withLesson('lesson-retry', ({ ply }) => {
     const list = mistakes()
     setRetry({ list, at: list.indexOf(ply!) })
@@ -716,7 +777,9 @@ export function mountReview(
   withLesson('lesson-puzzles', ({ puzzles }) => practice?.(puzzles!))
   el('skip').addEventListener('click', () => {
     if (!retry) return
-    retry.at = (retry.at + 1) % retry.list.length
+    if (retry.settled) retry.list = retry.list.filter((_, n) => n !== retry!.at) // the next one takes its place
+    else retry.at++
+    retry.at %= retry.list.length
     ask()
   })
   el('answer').addEventListener('click', () => {
@@ -727,6 +790,9 @@ export function mountReview(
     place(positions[i], game.moves[i - 1]?.uci)
     ground.setAutoShapes([{ orig: square(best, 0), dest: square(best, 2), brush: 'green' }])
     el('status').textContent = `The best move was ${lineSan(positions[i], [best])[0] ?? best}.`
+    settle('')
+    const mine = tries
+    void around(i).then(([before, after]) => closed || mine !== tries || bubble.show(explain(positions[i], game.moves[i].uci, before, after)), lost)
   })
   const copy = (what: string, text: () => string) =>
     copyText(text()).then(
@@ -750,7 +816,7 @@ export function mountReview(
       if (closed) return
       draw(reviewed)
       if (fresh) onDone?.(reviewed, depth)
-      rate(reviewed).catch(() => closed || el('ratings').querySelectorAll('b').forEach((b) => (b.textContent = '–')))
+      rate(reviewed).catch(() => closed || root.querySelectorAll('[data-id="ratings"] b').forEach((b) => (b.textContent = '–')))
     },
     (error) => void (closed || (el('status').textContent = String(error))),
   )

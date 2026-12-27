@@ -207,9 +207,14 @@ function freshStars(games: Finished[]) {
 const say = (text: string) => (el('message').textContent = text)
 
 /** Runs a file action and shows what went wrong. */
-const attempt = (what: string, action: () => Promise<unknown>) => {
+const attempt = (what: string, action: () => Promise<unknown>, place = (): Element | null => null) => {
   say('')
-  return action().catch((error) => say(`${what}: ${error instanceof Error ? error.message : error}`))
+  return action().catch((error) => {
+    const words = `${what}: ${error instanceof Error ? error.message : error}`
+    const near = place() // a spot beside the button, if there is one
+    if (near) near.textContent = words
+    else say(words)
+  })
 }
 
 /** The game stays mounted (and its clock running) while other screens show. */
@@ -321,7 +326,7 @@ const importPgn = () =>
     const games = splitGames(text)
     if (games.length > 1) choose(games)
     else reviewImport(text)
-  })
+  }, () => other.querySelector('[data-id="problem"]'))
 
 /** Imports open from Analysis, so that stays marked. */
 function reviewImport(text: string) {
