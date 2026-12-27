@@ -458,6 +458,7 @@ async function daily() {
     },
     day,
     (id) => {
+      if (id === 'first') return firstGame()
       if (id === 'daily') setPref('puzzles', solved?.daily?.day === day ? 'Rated' : 'Daily')
       el(id === 'daily' ? 'puzzles' : id).click()
     },
@@ -470,6 +471,10 @@ async function daily() {
     else if (step === 'drill') endgames(plan!.drill)
     else practiceTheme(plan!.puzzles)
   })
+}
+function firstGame() {
+  el('play').click()
+  play.first()
 }
 /** The day on the Today screen, which moves on while the app is left open. */
 let dayShown: number | undefined
@@ -774,7 +779,11 @@ if (!android) installUpdates(el('update')) // a phone gets them from its store
 el('stats').addEventListener('click', () => attempt('Could not list games', stats))
 el('settings').addEventListener('click', () => (say(''), settings()))
 applySettings()
-document.addEventListener('goto', (event) => el((event as CustomEvent<string>).detail).click())
+document.addEventListener('goto', (event) => {
+  const { detail } = event as CustomEvent<string>
+  if (detail === 'first') firstGame()
+  else el(detail).click()
+})
 if (!getPref('guided')) showGuide()
 el('saved').addEventListener('click', () => (keepPlace(false), attempt('Could not list games', saved)))
 el('last').addEventListener('click', () => lastGame && review(lastGame))

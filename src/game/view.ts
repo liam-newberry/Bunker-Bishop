@@ -350,7 +350,9 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
       el('event').hidden = !inEvent
       el('rematch').hidden = inEvent
       el('review').hidden = !youMoved(record)
-      el('rematch').classList.toggle('primary', !isRated)
+      // After a coached game, going over it comes first.
+      el('rematch').classList.toggle('primary', !isRated && !game.options.coach)
+      el('review').classList.toggle('primary', !!game.options.coach)
       const change = el('change')
       change.hidden = !isRated
       change.className = `change ${!counted || !counted.change ? '' : counted.change > 0 ? 'up' : 'down'}`
@@ -842,7 +844,8 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
   const noLongerClosing = onClosing(noteTime)
 
   showSetup()
-  deps.bot.load().then(
+  const loaded = deps.bot.load()
+  loaded.then(
     () => {
       ready = true
       showSetup()
@@ -853,6 +856,20 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
   )
 
   void refresh()
+
+  /** A first game for someone new: the weakest bot, no clock, and the coach. The form keeps this for the next one. */
+  async function first() {
+    await loaded
+    if (waiting || busy()) return // the game to carry on is on this screen
+    for (const [name, value] of Object.entries({ mode: 'Casual', color: 'White', elo: '600' })) {
+      const field = setup.elements.namedItem(name) as HTMLInputElement | RadioNodeList
+      field.value = value
+    }
+    coachBox.checked = true
+    setup.requestSubmit()
+    ;(setup.elements.namedItem('color') as RadioNodeList).value = 'Random' // White only this once
+    remember()
+  }
 
   /** Shows the stars won from each named bot. */
   function showStars(all: Stars) {
@@ -869,6 +886,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
 
   return {
     refresh,
+    first: () => void first().catch(() => {}), // a bot that can't load says so itself
     /** A rated game is on the board and not over. */
     playingRated,
     scorecard,

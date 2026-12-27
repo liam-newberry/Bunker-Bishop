@@ -169,18 +169,19 @@ export function renderSettings(root: HTMLElement) {
 }
 
 export function showGuide() {
+  const fresh = !getPref('played')
   const guide = document.createElement('dialog')
   guide.className = 'guide'
   guide.innerHTML = `
     <h2>Welcome</h2>
     <ul>
-      <li><b>Play</b> a bot as weak or as strong as you like.</li>
+      <li><b>Play</b> a bot as weak or as strong as you like.${fresh ? ' Your first game is an easy one, with no clock and a coach to help.' : ''}</li>
       <li><b>Review</b> each game to see your best and worst moves.</li>
       <li><b>Learn</b> from short lessons, puzzles and your own mistakes.</li>
       <li>It all works offline, and your games stay on this device.</li>
     </ul>
     <form method="dialog">
-      <button class="primary" value="play">Play a bot</button>
+      <button class="primary" value="${fresh ? 'first' : 'play'}">${fresh ? 'Play my first game' : 'Play a bot'}</button>
       <button value="lessons">New to chess? Start a lesson</button>
       <button value="">Look around</button>
     </form>`
