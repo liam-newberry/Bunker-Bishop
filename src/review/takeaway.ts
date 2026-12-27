@@ -6,7 +6,6 @@ import { winPercent } from './analyse'
 import type { Evaluation } from './engine'
 import { cause, explain, praise, sacrifice, type Cause } from './explain'
 import type { Kind } from './motifs'
-import { phaseOf } from './phases'
 import { MIN_MOVES } from './rating'
 
 /** One of your moves, with what the review saw before it and after it. */
@@ -30,25 +29,25 @@ const puzzlesFor = ({ how, kind }: Cause, mate = 0) =>
   kind !== 'mate' ? kind && PUZZLES[kind] : how === 'allowed' ? 'defensiveMove' : mate === 1 ? 'mateIn1' : 'mateIn2'
 
 /** Not every theme's tip suits a single move. */
-function tipFor(found: Cause, theme: Theme, { fen, ply }: Moment) {
+function tipFor(found: Cause, theme: Theme, { fen }: Moment) {
   if (found.how === 'quiet')
-    return phaseOf(fen, ply) === 'endgame'
-      ? 'In the endgame, bring your king forward, and count who gets a pawn home first.'
+    return !/[qrbn]/i.test(fen.split(' ')[0]) // only kings and pawns
+      ? 'With only pawns left, bring your king forward, and count who gets a pawn home first.'
       : 'Before a quiet move, ask what they want to do next, and which piece of yours is doing the least.'
   if (found.how === 'allowed' && found.kind === 'mate') return 'Before you move, look at every check they would have, and where your king could go.'
   if (found.how === 'allowed' && found.kind === 'later') return 'Before you move, look for their best answer: every check and every capture.'
   return TIPS[theme]
 }
 
-/** `yours` are all your moves. `lost` is set if you lost, but not by checkmate, and `end` is your winning chance in the last position. */
-export function takeaway(yours: Moment[], { lost = false, end = 0 } = {}): Takeaway | undefined {
+/** `yours` are all your moves. `lost` is set if you lost, but not by checkmate, `timed` if there was a clock, and `end` is your winning chance in the last position. */
+export function takeaway(yours: Moment[], { lost = false, timed = false, end = 0 } = {}): Takeaway | undefined {
   const played = yours.map((m) => m.graded)
   const own = played.filter((m) => m.cls !== 'book').length
   const well = own >= MIN_MOVES && gameAccuracy(played) >= 77 ? 'You played well. ' : ''
   if (lost && end >= 45)
     return {
       text: `${well}You lost, but not on the board: your position was still ${end >= 65 ? 'better' : 'about even'} at the end.`,
-      tip: 'Keep an eye on your clock, and play on while you still have a chance.',
+      tip: `Play on while you still have a chance${timed ? ', and keep an eye on your clock' : ''}.`,
     }
 
   const mistakes = yours.filter((m) => BAD.includes(m.graded.cls)).map((m) => {

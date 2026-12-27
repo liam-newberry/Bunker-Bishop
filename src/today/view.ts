@@ -14,7 +14,7 @@ const ICON: Record<Task['id'], string> = {
 export const TICK = 'M5 12.5l4.5 4.5L19 7.5'
 export const drawing = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`
 
-export function renderToday(root: HTMLElement, found: Found & { days: Set<number>; tries: Try[]; planned?: boolean }, day: number, open: (id: Task['id'] | 'lessons' | 'first') => void) {
+export function renderToday(root: HTMLElement, found: Found & { days: Set<number>; tries: Try[]; planned?: boolean; plan?: boolean }, day: number, open: (id: Task['id'] | 'lessons' | 'first') => void) {
   const list = tasks(found, day)
   const now = streak(found.days, day)
   const best = longest(found.days)
@@ -29,8 +29,8 @@ export function renderToday(root: HTMLElement, found: Found & { days: Set<number
     const name = new Date(d.day * 86_400_000).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
     return `<i class="${[d.done && 'done', d.today && 'now', d.later && 'later'].filter(Boolean).join(' ')}" title="${name}${d.done ? ': done' : ''}">${new Date(d.day * 86_400_000).getUTCDate()}</i>`
   }
-  // Before you have done anything there is no streak or week to show.
-  const begun = found.days.size > 0
+  // Before you have done anything there is no streak or week to show. A plan, even from downloaded games, is a start.
+  const begun = found.days.size > 0 || !!found.plan
   // One thing stands out: the game you are in, else the next step of your plan (drawn by plan/view.ts), else the first thing left.
   const next = found.planned && !found.unfinished ? -1 : list.findIndex((t) => !t.done)
   const waiting = faceOf(found.unfinished)

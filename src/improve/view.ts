@@ -6,7 +6,7 @@ import { run, sources, type Source } from './study'
 import { due, isLearned, learned, puzzles, repeats, today, type Progress, type Puzzle } from '../practice/puzzles'
 import { readProgress } from '../practice/store'
 import { mountPractice } from '../practice/view'
-import { puzzlesFor, RECENT, worstOf, type Plan, type Step } from '../plan/plan'
+import { fair, puzzlesFor, RECENT, worstOf, type Plan, type Step } from '../plan/plan'
 import { steps } from '../plan/view'
 import { Chessground } from 'chessground'
 import type { Key } from 'chessground/types'
@@ -22,6 +22,8 @@ const FEW = 5 // games, below which the picture is only a first guess
 
 // Studying carries on while you use the rest of the app, so it lives outside the screen.
 let job: AbortController | undefined
+/** Whether games are being checked now. */
+export const checking = () => !!job
 let status = ''
 let redraw = () => {}
 let reload = async () => {}
@@ -40,18 +42,24 @@ async function start(todo: Source[]) {
 }
 
 const plural = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`
-/** Chances lost, in whole wins: 100 points is a sure win turned into a sure loss. */
-const cost = (lost: number) => (lost < 95 ? `${Math.max(1, Math.round(lost))}% of a win` : `${(lost / 100).toFixed(1)} wins`)
+/** What a mistake took off your chance of winning. */
+const cost = (lost: number) => `${Math.max(1, Math.round(lost))}%`
 
 /** What to work on. While there is a plan it is the plan's, so this and the Today screen say the same. */
 function focus(games: Studied[], plan?: Plan | null) {
-  const worst = worstOf(games)
+  const worst = worstOf(games) // none, if the latest games went well
   const recent = Math.min(games.length, RECENT)
+  if (!plan && !worst)
+    return `<section class="worst">
+      <small>Lately</small>
+      <h3>Nothing to fix</h3>
+      <p>No mistake in your last ${plural(recent, 'game')} cost you much. Try stronger bots.</p>
+    </section>`
   if (!plan)
     return `<section class="worst">
       <small>Work on this first</small>
       <h3>${THEMES[worst.theme]}</h3>
-      <p>${plural(worst.count, 'time')} in ${recent < games.length ? 'your last ' : ''}${plural(recent, 'game')}, costing about ${cost(worst.lost)}.</p>
+      <p>${plural(worst.count, 'time')} in ${recent < games.length ? 'your last ' : ''}${plural(recent, 'game')}. Each one lowered your chance of winning by about ${cost(worst.lost / worst.count)}.</p>
       <p class="tip">${TIPS[worst.theme]}</p>
     </section>`
   const next = steps(plan).find((s) => !s.done)
@@ -61,7 +69,7 @@ function focus(games: Studied[], plan?: Plan | null) {
       <p>${plural(plan.count, 'time')} in the ${plural(plan.games, 'game')} your plan was made from.</p>
       <p class="tip">${TIPS[plan.theme]}</p>
       ${next ? `<p class="next"><span>Next: ${next.name}</span><button class="primary" data-step="${next.id}">${next.button}</button></p>` : '<p>This week’s plan is done. A new one comes on Monday.</p>'}
-      ${worst.theme === plan.theme ? '' : `<p class="tip">Lately this costs you more: ${THEMES[worst.theme].toLowerCase()}.${next ? ' Your plan stays the same until Monday.' : ''}</p>`}
+      ${!worst || worst.theme === plan.theme ? '' : `<p class="tip">Lately this costs you more: ${THEMES[worst.theme].toLowerCase()}.${next ? ' Your plan stays the same until Monday.' : ''}</p>`}
     </section>`
 }
 
@@ -71,11 +79,12 @@ function better(games: Studied[], plan?: Plan | null) {
   const found = changes(games)
   const title = '<h3>Are you getting better?</h3>'
   if (!found) {
-    const fair = games.filter((g) => !g.old).length
-    return `${title}<p class="quiet">Too early to tell. ${fair < NEED * 2 ? `This needs ${NEED * 2} checked games, and you have ${fair}.` : ''}</p>`
+    const checked = fair(games).length
+    return `${title}<p class="quiet">Too early to tell. ${checked < NEED * 2 ? `This needs ${NEED * 2} checked games, and you have ${checked}.` : 'Your games were too short to compare.'}</p>`
   }
   const { span, all, themes, harder } = found
   const said = { fewer: 'You make fewer mistakes than before.', more: 'You make more mistakes than before.', unclear: 'No clear change yet. The difference could be luck.' }
+  if (!all.now && !all.before) return `${title}<p><b>No costly mistakes in your last ${span * 2} checked games.</b></p>`
   // The kinds that changed, and the one you are working on.
   const shown = themes.filter((t) => t.trend !== 'unclear' || t.theme === plan?.theme)
   return `${title}
@@ -89,11 +98,11 @@ function better(games: Studied[], plan?: Plan | null) {
 const habitList = (habits: Puzzle[], progress: Progress) =>
   !habits.length ? '' : `<h3>Mistakes you repeat</h3>
     <p class="quiet">The same move, in the same position, in game after game.</p>
-    <ul class="rows habits">${habits.map((p) => {
+    <ul class="rows habits">${habits.map((p, i) => { // by number, as the names of downloaded games are not ours
       const wait = (progress[p.id]?.due ?? 0) - today()
-      return `<li><div class="small-board" data-board="${p.id}" aria-hidden="true"></div>
-        <div><b>${lineSan(p.fen, [p.uci])[0]} on move ${p.fen.split(' ')[5]}</b><p>Played in ${p.times} games, last ${p.ago ? `${plural(p.ago, 'game')} ago` : 'in your newest one'}. It costs about ${cost(p.lost)} each time.</p></div>
-        ${wait > 0 ? `<span>Practiced. Back ${wait === 1 ? 'tomorrow' : `in ${wait} days`}.</span>` : `<button data-habit="${p.id}" aria-label="Practice ${lineSan(p.fen, [p.uci])[0]} on move ${p.fen.split(' ')[5]}">Practice</button>`}</li>`
+      return `<li><div class="small-board" data-board="${i}" aria-hidden="true"></div>
+        <div><b>${lineSan(p.fen, [p.uci])[0]} on move ${p.fen.split(' ')[5]}</b><p>Played in ${p.times} games, last ${p.ago ? `${plural(p.ago, 'game')} ago` : 'in your newest one'}. It lowers your chance of winning by about ${cost(p.lost)} each time.</p></div>
+        ${wait > 0 ? `<span>Practiced. Back ${wait === 1 ? 'tomorrow' : `in ${wait} days`}.</span>` : `<button data-habit="${i}" aria-label="Practice ${lineSan(p.fen, [p.uci])[0]} on move ${p.fen.split(' ')[5]}">Practice</button>`}</li>`
     }).join('')}</ul>`
 
 /** Our own words and numbers only, so this is safe as HTML. `ready` counts the puzzles to do now. */
@@ -101,7 +110,7 @@ function report(games: Studied[], ready: (theme: Theme) => number, repeated: str
   const practice = (theme: Theme) =>
     ready(theme) ? `<button data-theme="${theme}" aria-label="Practice: ${THEMES[theme]}">Practice ${ready(theme)}</button>` : `<button data-puzzles="${puzzlesFor(theme)}" aria-label="Puzzles for: ${THEMES[theme]}">Puzzles</button>`
   const weak = weaknesses(games)
-  if (!weak.length) return '<p>These games are checked, and nothing in them cost you much. Check a few more, or play stronger bots.</p>'
+  if (!weak.length) return `<p>These games are checked, and nothing in them cost you much. Check a few more, or play stronger bots.</p>${better(games, plan)}`
   const top = weak[0].lost
   const phases = byPhase(games)
   const rated = phases.filter((p) => p.perMove !== undefined)
@@ -114,9 +123,9 @@ function report(games: Studied[], ready: (theme: Theme) => number, repeated: str
     ${repeated}
     ${better(games, plan)}
     <h3>What costs you games</h3>
-    <p class="quiet">Each mistake lowers your chance of winning. Those drops are added up here: 100% makes one whole win.</p>
+    <p class="quiet">Every mistake lowers your chance of winning. The longer the bar, the more this kind took in all.</p>
     <ul class="bars">${weak
-      .map((w) => `<li><b>${THEMES[w.theme]}</b><span>${plural(w.count, 'time')}, about ${cost(w.lost)}</span>${practice(w.theme)}<i style="--share:${(w.lost / top) * 100}%"></i></li>`)
+      .map((w) => `<li><b>${THEMES[w.theme]}</b><span>${plural(w.count, 'time')}, about ${cost(w.lost / w.count)} each</span>${practice(w.theme)}<i style="--share:${(w.lost / top) * 100}%"></i></li>`)
       .join('')}</ul>
     <h3>Where in the game</h3>
     <ul class="bars">${phases
@@ -147,6 +156,7 @@ export function mountImprove(root: HTMLElement, themed: (theme: string) => void,
   let progress: Progress = {}
   let closePractice: (() => void) | undefined
   let boards: { destroy(): void }[] = []
+  let listed: Puzzle[] = [] // the repeated mistakes on screen
   root.innerHTML = `
     <div class="page improve">
       <h2>Improve</h2>
@@ -187,7 +197,8 @@ export function mountImprove(root: HTMLElement, themed: (theme: string) => void,
       : done.length
         ? `From ${done.length} of your ${plural(all.length, 'game')}, newest first.`
         : 'Finds what your mistakes have in common. Each game takes up to half a minute, and you can keep using the app.'
-    el('report').innerHTML = done.length ? report(done, (theme) => ready(theme).length, habitList(habits(), progress), plan) : all.length ? '' : PLAY_BUTTON
+    listed = habits()
+    el('report').innerHTML = done.length ? report(done, (theme) => ready(theme).length, habitList(listed, progress), plan) : all.length ? '' : PLAY_BUTTON
     drawBoards()
     // One thing stands out: the plan's next step, while there is one.
     const busy = !!el('report').querySelector('.next')
@@ -196,15 +207,15 @@ export function mountImprove(root: HTMLElement, themed: (theme: string) => void,
     redraw()
   }
   /** Puzzles from the games still here. */
-  const mine = () => puzzles(Object.fromEntries(all.flatMap((s) => (book[s.key] ? [[s.key, book[s.key]]] : []))))
+  const mine = () => puzzles(Object.fromEntries(all.flatMap((s) => (book[s.key] ? [[s.key, book[s.key]]] : []))), progress)
   /** Those to do now, of every kind or of one. */
   const ready = (theme?: Theme) => due(mine().filter((p) => !theme || p.theme === theme), progress, today())
   /** Mistakes you repeat, but for those you have learned since. */
   const habits = () => repeats(mine()).filter((p) => !isLearned(p, progress) || progress[p.id].due <= today()).slice(0, HABITS)
   function drawBoards() {
     for (const board of boards) board.destroy()
-    boards = habits().map((p) =>
-      Chessground(el('report').querySelector<HTMLElement>(`[data-board="${p.id}"]`)!, {
+    boards = listed.map((p, i) =>
+      Chessground(el('report').querySelector<HTMLElement>(`[data-board="${i}"]`)!, {
         viewOnly: true, coordinates: false, fen: p.fen, orientation: turnOf(p.fen),
         drawable: { autoShapes: [{ orig: p.uci.slice(0, 2) as Key, dest: p.uci.slice(2, 4) as Key, brush: 'red' }] },
       }))
@@ -234,7 +245,7 @@ export function mountImprove(root: HTMLElement, themed: (theme: string) => void,
     if (step && plan) planner.open(plan, step as Step)
     if (other) themed(other)
     if (theme) practise(ready(theme as Theme))
-    if (habit) practise(habits().filter((p) => p.id === habit))
+    if (habit) practise([listed[Number(habit)]])
   })
   let inner: (() => void) | undefined
   el('check').addEventListener('click', () => loaded && void start(todo()))

@@ -1,6 +1,6 @@
 // A small plan for each week, made from what costs you the most in your own games. No DOM, no files.
 import { DRILLS, type Drill } from '../endgames/drills'
-import { weaknesses, type Studied, type Theme } from '../improve/lessons'
+import { THEMES, weaknesses, type Studied, type Theme } from '../improve/lessons'
 import { LESSONS, type Lesson } from '../lessons/lessons'
 import type { Progress } from '../practice/puzzles'
 
@@ -33,8 +33,9 @@ const TEACH: Record<Theme, string[]> = {
   missedMate: ['support', 'back-rank', 'ladder', 'opera', 'arabian', 'f7', 'smothered', 'bishops', 'sacrifice'],
   quiet: ['outposts', 'files', 'trade', 'rook-endings', 'king-pawn'],
 }
+const OTHER = 'quietMove' // puzzles, where a lesson has none of its own
 /** Puzzles that train against a weakness. */
-export const puzzlesFor = (theme: Theme) => TEACH[theme].map((id) => LESSONS.find((l) => l.id === id)?.theme).find(Boolean) ?? 'quietMove'
+export const puzzlesFor = (theme: Theme) => TEACH[theme].map((id) => LESSONS.find((l) => l.id === id)?.theme).find(Boolean) ?? OTHER
 const ENDINGS: Partial<Record<Theme, string>> = { mate: 'Checkmates', missedMate: 'Checkmates', pawn: 'Pawn endings' }
 const ENDINGS_FOR: Record<string, string> = { 'king-pawn': 'Pawn endings', 'rook-endings': 'Rook endings' } // by lesson
 
@@ -45,7 +46,8 @@ export const drillOf = (plan: Plan): Drill | undefined => DRILLS.find((d) => d.i
 
 /** The plan, if it is this week's and what it names is still in the app. */
 export const current = (plan: Plan | undefined, day: number) =>
-  plan?.week === mondayOf(day) && lessonOf(plan) && (!plan.drill || drillOf(plan)) ? plan : undefined
+  plan?.week === mondayOf(day) && Object.hasOwn(THEMES, plan.theme) && lessonOf(plan) && (!plan.drill || drillOf(plan)) &&
+  (plan.puzzles === OTHER || LESSONS.some((l) => l.theme === plan.puzzles)) ? plan : undefined
 
 /** What to work on: the costliest kind of mistake lately. `games` are newest first.
  *  A named weakness is easier to work on than "quieter mistakes", even when those cost more. */
@@ -62,9 +64,12 @@ export const left = (plan: Plan): Step[] => [
   ...(plan.drillDone || !plan.drill ? [] : ['drill' as const]),
 ]
 
+/** Games graded the way they are now. Older grades are too different to plan from. */
+export const fair = (games: Studied[]) => games.filter((g) => !g.old)
+
 /** `games` are newest first. Nothing with too few games, or no mistakes in them. */
 export function make(games: Studied[], lessons: Record<string, number>, endgames: Progress, day: number): Plan | undefined {
-  const recent = games.slice(0, RECENT)
+  const recent = fair(games).slice(0, RECENT)
   if (recent.length < NEEDED) return
   const worst = worstOf(recent)
   if (!worst) return
@@ -78,7 +83,7 @@ export function make(games: Studied[], lessons: Record<string, number>, endgames
   const drill = group.find((d) => !learned(d)) ?? (group.length ? turn(group) : undefined)
   return {
     week, theme: worst.theme, count: worst.count, games: recent.length,
-    lesson: lesson.id, puzzles: lesson.theme ?? 'quietMove', ...(drill && { drill: drill.id }), solved: [],
+    lesson: lesson.id, puzzles: lesson.theme ?? OTHER, ...(drill && { drill: drill.id }), solved: [],
   }
 }
 
