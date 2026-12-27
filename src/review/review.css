@@ -123,3 +123,9 @@ body[data-mode='Light'] :is(.review, .graph) .blunder { color: #b3141b; }
 
 /* Third pass: the move strip fades at its edges instead of cutting a move in half. */
 .strip ol { -webkit-mask-image: linear-gradient(to right, transparent, #000 14px, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(to right, transparent, #000 14px, #000 calc(100% - 22px), transparent); }
+
+/* The takeaway, before the first move. The buttons that do nothing there make room for it. */
+.report .lesson { display: flex; gap: 6px; }
+.report .lesson[hidden], .report.opening-lesson p[data-id='line'], .lesson:not([hidden]) ~ .steps :is([data-id='better'], [data-id='follow'], [data-id='retry']) { display: none; }
+.lesson button { flex: 1; font-size: 12.5px; padding: 7px 4px; }
+.report.opening-lesson .coach .bubble { max-height: none; background: var(--tint); border-color: var(--accent-line); }

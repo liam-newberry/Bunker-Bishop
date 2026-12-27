@@ -65,7 +65,7 @@ const name = (p: Piece) => (p.role === 'king' ? 'the king' : `the ${p.role} on $
 const both = ([a, b]: Piece[]) =>
   a.role === b.role ? `the ${a.role}s on ${makeSquare(a.square)} and ${makeSquare(b.square)}` : `${name(a)} and ${name(b)}`
 /** "forks the king" as "forking the king". */
-const going = (text: string) => text.replace(/^(\w+?)s\b/, '$1ing').replace(/^giveing/, 'giving').replace(/^pining/, 'pinning')
+const going = (text: string) => text.replace(/^(\w+?)s\b/, '$1ing').replace(/^giveing/, 'giving').replace(/^(pin|hit)ing/, (_, verb) => `${verb}${verb.at(-1)}ing`)
 
 /** Enemy pieces that the piece on `square` could win something from. */
 function targets(pos: Chess, square: Square): Piece[] {
