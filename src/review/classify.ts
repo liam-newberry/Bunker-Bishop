@@ -1,5 +1,6 @@
 // The labels on reviewed moves. Our own rules, on top of Lichess's win chances.
-import { normalizeMove, type Chess } from 'chessops/chess'
+import { Chess, normalizeMove } from 'chessops/chess'
+import { parseFen } from 'chessops/fen'
 import { SquareSet } from 'chessops/squareSet'
 import { parseUci } from 'chessops/util'
 import type { Color, NormalMove, Role, Square } from 'chessops/types'
@@ -184,6 +185,11 @@ export function choices(pos: Chess): number {
   const last = SquareSet.backranks()
   return [...pos.allDests()].reduce((n, [from, dests]) => n + dests.size() + (pos.board.pawn.has(from) ? 3 * dests.intersect(last).size() : 0), 0)
 }
+
+/** What a move is shown as: its grade, or "forced" when there was nothing else to play. */
+export type Label = MoveClass | 'forced'
+export const labelOf = (cls: MoveClass, fenBefore: string): Label =>
+  cls === 'best' && choices(Chess.fromSetup(parseFen(fenBefore).unwrap()).unwrap()) === 1 ? 'forced' : cls
 
 /** Hardly a choice: in check with only a few legal moves. */
 function forced(pos: Chess): boolean {

@@ -6,6 +6,7 @@ import 'chessground/assets/chessground.base.css'
 import 'chessground/assets/chessground.brown.css'
 import 'chessground/assets/chessground.cburnett.css'
 import type { GameRecord, MoveClass, ReviewedMove } from '../types'
+import { labelOf, type Label } from './classify'
 import { barText } from './score'
 import { winPercent, type Evidenced } from './analyse'
 import { Chess, normalizeMove } from 'chessops/chess'
@@ -39,7 +40,7 @@ import './review.css'
 
 /** The moves worth stopping at. */
 const KEY: MoveClass[] = ['brilliant', 'great', 'mistake', 'miss', 'blunder']
-const OTHERS: MoveClass[] = ['best', 'excellent', 'good', 'book', 'inaccuracy']
+const OTHERS: Label[] = ['best', 'excellent', 'good', 'book', 'forced', 'inaccuracy']
 
 /** Draws the review into `root`. Call the returned function before removing it. */
 export function mountReview(
@@ -466,7 +467,7 @@ export function mountReview(
       ...(next ? [{ orig: square(next, 0), dest: square(next, 2), brush: 'green' }] : []),
       // The grade sits on the corner of the square the piece landed on.
       ...(move
-        ? [{ orig: square(move.uci, 2), customSvg: { html: `<g transform="translate(60 0) scale(0.4)">${iconShapes(results[current].cls)}</g>` } }]
+        ? [{ orig: square(move.uci, 2), customSvg: { html: `<g transform="translate(60 0) scale(0.4)">${iconShapes(labelOf(results[current].cls, move.fenBefore))}</g>` } }]
         : []),
     ])
     // Before the first move White is a touch ahead (about +0.2).
@@ -488,7 +489,7 @@ export function mountReview(
     else {
       const { cls } = results[current]
       const hint = best && best !== move.uci && cls !== 'book' ? `. Best was ${lineSan(positions[current], [best])[0] ?? best}` : ''
-      el('status').textContent = `${move.san}: ${cls}${hint}`
+      el('status').textContent = `${move.san}: ${labelOf(cls, move.fenBefore)}${hint}`
     }
     el('moves').querySelectorAll('button').forEach((b, n) => {
       b.setAttribute('aria-current', String(n === current))
@@ -598,8 +599,8 @@ export function mountReview(
     }
     const opening = reviewed.map((m) => m.opening).filter(Boolean).pop()
     el('opening').textContent = opening ?? ''
-    const count = (cls: MoveClass, parity: number) =>
-      reviewed.filter((m, i) => m.cls === cls && i % 2 === parity).length
+    const labels = reviewed.map((m, i) => labelOf(m.cls, game.moves[i].fenBefore))
+    const count = (cls: Label, parity: number) => labels.filter((l, i) => l === cls && i % 2 === parity).length
     // Our icons and fixed words only, plus notes made from numbers.
     const phaseRows = (whiteParity: number) => {
       const w = phaseGrades(reviewed, game, 'white', whiteParity)
@@ -616,7 +617,7 @@ export function mountReview(
     const boxes = (label: string, w: unknown, b: unknown, id = '') =>
       `<tr class="boxes"${id}><td><b>${w}</b></td><th>${label}</th><td><b>${b}</b></td></tr>`
     // Our icons, class names and numbers only, so this is safe as HTML.
-    const row = (cls: MoveClass) => {
+    const row = (cls: Label) => {
       const cell = (parity: number) => {
         const n = count(cls, parity)
         return `<td class="${n ? cls : 'none'}">${n}</td>`
@@ -638,15 +639,15 @@ export function mountReview(
     ;(el('auto') as HTMLButtonElement).disabled = !reviewed.length
 
     el('moves').replaceChildren(
-      ...reviewed.map((m, i) => {
+      ...reviewed.map((_, i) => {
         const item = document.createElement('li')
         const [number] = numbered(i).split(/(?<=[.…])/)
         if (i === 0 || number.endsWith('.')) item.append(number)
         const button = document.createElement('button')
         button.append(`${game.moves[i].san} `) // as text: SAN can come from a file
-        button.insertAdjacentHTML('beforeend', icon(m.cls))
-        button.setAttribute('aria-label', `${game.moves[i].san}, ${m.cls}`)
-        button.className = m.cls
+        button.insertAdjacentHTML('beforeend', icon(labels[i]))
+        button.setAttribute('aria-label', `${game.moves[i].san}, ${labels[i]}`)
+        button.className = labels[i]
         button.addEventListener('click', () => show(i))
         item.append(button)
         return item
