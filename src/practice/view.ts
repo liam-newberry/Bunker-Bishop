@@ -78,7 +78,8 @@ export function mountPractice(root: HTMLElement, list: Puzzle[], done: () => voi
     el('count').textContent = `${at + 1} of ${round.length}`
     el('ask').textContent = `${side === 'white' ? 'White' : 'Black'} to move`
     // textContent: names come from downloaded games.
-    el('about').textContent = `Against ${p.against} you played ${lineSan(p.fen, [p.uci])[0]} here. Find something better.`
+    const san = lineSan(p.fen, [p.uci])[0]
+    el('about').textContent = `${p.times > 1 ? `You played ${san} here in ${p.times} games.` : `Against ${p.against} you played ${san} here.`} Find something better.`
     verdict('')
     el('next').hidden = true
     for (const id of ['hint', 'answer']) el<HTMLButtonElement>(id).disabled = false
@@ -157,7 +158,7 @@ export function mountPractice(root: HTMLElement, list: Puzzle[], done: () => voi
     const left = list.length - round.length
     el('count').textContent = ''
     el('ask').textContent = `${solved} of ${round.length} solved without help`
-    el('about').textContent = `The others come back tomorrow, and solved ones later, to check they stuck.${left ? ` ${left} more ready now.` : ''}`
+    el('about').textContent = round.length === 1 ? `It comes back ${solved ? 'later, to check it stuck' : 'tomorrow'}.` : `The others come back tomorrow, and solved ones later, to check they stuck.${left ? ` ${left} more ready now.` : ''}`
     verdict('')
     el('next').hidden = true
     root.querySelector<HTMLElement>('.tools')!.hidden = true
