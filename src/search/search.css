@@ -1,0 +1,11 @@
+dialog.search { width: min(560px, calc(100vw - 32px)); margin-top: min(16vh, 130px); padding: 0; overflow: hidden; }
+body:not([data-effects='Off']) dialog.search[open], body:not([data-effects='Off']) dialog.search[open]::backdrop { animation: none; }
+.search input[type='text'] { width: 100%; box-sizing: border-box; padding: 17px 20px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; color: var(--text); font-size: 17px; outline: none; box-shadow: none; }
+.search input::placeholder { color: var(--muted); }
+.search ul { list-style: none; margin: 0; padding: 7px; max-height: min(396px, 60vh); overflow: auto; }
+.search ul:empty { display: none; }
+.search li { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 11px 13px; border-radius: 9px; font-weight: 550; cursor: pointer; }
+.search li small { flex: none; color: var(--muted); font-weight: 500; }
+.search li[aria-selected='true'] { background: var(--hover); }
+.search p { margin: 0; padding: 18px 20px; color: var(--muted); }
+.search p:empty { display: none; }
