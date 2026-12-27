@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { fromUci } from '../review/fixtures'
 import type { Evaluation } from '../review/engine'
 import type { GameRecord, MoveClass, ReviewedMove } from '../types'
-import { known, byPhase, clockTrouble, mine, study, themeOf, weaknesses, type Studied } from './lessons'
+import { known, byPhase, changes, clockTrouble, mine, study, themeOf, weaknesses, type Studied } from './lessons'
 
 const move = (cls: MoveClass, winDrop = 0): ReviewedMove => ({ cls, winDrop, accuracy: 90, cpWhite: 0, bestUci: 'e4d5' })
 // 1. e4 d5 2. Qg4 Bxg4: White gives the queen away.
@@ -83,5 +83,43 @@ describe('many games', () => {
   it('speaks of the clock only with enough to go on', () => {
     expect(clockTrouble([one({ low: [5, 3], calm: [100, 5] })])).toBeUndefined()
     expect(clockTrouble([one({ low: [20, 8], calm: [100, 5] })])).toEqual({ low: 0.4, calm: 0.05, moves: 20 })
+  })
+  describe('compared with the ones before', () => {
+    const span = (count: number, theme: 'fork' | 'loose' = 'fork', over: Partial<Studied> = {}) => // 20 games of 40 moves, with this many mistakes
+      Array.from({ length: 20 }, (_, i) => one({ moves: { opening: [10, 0], middlegame: [20, 0], endgame: [10, 0] }, lessons: Array.from({ length: Math.floor(count / 20) + (i < count % 20 ? 1 : 0) }, () => lesson(theme, 20)), ...over }))
+    it('says nothing until there are 20 on each side, all graded the same way', () => {
+      expect(changes([])).toBeUndefined()
+      expect(changes([...span(20), ...span(60).slice(1)])).toBeUndefined()
+      expect(changes([...span(20), ...span(60, 'fork', { old: true })])).toBeUndefined()
+      expect(changes([...span(20), ...span(60)])).toBeDefined()
+    })
+    it('tells a change from luck, both ways', () => {
+      expect(changes([...span(20), ...span(60)])!.all).toEqual({ now: 2.5, before: 7.5, trend: 'fewer' })
+      expect(changes([...span(60), ...span(20)])!.all.trend).toBe('more')
+      expect(changes([...span(40), ...span(48)])!.all.trend).toBe('unclear')
+      expect(changes([...span(0), ...span(0)])).toMatchObject({ all: { now: 0, before: 0, trend: 'unclear' }, themes: [] })
+      expect(changes([...span(0), ...span(3)])!.all.trend).toBe('unclear') // too few to mean much
+    })
+    it('is not fooled by a few messy games', () => {
+      const messy = span(0).map((g, i) => (i < 2 ? { ...g, lessons: Array.from({ length: 12 }, () => lesson('fork', 20)) } : g))
+      expect(changes([...span(8), ...messy])!.all).toMatchObject({ now: 1, before: 3, trend: 'unclear' })
+    })
+    it('goes by moves, not games, and by the newest 100', () => {
+      const short = span(20).map((g) => ({ ...g, moves: { opening: [10, 0], middlegame: [0, 0], endgame: [0, 0] } }) as Studied)
+      expect(changes([...short, ...span(20)])!.all.trend).toBe('more') // as many mistakes in a quarter of the moves
+      const fifty = (count: number) => [...span(count), ...span(count), ...span(count).slice(10)]
+      expect(changes([...fifty(40), ...fifty(40), ...span(400)])).toMatchObject({ span: 50, all: { trend: 'unclear' } })
+      expect(changes([...span(20), ...span(60), ...span(60).slice(19)])!.span).toBe(20)
+    })
+    it('looks at each kind of mistake by itself', () => {
+      expect(changes([...span(10, 'fork'), ...span(50, 'loose')])!.themes).toEqual([
+        { theme: 'loose', now: 0, before: 6.25, trend: 'fewer' }, { theme: 'fork', now: 1.25, before: 0, trend: 'more' },
+      ])
+    })
+    it('notices stronger opponents, if most have a rating', () => {
+      const against = (name: string) => span(20, 'fork', { against: name })
+      expect(changes([...against('Bot Rosie (1500)'), ...against('Bot (1200)')])!.harder).toBe(300)
+      expect(changes([...against('Ann'), ...against('Bot (1200)')])!.harder).toBe(0)
+    })
   })
 })

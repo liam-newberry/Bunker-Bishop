@@ -1,6 +1,6 @@
 // The Improve screen: what costs you games, and the button that finds out.
 import { PLAY_BUTTON } from '../screens'
-import { known, byPhase, clockTrouble, THEMES, TIPS, turnOf, weaknesses, type Studied, type Theme } from './lessons'
+import { known, byPhase, changes, clockTrouble, NEED, THEMES, TIPS, turnOf, weaknesses, type Studied, type Theme } from './lessons'
 import { readBook, type Book } from './store'
 import { run, sources, type Source } from './study'
 import { due, isLearned, learned, puzzles, repeats, today, type Progress, type Puzzle } from '../practice/puzzles'
@@ -65,6 +65,26 @@ function focus(games: Studied[], plan?: Plan | null) {
     </section>`
 }
 
+const HARDER = 150 // rating points, for a word about it
+/** Whether you make fewer mistakes than you did. */
+function better(games: Studied[], plan?: Plan | null) {
+  const found = changes(games)
+  const title = '<h3>Are you getting better?</h3>'
+  if (!found) {
+    const fair = games.filter((g) => !g.old).length
+    return `${title}<p class="quiet">Too early to tell. ${fair < NEED * 2 ? `This needs ${NEED * 2} checked games, and you have ${fair}.` : ''}</p>`
+  }
+  const { span, all, themes, harder } = found
+  const said = { fewer: 'You make fewer mistakes than before.', more: 'You make more mistakes than before.', unclear: 'No clear change yet. The difference could be luck.' }
+  // The kinds that changed, and the one you are working on.
+  const shown = themes.filter((t) => t.trend !== 'unclear' || t.theme === plan?.theme)
+  return `${title}
+    <p><b>${said[all.trend]}</b></p>
+    <p class="quiet">In every 100 moves: ${all.now.toFixed(1)} mistakes in your last ${span} checked games, ${all.before.toFixed(1)} in the ${span} before.${
+      Math.abs(harder) >= HARDER ? ` Your opponents were about ${Math.abs(Math.round(harder / 10) * 10)} points ${harder > 0 ? 'stronger, which makes mistakes more likely' : 'weaker, which makes mistakes less likely'}.` : ''}</p>
+    ${shown.length ? `<ul class="changes">${shown.map((t) => `<li><b>${THEMES[t.theme]}</b><span>${t.before.toFixed(1)} before, ${t.now.toFixed(1)} now</span><em class="${t.trend}">${{ fewer: 'Fewer', more: 'More', unclear: 'Not clear yet' }[t.trend]}</em></li>`).join('')}</ul>` : ''}`
+}
+
 /** The mistakes you repeat. `drawBoards` puts the positions in. */
 const habitList = (habits: Puzzle[], progress: Progress) =>
   !habits.length ? '' : `<h3>Mistakes you repeat</h3>
@@ -92,6 +112,7 @@ function report(games: Studied[], ready: (theme: Theme) => number, repeated: str
     ${focus(games, plan)}
     ${games.length < FEW ? '<p class="quiet">This is a first guess. Check more games for a clearer picture.</p>' : ''}
     ${repeated}
+    ${better(games, plan)}
     <h3>What costs you games</h3>
     <p class="quiet">Each mistake lowers your chance of winning. Those drops are added up here: 100% makes one whole win.</p>
     <ul class="bars">${weak

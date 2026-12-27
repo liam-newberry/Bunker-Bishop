@@ -22,3 +22,12 @@
 .improve .habits p, .improve .habits span { color: var(--muted); font-size: 13px; }
 .improve .small-board { flex: none; width: 112px; height: 112px; border-radius: 6px; overflow: hidden; }
 .improve .habits span { flex: none; max-width: 84px; text-align: right; }
+.improve .changes { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.improve .changes li { display: flex; align-items: baseline; gap: 12px; padding: 0; background: none; border: 0; }
+.improve .changes b { flex: 1; }
+.improve .changes span { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.improve .changes em { min-width: 96px; font-style: normal; font-weight: 600; font-size: 13px; text-align: right; }
+.improve .changes .fewer { color: #4caf50; }
+[data-mode='Light'] .improve .changes .fewer { color: #2e7d32; }
+.improve .changes .more { color: var(--error); }
+.improve .changes .unclear { color: var(--muted); }
