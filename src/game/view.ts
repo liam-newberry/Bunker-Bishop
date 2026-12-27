@@ -98,7 +98,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
       <div class="panel">
         <p class="status" data-id="status" role="status">Loading bot…</p>
         <form class="card" data-id="setup">
-          <fieldset class="chips mode" aria-label="Kind of game">${chips('mode', ['Casual', 'Bots', ...(deps.rated ? ['Rated'] : [])], 'Casual')}</fieldset>
+          <fieldset class="chips seg mode" aria-label="Kind of game">${chips('mode', ['Casual', 'Bots', ...(deps.rated ? ['Rated'] : [])], 'Casual')}</fieldset>
           <div class="summary"><p><b data-id="setup-title"></b><span data-id="setup-details"></span></p><button type="button" data-id="change-setup" aria-expanded="false">Change</button></div>
           <small class="about" data-id="rated-note" hidden>A rated game against a bot, on this device only. Starting another before you finish counts as a loss.</small>
           <button class="primary">Play</button>
@@ -115,7 +115,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
             <div class="about-bot" data-id="cast-about"></div>
             <small data-id="star-total"></small>
           </div>
-          <fieldset class="chips"><legend>You play</legend>${chips('color', ['White', 'Random', 'Black'], 'Random')}</fieldset>
+          <fieldset class="chips seg"><legend>You play</legend>${chips('color', ['White', 'Random', 'Black'], 'Random')}</fieldset>
           <label class="rating">Bot rating <output data-id="elo">1500</output>
             <input type="range" name="elo" min="600" max="2600" step="100" value="1500" />
           </label>

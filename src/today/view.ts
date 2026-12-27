@@ -48,9 +48,9 @@ export function renderToday(root: HTMLElement, found: Found & { days: Set<number
           <small>Longest: ${best} ${best === 1 ? 'day' : 'days'}</small></div>
         <div class="month" role="img" aria-label="${calendar(found.days, day).filter((d) => d.done).length} active days in the last five weeks">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d) => `<em>${d}</em>`).join('')}${calendar(found.days, day).map(cell).join('')}</div>
       </section>`}
-      ${next < 0 ? '' : `<ul class="tasks now">${item(list[next])}</ul>`}
+      ${next < 0 ? '' : `<ul class="rows tasks now">${item(list[next])}</ul>`}
       ${found.planned ? '<h3 class="also">Also today</h3>' : ''}
-      <ul class="tasks rest">${list.filter((_, i) => i !== next && (begun || i)).map(item).join('')}</ul>
+      <ul class="rows tasks rest">${list.filter((_, i) => i !== next && (begun || i)).map(item).join('')}</ul>
       ${!begun ? '' : `<h3>This week</h3>
       <div class="tiles week">${tile('Games', games.length)}${tile('Won', games.filter((g) => outcome(g) === 'win').length)}${tile('Rated puzzles', tries.length)}${tile('Solved', tries.filter((t) => t.score).length)}</div>`}
     </div>`

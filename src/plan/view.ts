@@ -34,8 +34,8 @@ export function renderPlan(page: HTMLElement, plan: Plan | undefined, checked: n
     const row = (s: (typeof all)[number], main = false) => `<li${s.done ? ' class="done"' : ''}><span class="mark">${drawing(s.done ? TICK : ICON[s.id])}</span><div><b>${s.name}</b><p>${s.about}</p></div><button data-step="${s.id}"${main ? ' class="primary"' : ''}>${s.button}</button></li>`
     section.innerHTML = `<h3>Your plan this week</h3>
       <p class="goal"><span>You are working on: <b>${THEMES[plan.theme].toLowerCase()}</b>.</span> <button data-step="improve">See why</button></p>
-      ${next ? `<ul class="tasks">${row(next, first)}</ul>` : '<p class="quiet">All done. A new plan comes on Monday.</p>'}
-      <details><summary>${all.filter((s) => s.done).length} of ${all.length} steps done. See all</summary><ul class="tasks">${all.map((s) => row(s)).join('')}</ul></details>`
+      ${next ? `<ul class="rows tasks">${row(next, first)}</ul>` : '<p class="quiet">All done. A new plan comes on Monday.</p>'}
+      <details><summary>${all.filter((s) => s.done).length} of ${all.length} steps done. See all</summary><ul class="rows tasks">${all.map((s) => row(s)).join('')}</ul></details>`
   } else
     section.innerHTML = `<h3>Your plan this week</h3><p class="quiet"><b>${checked} of ${NEEDED} games checked.</b> After ${NEEDED}, a plan made from your own mistakes appears here.${more ? '' : ' Play with the coach off for this: hints would hide your mistakes.'}</p>${more ? '<button class="check-games" data-step="improve">Check my games</button>' : ''}`
   section.addEventListener('click', (event) => {
