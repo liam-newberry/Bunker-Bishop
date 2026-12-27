@@ -118,8 +118,9 @@ export function mountUpdates(root: HTMLElement, playing: () => boolean) {
       const wait = !!update && playing() // a restart would interrupt the game
       say(!update ? `You have the newest version, ${version}.` : `Version ${update.version} is ready.${wait ? ' Finish your game first.' : ''}`)
       if (update && !wait && card.isConnected) offer()
-    } catch {
-      say('Could not check. Are you online?')
+    } catch (error) {
+      // The updater's words for when GitHub has nothing at the address, or did not answer properly.
+      say(/valid release/i.test(why(error)) ? 'GitHub has no update information right now. Try again later.' : 'Could not check. Are you online?')
     }
     look.disabled = false
   })

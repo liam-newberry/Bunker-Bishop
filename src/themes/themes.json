@@ -67,6 +67,42 @@
       "color": "#167572",
       "shade": "#0D514F",
       "text": "#FFFFFF"
+    },
+    {
+      "name": "Ruby",
+      "color": "#C2344D",
+      "shade": "#8E2135",
+      "text": "#FFFFFF"
+    },
+    {
+      "name": "Blossom",
+      "color": "#F29BBB",
+      "shade": "#B85A80",
+      "text": "#33131F"
+    },
+    {
+      "name": "Skylight",
+      "color": "#74BDF4",
+      "shade": "#2F7DB8",
+      "text": "#0C2233"
+    },
+    {
+      "name": "Mint",
+      "color": "#74D6A6",
+      "shade": "#2E8F62",
+      "text": "#0B2A1C"
+    },
+    {
+      "name": "Silver",
+      "color": "#C8D0D6",
+      "shade": "#7C8890",
+      "text": "#1B2125"
+    },
+    {
+      "name": "Copper",
+      "color": "#A9572E",
+      "shade": "#7A3B1B",
+      "text": "#FFFFFF"
     }
   ],
   "light": {
