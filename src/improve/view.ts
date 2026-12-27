@@ -6,7 +6,8 @@ import { run, sources, type Source } from './study'
 import { due, learned, puzzles, today, type Progress } from '../practice/puzzles'
 import { readProgress } from '../practice/store'
 import { mountPractice } from '../practice/view'
-import { puzzlesFor } from '../plan/plan'
+import { puzzlesFor, RECENT, worstOf, type Plan, type Step } from '../plan/plan'
+import { steps } from '../plan/view'
 import './improve.css'
 
 const BATCH = 10
@@ -35,14 +36,34 @@ const plural = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`
 /** Chances lost, in whole wins: 100 points is a sure win turned into a sure loss. */
 const cost = (lost: number) => (lost < 95 ? `${Math.max(1, Math.round(lost))}% of a win` : `${(lost / 100).toFixed(1)} wins`)
 
+/** What to work on. While there is a plan it is the plan's, so this and the Today screen say the same. */
+function focus(games: Studied[], plan?: Plan | null) {
+  const worst = worstOf(games)
+  const recent = Math.min(games.length, RECENT)
+  if (!plan)
+    return `<section class="worst">
+      <small>Work on this first</small>
+      <h3>${THEMES[worst.theme]}</h3>
+      <p>${plural(worst.count, 'time')} in ${recent < games.length ? 'your last ' : ''}${plural(recent, 'game')}, costing about ${cost(worst.lost)}.</p>
+      <p class="tip">${TIPS[worst.theme]}</p>
+    </section>`
+  const next = steps(plan).find((s) => !s.done)
+  return `<section class="worst">
+      <small>What you are working on this week</small>
+      <h3>${THEMES[plan.theme]}</h3>
+      <p>${plural(plan.count, 'time')} in the ${plural(plan.games, 'game')} your plan was made from.</p>
+      <p class="tip">${TIPS[plan.theme]}</p>
+      ${next ? `<p class="next"><span>Next: ${next.name}</span><button class="primary" data-step="${next.id}">${next.button}</button></p>` : '<p>This week’s plan is done. A new one comes on Monday.</p>'}
+      ${worst.theme === plan.theme ? '' : `<p class="tip">Lately this costs you more: ${THEMES[worst.theme].toLowerCase()}.${next ? ' Your plan stays the same until Monday.' : ''}</p>`}
+    </section>`
+}
+
 /** Our own words and numbers only, so this is safe as HTML. `ready` counts the puzzles to do now. */
-function report(games: Studied[], ready: (theme: Theme) => number): string {
+function report(games: Studied[], ready: (theme: Theme) => number, plan?: Plan | null): string {
   const practice = (theme: Theme) =>
     ready(theme) ? `<button data-theme="${theme}" aria-label="Practice: ${THEMES[theme]}">Practice ${ready(theme)}</button>` : `<button data-puzzles="${puzzlesFor(theme)}" aria-label="Puzzles for: ${THEMES[theme]}">Puzzles</button>`
   const weak = weaknesses(games)
   if (!weak.length) return '<p>These games are checked, and nothing in them cost you much. Check a few more, or play stronger bots.</p>'
-  // A named weakness is easier to work on than "quieter mistakes", even when those cost more.
-  const worst = weak.find((w) => w.theme !== 'quiet') ?? weak[0]
   const top = weak[0].lost
   const phases = byPhase(games)
   const rated = phases.filter((p) => p.perMove !== undefined)
@@ -50,12 +71,7 @@ function report(games: Studied[], ready: (theme: Theme) => number): string {
   const clock = clockTrouble(games)
   const most = Math.max(...rated.map((p) => p.perMove!), 0.01)
   return `
-    <section class="worst">
-      <small>Work on this first</small>
-      <h3>${THEMES[worst.theme]}</h3>
-      <p>${plural(worst.count, 'time')} in ${plural(games.length, 'game')}, costing about ${cost(worst.lost)}.</p>
-      <p class="tip">${TIPS[worst.theme]}</p>
-    </section>
+    ${focus(games, plan)}
     ${games.length < FEW ? '<p class="quiet">This is a first guess. Check more games for a clearer picture.</p>' : ''}
     <h3>What costs you games</h3>
     <p class="quiet">Each mistake lowers your chance of winning. Those drops are added up here: 100% makes one whole win.</p>
@@ -78,8 +94,12 @@ function report(games: Studied[], ready: (theme: Theme) => number): string {
 const percent = (share: number) => `${Math.round(share * 100)}%`
 const label = (phase: string) => phase[0].toUpperCase() + phase.slice(1)
 
+/** This week's plan, made if there is none yet, and how to open a step of it. */
+interface Planner { of(studied: Studied[]): Promise<Plan | undefined | null>; open(plan: Plan, step: Step): void }
+
 /** `themed` opens puzzles of a theme, for when none of your own are ready. */
-export function mountImprove(root: HTMLElement, themed: (theme: string) => void): () => void {
+export function mountImprove(root: HTMLElement, themed: (theme: string) => void, planner: Planner): () => void {
+  let plan: Plan | undefined | null
   let left = false
   let all: Source[] = []
   let book: Book = {}
@@ -119,12 +139,17 @@ export function mountImprove(root: HTMLElement, themed: (theme: string) => void)
     book = known(all, kept)
     loaded = true
     const done = all.flatMap((s) => (book[s.key] ? [book[s.key]] : []))
+    plan = await planner.of(job ? [] : done) // not made from half the games while the rest are being checked
+    if (left || closePractice) return
     el('about').textContent = !all.length
-      ? 'Play the bot, or add your username in My games, Online games. Then come back to see what costs you the most.'
+      ? 'Play the bot with the coach off, or add your username in My games, Online games. Then come back to see what costs you the most. Games with the coach don’t count, as hints would hide your mistakes.'
       : done.length
         ? `From ${done.length} of your ${plural(all.length, 'game')}, newest first.`
         : 'Finds what your mistakes have in common. Each game takes up to half a minute, and you can keep using the app.'
-    el('report').innerHTML = done.length ? report(done, (theme) => ready(theme).length) : all.length ? '' : PLAY_BUTTON
+    el('report').innerHTML = done.length ? report(done, (theme) => ready(theme).length, plan) : all.length ? '' : PLAY_BUTTON
+    // One thing stands out: the plan's next step, while there is one.
+    const busy = !!el('report').querySelector('.next')
+    for (const button of [el('check'), el('practise').querySelector('button')!]) button.classList.toggle('primary', !busy)
     drawPractice()
     redraw()
   }
@@ -147,12 +172,13 @@ export function mountImprove(root: HTMLElement, themed: (theme: string) => void)
     closePractice = mountPractice(root, list, () => {
       closePractice?.()
       left = true
-      inner = mountImprove(root, themed)
+      inner = mountImprove(root, themed, planner)
     })
   }
   el('practise').querySelector('button')!.addEventListener('click', () => practise())
   el('report').addEventListener('click', (event) => {
-    const { theme, puzzles: other } = (event.target as HTMLElement).dataset
+    const { theme, puzzles: other, step } = (event.target as HTMLElement).dataset
+    if (step && plan) planner.open(plan, step as Step)
     if (other) themed(other)
     if (theme) practise(theme as Theme)
   })

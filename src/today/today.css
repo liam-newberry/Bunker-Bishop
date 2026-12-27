@@ -27,3 +27,5 @@
 .today .plan details[open] summary { margin-bottom: 7px; }
 .today .plan .check-games { justify-self: start; }
 .today .plan { display: grid; gap: 9px; }
+.today .plan .goal { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; }
+.today .plan .goal button { flex: none; padding: 3px 10px; font-size: 12px; }

@@ -5,6 +5,8 @@
 .improve .worst h3 { margin: 2px 0 6px; font-size: 20px; }
 .improve .worst p { margin: 0; }
 .improve .worst .tip { margin-top: 8px; color: var(--muted); }
+.improve .worst .next { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; font-weight: 600; }
+.improve .worst .next button { flex: none; padding: 8px 14px; font-size: inherit; }
 .improve .bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
 .improve .bars li { display: grid; grid-template-columns: 1fr auto auto; gap: 5px 12px; align-items: baseline; padding: 0; background: none; border: 0; }
 .improve .bars span { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }

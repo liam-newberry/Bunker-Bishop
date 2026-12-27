@@ -29,7 +29,7 @@ import { createRated } from './rated/rated'
 import { readLedger, writeLedger } from './rated/store'
 import { due, puzzles, today } from './practice/puzzles'
 import { readProgress } from './practice/store'
-import { known } from './improve/lessons'
+import { known, type Studied } from './improve/lessons'
 import { restudy, sources } from './improve/study'
 import { readBook } from './improve/store'
 import { LINES, state as lineState } from './openings/lines'
@@ -43,7 +43,7 @@ import { renderTournament } from './tournament/view'
 import { jsonFile } from './jsonFile'
 import { endgamesFile, mountEndgames } from './endgames/view'
 import { lessonsFile, mountLessons } from './lessons/view'
-import { make } from './plan/plan'
+import { left, make, type Plan, type Step } from './plan/plan'
 import { weekPlan } from './plan/store'
 import { renderPlan } from './plan/view'
 import { mountOpenings, openingsFile } from './openings/view'
@@ -442,15 +442,14 @@ async function daily() {
   const checked = known(mine, book)
   const studied = mine.flatMap(({ key }) => checked[key] ?? []) // newest first
   // If what you have done can't be read, no plan is made now, so that a poor one isn't kept all week.
-  const plan = await Promise.all([lessonsFile.read(), endgamesFile.read()])
-    .then(([taught, drilled]) => weekPlan(() => make(studied, taught ?? {}, drilled ?? {}, day)))
-    .catch((error) => (say(`Could not open your plan: ${error instanceof Error ? error.message : error}`), null))
+  const plan = await planFrom(studied)
   if (here !== screen) return
   const mistakes = puzzles(checked)
   const states = [...LINES, ...ownLines(own ?? [])].map((line) => lineState(line, lines ?? {}, day))
   renderToday(
     other,
     {
+      planned: !!plan && left(plan).length > 0,
       games: finished, playedToday: getPref('played') === String(day), unfinished: rival, days, tries: solved?.tries ?? [],
       dailyDone: solved?.daily?.day === day,
       mistakes: { due: due(mistakes, went, day).length, all: mistakes.length, checked: studied.length },
@@ -464,13 +463,19 @@ async function daily() {
     },
   )
   if (plan === null || !days.size) return
-  renderPlan(other, plan, studied.length, (step) => {
-    say('')
-    if (step === 'check') el('improve').click()
-    else if (step === 'lesson') lessons(plan!.lesson)
-    else if (step === 'drill') endgames(plan!.drill)
-    else practiceTheme(plan!.puzzles)
-  })
+  renderPlan(other, plan, studied.length, mine.length > studied.length, !rival, (step) => (step === 'improve' ? el('improve').click() : takeStep(plan!, step)))
+}
+/** This week's plan, made now if there is none. Null if it could not be opened. `studied` are your checked games, newest first.
+ *  If what you have done can't be read, none is made, so that a poor one isn't kept all week. */
+const planFrom = (studied: Studied[]) =>
+  Promise.all([lessonsFile.read(), endgamesFile.read()])
+    .then(([taught, drilled]) => weekPlan(() => make(studied, taught ?? {}, drilled ?? {}, today())))
+    .catch((error) => (say(`Could not open your plan: ${error instanceof Error ? error.message : error}`), null))
+function takeStep(plan: Plan, step: Step) {
+  say('')
+  if (step === 'lesson') lessons(plan.lesson)
+  else if (step === 'drill') endgames(plan.drill)
+  else practiceTheme(plan.puzzles)
 }
 function firstGame() {
   el('play').click()
@@ -577,7 +582,7 @@ el('improve').addEventListener('click', () => {
   say('')
   show('other')
   mark('improve')
-  leave = mountImprove(other, practiceTheme)
+  leave = mountImprove(other, practiceTheme, { of: planFrom, open: takeStep })
 })
 
 const keep = (game: GameRecord) => attempt('Could not save the game', () => saveGame(game, () => Promise.all([ledgers.linked(), events.linked()])))
