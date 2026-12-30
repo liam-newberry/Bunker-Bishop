@@ -12,6 +12,7 @@
 | Puzzles (`public/puzzles.csv`, and positions in `src/lessons/lessons.ts`), chosen from the Lichess puzzle database, 2026-12-01 | CC0 | https://database.lichess.org/#puzzles |
 | Chess piece pictures ("cburnett", shipped inside chessground), by Colin M.L. Burnett | GPL-2.0-or-later (also offered under BSD and GFDL) | https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces |
 | Review file names (`reviewName` in `src/review/store.ts`), adapted from cyrb53 by bryc | Public domain | https://github.com/bryc/code |
+| Where the middle game and endgame begin (`phasesOf` in `src/review/phases.ts`), adapted from `Divider.scala` in scalachess, Copyright (c) 2012-2014 Thibault Duplessis | MIT | https://github.com/lichess-org/scalachess |
 | Gradle wrapper 9.9.2 (`src-tauri/gen/android/gradlew`, `gradlew.bat` and `gradle/wrapper/`), only for building the Android app | Apache-2.0 | https://github.com/gradle/gradle |
 | Tauri | MIT or Apache-2.0 | https://github.com/tauri-apps/tauri |
 

@@ -1,4 +1,5 @@
 // Downloads public games from chess.com and Lichess, a month at a time. No DOM, no files.
+import { lostOnTime, markTimeout } from '../pgn/ending'
 import { fromPgn } from '../pgn/pgn'
 import type { GameRecord } from '../types'
 
@@ -176,7 +177,7 @@ export function toRecord(online: OnlineGame, user: string): GameRecord {
   const game = fromPgn(online.pgn)
   const { baseMs, incrementMs } = game.timeControl
   const side = playedBy(online, user) // neither, if the name was changed since
-  return {
+  const record: GameRecord = {
     ...game,
     white: side === 'white' ? 'You' : rated(game.white, online.whiteElo),
     black: side === 'black' ? 'You' : rated(game.black, online.blackElo),
@@ -188,4 +189,6 @@ export function toRecord(online: OnlineGame, user: string): GameRecord {
       elapsedMs: baseMs && move.clockMs ? Math.max(0, (game.moves[i - 2]?.clockMs ?? baseMs) + (i > 1 ? incrementMs : 0) - move.clockMs) : 0,
     })),
   }
+  if (lostOnTime(game)) markTimeout(record)
+  return record
 }

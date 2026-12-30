@@ -1,81 +1,171 @@
 // A grade for each part of a game, worked out from the review. No DOM.
 import { gameAccuracy } from './accuracy'
+import { winPercent, type Evidenced } from './analyse'
+import { moveTimes } from './times'
+import { lostOnTime } from '../pgn/ending'
 import type { GameRecord, MoveClass, ReviewedMove } from '../types'
 
 export interface PhaseGrade { label: string; cls?: MoveClass; note: string } // no cls: nothing to judge
 
-const OPENING_PLIES = 20
-const POINTS: Record<string, number> = { n: 3, b: 3, r: 5, q: 9 }
-const ENDGAME_POINTS = 26 // pieces left, both sides together (62 at the start)
-
-/** True once little is left but kings, pawns and a few pieces. */
-function endgame(fen: string) {
-  let total = 0
-  for (const ch of fen.split(' ')[0].toLowerCase()) total += POINTS[ch] ?? 0
-  return total <= ENDGAME_POINTS
-}
 export const PHASES = ['opening', 'middlegame', 'endgame'] as const
 export type Phase = (typeof PHASES)[number]
 
-/** Which part of the game move number `i` belongs to, from the position before it. A game from a position can begin in any of them. */
-export function phaseOf(fenBefore: string, i: number): Phase {
-  if (fenBefore && endgame(fenBefore)) return 'endgame'
-  const late = Number(fenBefore.split(' ')[5]) > OPENING_PLIES / 2
-  return i < OPENING_PLIES && !late ? 'opening' : 'middlegame'
+/** How mixed up the armies are in a 2 by 2 square: `white` and `black` pieces there, on ranks `y` and `y` + 1. */
+function mixed(y: number, white: number, black: number) {
+  switch (white * 10 + black) {
+    case 1: return 1 + y
+    case 2: return y < 6 ? 8 - y : 0
+    case 3: case 4: return y < 7 ? 10 - y : 0
+    case 10: return 9 - y
+    case 11: return 5 + Math.abs(4 - y)
+    case 12: return 11 - y
+    case 13: return 12 - y
+    case 20: return y > 2 ? y : 0
+    case 21: return 3 + y
+    case 22: return 7
+    case 30: case 40: return y > 1 ? 2 + y : 0
+    case 31: return 4 + y
+    default: return 0
+  }
 }
 
-const cap = (cp: number) => Math.max(-1000, Math.min(1000, cp))
-const average = (list: number[]) => list.reduce((a, b) => a + b, 0) / list.length
+/**
+ * The part of the game each move belongs to. The middle game begins once pieces are developed, traded or mixed up, and
+ * the endgame with six pieces left besides kings and pawns. Neither goes back, so a new queen doesn't end an endgame.
+ * Rules from Lichess's Divider (scalachess, MIT): see THIRD_PARTY_LICENSES.md.
+ */
+export function phasesOf(moves: { fenBefore: string }[]): Phase[] {
+  let phase: Phase = 'opening'
+  return moves.map(({ fenBefore }) => {
+    if (phase === 'endgame' || !fenBefore) return phase
+    // The board from the first rank up, a character for each square.
+    const ranks = fenBefore.split(' ')[0].replace(/\d/g, (n) => ' '.repeat(Number(n))).split('/').reverse()
+    const pieces = ranks.join('').replace(/[^nbrq]/gi, '').length
+    if (pieces <= 6) return (phase = 'endgame')
+    if (phase === 'middlegame') return phase
+    const count = (text: string, side: RegExp) => text.replace(side, '').length
+    const [white, black] = [/[^A-Z]/g, /[^a-z]/g]
+    let mix = 0
+    for (let y = 0; y < 7; y++)
+      for (let x = 0; x < 7; x++) {
+        const square = ranks[y].slice(x, x + 2) + ranks[y + 1].slice(x, x + 2)
+        mix += mixed(y + 1, count(square, white), count(square, black))
+      }
+    if (pieces <= 10 || count(ranks[0], white) < 4 || count(ranks[7], black) < 4 || mix > 150) phase = 'middlegame'
+    return phase
+  })
+}
 
-/** From a share of 0..1 (higher is better) to one of our grade icons. */
-const tier = (share: number): MoveClass =>
-  share >= 0.9 ? 'great' : share >= 0.75 ? 'best' : share >= 0.6 ? 'good' : share >= 0.45 ? 'inaccuracy' : share >= 0.3 ? 'mistake' : 'blunder'
+const TIERS: MoveClass[] = ['great', 'best', 'good', 'inaccuracy', 'mistake', 'blunder']
+/** The first grade whose limit `n` keeps within, lower being better, or the last. */
+const upTo = (n: number, limits: number[]) => TIERS[limits.filter((limit) => n > limit).length]
+/** The same with higher being better. */
+const atLeast = (n: number, limits: number[]) => upTo(-n, limits.map((limit) => -limit))
 
-/** How the average of the moves (0..100) reads as a share: 90 and up is top. */
-const fromAccuracy = (accuracy: number) => Math.max(0, (accuracy - 20) / 75)
+// The limits spread real games over all six grades. Chosen on 1,820 Chess.com games and checked on as many others.
+const ACCURACY = [90, 80, 68, 55, 40]
+const ERRORS = [0, 0.6, 1.4, 2.4, 4] // in ten moves, a blunder counting twice
+const CAPS = [0, 2, 3] // the best a part can get with no blunder, one, or more
+const FOUND = [0.9, 0.75, 0.6, 0.45, 0.3]
+const CLOCK = [0, 0.05, 0.1, 0.17, 0.25]
+
+const ENOUGH = 5 // moves, to judge a part of a game
+const AHEAD = 70 // winning chances from here on are a clear lead: about two pawns
+const BAD: MoveClass[] = ['mistake', 'miss', 'blunder']
+const mates = ({ before }: Evidenced) => !!before?.mate && before.mate > 0 && before.mate <= 3
+/** Some misses only make a won game longer. */
+const costly = (move: Evidenced) => move.winDrop >= 10
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 
 /** `parity` is 0 when the side makes the first move of the game, else 1. */
-export function phaseGrades(reviewed: ReviewedMove[], game: GameRecord, side: 'white' | 'black', parity: number): PhaseGrade[] {
-  const mine = reviewed.flatMap((move, i) => (i % 2 === parity ? [{ move, i }] : []))
+export function phaseGrades(reviewed: Evidenced[], game: GameRecord, side: 'white' | 'black', parity: number): PhaseGrade[] {
   const sign = side === 'white' ? 1 : -1
+  /** Your moves, with your winning chances before each. */
+  const mine = reviewed.flatMap((move, i) => {
+    if (i % 2 !== parity) return []
+    return [{ move, i, win: winPercent(move.before?.cp ?? sign * (reviewed[i - 1]?.cpWhite ?? 0)) }]
+  })
+  const lastMove = game.moves[game.moves.length - 1]
+  const won = game.result === (side === 'white' ? '1-0' : '0-1')
+  const lost = game.result === (side === 'white' ? '0-1' : '1-0')
 
-  const during = (phase: Phase) => mine.filter(({ i }) => phaseOf(game.moves[i]?.fenBefore ?? '', i) === phase)
-  /** One part of the game, or `few` when there is too little of it. */
-  const stage = (label: string, picked: typeof mine, few: string, over = `over ${picked.length} moves`): PhaseGrade => {
-    if (picked.length < 3) return { label, note: few }
-    const moves = picked.map(({ move }) => move)
-    return { label, cls: tier(fromAccuracy(average(moves.map((m) => m.accuracy)))), note: `${gameAccuracy(moves).toFixed(0)}% accuracy ${over}` }
+  // Openings, Middlegame, Endgame: the accuracy shown beside the grade decides it, held back by blunders.
+  const phases = phasesOf(game.moves)
+  const stage = (label: string, phase: Phase, name: string): PhaseGrade => {
+    const moves = mine.filter(({ i }) => phases[i] === phase).map(({ move }) => move)
+    if (moves.length < ENOUGH) return { label, note: `Too few ${name} moves` }
+    const accuracy = Math.round(gameAccuracy(moves))
+    const blunders = moves.filter((m) => m.cls === 'blunder').length
+    return {
+      label,
+      cls: TIERS[Math.max(TIERS.indexOf(atLeast(accuracy, ACCURACY)), CAPS[Math.min(blunders, 2)])],
+      note: `${accuracy}% accuracy over ${moves.length} ${name} moves${blunders ? `, with ${plural(blunders, 'blunder')}` : ''}`,
+    }
   }
-  const opening = during('opening')
-  const openings = stage('Openings', opening, 'Too few opening moves', `over ${opening.length} opening moves`)
-  const middlegame = stage('Middlegame', during('middlegame'), 'Too few middlegame moves')
-  const endgames = stage('Endgame', during('endgame'), 'Too few endgame moves')
-  const ahead = mine.filter(({ i }) => i > 0 && sign * cap(reviewed[i - 1].cpWhite) >= 150)
-  const conversion = stage('Conversion', ahead, ahead.length ? 'Too few moves while ahead' : 'Never clearly ahead', 'while ahead')
 
-  const chances = mine.filter(({ move }) => ['brilliant', 'great', 'miss'].includes(move.cls))
-  const found = chances.filter(({ move }) => move.cls !== 'miss').length
-  const tactics: PhaseGrade = chances.length
-    ? { label: 'Tactics', cls: tier(found / chances.length), note: `Found ${found} of ${chances.length} tactical chances` }
-    : { label: 'Tactics', note: 'No tactical chances' }
+  // Tactics: a checkmate within three moves, or one move clearly better than all others, and whether you kept what it gave.
+  const chances = mine.filter(({ move, i, win }) => {
+    const [now, before] = [game.moves[i], game.moves[i - 1]]
+    // Taking back is no find, and nor is missing it. Neither is a way out of check.
+    const best = move.before?.best || move.bestUci || (now.san.includes('x') ? now.uci : '')
+    const takesBack = !!before?.san.includes('x') && before.uci.slice(2, 4) === best.slice(2, 4)
+    const inCheck = !!before?.san.includes('+')
+    const { second } = move.before ?? {}
+    const only = !inCheck && win >= 50 && second !== undefined && win - winPercent(second) >= 10
+    return (only || mates(move)) && !takesBack && (move.choices ?? 2) > 1
+  })
+  const found = chances.filter(({ move, i }) => move.winDrop < 5 && (!mates(move) || (i === game.moves.length - 1 && lastMove.san.endsWith('#')) || (move.after?.mate ?? 0) < 0)).length
+  const tactics: PhaseGrade = {
+    label: 'Tactics',
+    ...(chances.length > 1 && { cls: atLeast(found / chances.length, FOUND) }),
+    note: chances.length ? `Found ${found} of ${plural(chances.length, 'chance')}${chances.length > 1 ? '' : ', too few to judge'}` : 'No tactical chances',
+  }
 
-  const blunders = mine.filter(({ move }) => move.cls === 'blunder').length
-  const mistakes = mine.filter(({ move }) => move.cls === 'mistake' || move.cls === 'miss').length
-  const bad = blunders * 2 + mistakes
+  // Blunders: how often, so a long game isn't worse than a short one for being long.
+  const count = (cls: MoveClass) => mine.filter(({ move }) => move.cls === cls).length
+  const [blunders, mistakes] = [count('blunder'), count('mistake')]
+  const misses = mine.filter(({ move }) => move.cls === 'miss' && costly(move)).length
+  // At best good with one blunder, an inaccuracy with two and a mistake with four.
+  const decisions = mine.filter(({ move }) => (move.choices ?? 2) > 1).length
+  const errorTier = Math.max(TIERS.indexOf(upTo((10 * (2 * blunders + mistakes + misses)) / Math.max(1, decisions), ERRORS)), [0, 2, 3, 3, 4][Math.min(blunders, 4)])
   const errors: PhaseGrade =
-    mine.length < 5
+    mine.length < ENOUGH
       ? { label: 'Blunders', note: 'Too few moves' }
-      : { label: 'Blunders', cls: bad === 0 ? 'great' : bad <= 1 ? 'best' : bad <= 2 ? 'good' : bad <= 4 ? 'inaccuracy' : bad <= 6 ? 'mistake' : 'blunder', note: `${blunders} blunders, ${mistakes} mistakes` }
+      : { label: 'Blunders', cls: TIERS[errorTier], note: `${plural(blunders, 'blunder')}${misses ? `, ${plural(mistakes, 'mistake')} and ${plural(misses, 'costly miss', 'costly misses')}` : ` and ${plural(mistakes, 'mistake')}`} in ${mine.length} moves` }
 
-  const { baseMs } = game.timeControl
-  const clocks = mine.map(({ i }) => game.moves[i]?.clockMs ?? 0).filter((ms) => ms > 0) // 0: not saved
-  const clock: PhaseGrade =
-    !baseMs || !clocks.length
-      ? { label: 'Clock', note: baseMs ? 'No clock times saved' : 'No clock' }
-      : (() => {
-          const low = clocks.filter((ms) => ms < baseMs * 0.1).length / clocks.length // time trouble
-          return { label: 'Clock', cls: tier(1 - low * 2), note: `${Math.round(low * 100)}% of moves in time trouble` }
-        })()
+  // Conversion: what became of a clear lead.
+  const ahead = mine.filter(({ win }) => win >= AHEAD)
+  const slips = ahead.filter(({ move, win }) => move.winDrop >= 10 && win - move.winDrop < AHEAD).length
+  const conversion: PhaseGrade =
+    ahead.length < 3
+      ? { label: 'Conversion', note: ahead.length ? 'Ahead too briefly to judge' : 'Never clearly ahead' }
+      : lost
+        ? { label: 'Conversion', cls: 'blunder', note: 'Clearly ahead, but lost' }
+        : game.result === '1/2-1/2'
+          ? { label: 'Conversion', cls: 'mistake', note: 'Clearly ahead, but only drew' }
+          : { label: 'Conversion', cls: upTo(slips, [0, 1, 2]), note: `${won ? 'Won from ahead' : 'Ahead'}, ${slips ? `letting the lead slip ${plural(slips, 'time')}` : 'and never let it slip'}` }
 
-  return [openings, middlegame, endgames, tactics, errors, conversion, clock]
+  return [stage('Openings', 'opening', 'opening'), stage('Middlegame', 'middlegame', 'middlegame'), stage('Endgame', 'endgame', 'endgame'), tactics, errors, conversion, clockGrade()]
+
+  /** Clock: too little time left, and bad moves played at once with plenty of it. */
+  function clockGrade(): PhaseGrade {
+    const label = 'Clock'
+    const { baseMs, incrementMs } = game.timeControl
+    if (lost && lostOnTime(game)) return { label, cls: 'blunder', note: 'Lost on time' }
+    if (!baseMs) return { label, note: 'No clock' }
+    const timed = mine.filter(({ i }) => (game.moves[i]?.clockMs ?? 0) > 0) // 0: not saved
+    if (timed.length < ENOUGH) return { label, note: timed.length ? 'Too few moves' : 'No clock times saved' }
+    const whole = baseMs + 40 * incrementMs // what a usual game gives each side
+    const low = timed.filter(({ i }) => game.moves[i].clockMs + 10 * incrementMs < whole * 0.1).length
+    const times = moveTimes(game)
+    const rushed = timed.filter(({ move, i }) => BAD.includes(move.cls) && costly(move) && (times?.[i] ?? Infinity) < whole * 0.01 && game.moves[i].clockMs > baseMs / 2).length
+    // Older games don't say they were lost on time, but losing on your move with next to nothing left comes to the same.
+    const out = lost && reviewed.length % 2 === parity && !lastMove?.san.endsWith('#') && game.moves[timed[timed.length - 1].i].clockMs < baseMs * 0.05
+    const notes = [low && `${plural(low, 'move')} short of time`, rushed && `${plural(rushed, 'bad move')} rushed with plenty left`].filter(Boolean)
+    return {
+      label,
+      cls: out ? 'blunder' : upTo((low + rushed) / timed.length, CLOCK),
+      note: out ? 'Lost with almost no time left' : notes.join(', ') || 'Never short of time or rushed into a bad move',
+    }
+  }
 }
