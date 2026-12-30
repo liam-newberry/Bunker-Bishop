@@ -10,12 +10,11 @@ import { Chess } from 'chessops/chess'
 import { makeFen, parseFen } from 'chessops/fen'
 import { makeSquare, parseSquare } from 'chessops/util'
 import type { Color } from 'chessops/types'
-import { countOf, summarise, youMoved } from '../saved'
+import { youMoved } from '../saved'
 import type { HumanBot } from '../bot/bot'
-import type { GameRecord, MoveClass, ReviewedMove, TimeControl } from '../types'
+import type { GameRecord, TimeControl } from '../types'
 import './pause.css'
 import { mountCoach } from '../coach/panel'
-import { summary } from '../coach/talk'
 import { getPref, setPref } from '../prefs'
 import { burst, confetti, effectFor, effectsOn, endConfetti } from '../effects/effects'
 import { playMove, playSound, unlockSound } from '../sound'
@@ -82,9 +81,6 @@ function formatClock(ms: number) {
   const s = Math.ceil(ms / 1000)
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
-
-/** The grades worth a place in the end-of-game box. */
-const SCORED: MoveClass[] = ['brilliant', 'great', 'best', 'mistake', 'miss', 'blunder']
 
 export function mountGame(root: HTMLElement, deps: GameDeps) {
   unlockSound()
@@ -167,7 +163,6 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
       <p data-id="over-why"></p>
       <p class="last-word" data-id="last-word" hidden></p>
       <p class="change" data-id="change" hidden></p>
-      <div class="scorecard" data-id="scorecard" aria-live="polite"></div>
       <form method="dialog">
         <button class="primary" value="next" data-id="next" hidden>New opponent</button>
         <button class="primary" value="event" data-id="event" hidden>Back to the tournament</button>
@@ -346,7 +341,6 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
       el('last-word').hidden = !words
       if (character && words) el('last-word').innerHTML = `${face(character)}<q>${words}</q>` // both are our own
       say(words)
-      scorecard(record, 0)
       const isRated = !!game.options.rated
       el('next').hidden = !isRated
       el('event').hidden = !inEvent
@@ -377,24 +371,6 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
       if (effectsOn() && moved) setTimeout(open, 900)
       else open()
     }
-  }
-
-  /** Your accuracy and grades in the end-of-game box, or how far the check has got (0 to 1). */
-  function scorecard(record: GameRecord, found: ReviewedMove[] | number | undefined) {
-    if (record !== game?.record) return // another game has begun
-    const box = el('scorecard')
-    const accuracy = Array.isArray(found) ? summarise(record, found).accuracy : undefined
-    box.hidden = found === undefined || !youMoved(record)
-    box.setAttribute('aria-busy', String(!Array.isArray(found))) // read out the result, not every step
-    // Our own icons, words and numbers only, so safe as HTML.
-    box.innerHTML = Array.isArray(found) && accuracy === undefined
-      ? `<p>${summary(found, record.moves[0].fenBefore.split(' ')[1] === (record.white === 'You' ? 'w' : 'b') ? 0 : 1)}</p>`
-      : Array.isArray(found)
-      ? `<p><b>${accuracy?.toFixed(1)}%</b> accuracy</p><ul>${SCORED.map((cls) => {
-          const n = countOf(record, found, cls)
-          return `<li${n ? '' : ' class="none"'}>${icon(cls)}<b>${n}</b><span>${cls}</span></li>`
-        }).join('')}</ul>`
-      : `<p>Checking your moves… ${Math.round((found ?? 0) * 100)}%</p><progress max="1" value="${found ?? 0}"></progress>`
   }
 
   /** The burst that goes with the newest move. */
@@ -901,7 +877,6 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     first: () => void first().catch(() => {}), // a bot that can't load says so itself
     /** A rated game is on the board and not over. */
     playingRated,
-    scorecard,
     stars: showStars,
     /** Returns why it can't, if it can't. */
     playFrom,

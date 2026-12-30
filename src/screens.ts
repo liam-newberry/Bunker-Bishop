@@ -149,6 +149,8 @@ export function renderSettings(root: HTMLElement) {
             <h3>Reviews</h3>
             ${chips('depth')}
             <p class="quiet">Deeper reviews judge moves better but take longer.</p>
+            ${toggle('ahead', getPref('ahead') !== 'off', 'Review while you play')}
+            <p class="quiet">Works quietly during a game, so your review is ready sooner.</p>
           </section>
         </div>
       </div>
@@ -158,7 +160,7 @@ export function renderSettings(root: HTMLElement) {
     const input = event.target as HTMLInputElement
     if (input.type === 'radio') setPref(input.name, input.value)
     else if (input.name === 'effects') setPref('effects', input.checked ? 'On' : 'Off')
-    else setPref('coords', input.checked ? 'on' : 'off')
+    else setPref(input.name, input.checked ? 'on' : 'off')
     applySettings()
     const name = root.querySelector(`[data-name="${input.name}"]`)
     if (name) name.textContent = input.value

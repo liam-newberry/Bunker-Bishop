@@ -23,8 +23,8 @@ import { annotatedPgn } from './review/annotate'
 import type { Scale } from './review/rating'
 import { mountOnline } from './online/view'
 import { checking as checkingGames, mountImprove } from './improve/view'
-import { createReview } from './review/review'
-import { DEPTHS } from './review/store'
+import { ahead, createReview, lookAhead } from './review/review'
+import { chosenDepth } from './review/store'
 import { createRated } from './rated/rated'
 import { readLedger, writeLedger } from './rated/store'
 import { due, puzzles, today } from './practice/puzzles'
@@ -160,7 +160,7 @@ const note = async (name: string | undefined, game: GameRecord, reviewed: Review
 }
 
 // Finished games are reviewed quietly, one at a time, so the filter knows about them.
-const background = createReview(undefined, true)
+const background = createReview(chosenDepth, true)
 let checking: Promise<unknown> = Promise.resolve()
 let busy: string | undefined // the game being reviewed quietly
 let onScreen: string | undefined // the game whose review is open, which does the same work
@@ -172,13 +172,12 @@ function check(game: GameRecord, name = fileOf(game)) {
       const found = await savedReview(game)
       if (!found && name && name === onScreen) return // checked again once that screen closes
       busy = name
-      const reviewed = found ?? (await background.review(game, (done, total) => play.scorecard(game, done / total)))
-      play.scorecard(game, reviewed)
-      if (!found) await keepReview(game, reviewed, DEPTHS.Normal)
+      const depth = chosenDepth()
+      const reviewed = found ?? (await background.review(game, () => {}))
+      if (!found) await keepReview(game, reviewed, depth)
       await note(name, game, reviewed)
     })
     .catch((error) => {
-      play.scorecard(game, undefined)
       if (!name || name !== onScreen) say(`Could not check the game: ${error}`)
     })
     .finally(() => {
@@ -708,6 +707,7 @@ async function tournaments() {
 void cups.refresh().catch(() => {}) // so a game carried on from the Play screen is known as its own
 el('tournaments').addEventListener('click', () => attempt('Could not open tournaments', tournaments))
 
+const bot = createBot()
 const play = mountGame(el('game'), {
   inEvent: cups.ours,
   fileOf,
@@ -718,13 +718,15 @@ const play = mountGame(el('game'), {
   },
   rated,
   judge,
-  bot: createBot(),
+  bot: { ...bot, move: (...asked) => ahead.hold(() => bot.move(...asked)) },
   unfinished,
   onReview: (game) => review(game),
   coached,
   onMove(game) {
     void keep(game)
     cups.kept(game)
+    if (getPref('ahead') !== 'off') lookAhead(game, chosenDepth())
+    else ahead.stop()
   },
   onCoached: (game) =>
     attempt('Could not mark the coached game', async () => {
@@ -732,6 +734,7 @@ const play = mountGame(el('game'), {
       if (name) await setMark('coached', name, true)
     }),
   onGameEnd(game) {
+    ahead.stop() // the quiet review below does the rest
     lastGame = game
     el('last').hidden = false
     setTimeout(match.refresh) // once this game is on its way to disk
