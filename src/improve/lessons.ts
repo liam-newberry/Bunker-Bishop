@@ -6,7 +6,7 @@ import { winPercent, type Evidenced } from '../review/analyse'
 import type { Evaluation } from '../review/engine'
 import { cause, type Cause } from '../review/explain'
 import type { Kind } from '../review/motifs'
-import { PHASES, phaseOf, type Phase } from '../review/phases'
+import { PHASES, phasesOf, type Phase } from '../review/phases'
 import { mySide, myPlies } from '../saved'
 import type { GameRecord } from '../types'
 
@@ -77,10 +77,11 @@ export async function study(game: GameRecord, reviewed: Evidenced[], look: (fen:
   const low: Studied['low'] = [0, 0]
   const calm: Studied['calm'] = [0, 0]
   const lessons: Lesson[] = []
+  const phases = phasesOf(game.moves)
   const timed = game.moves.some((m) => m.clockMs > 0) && game.timeControl.baseMs > 0
   for (const i of myPlies(game)) {
     const [move, graded] = [game.moves[i], reviewed[i]]
-    const phase = phaseOf(move.fenBefore, i)
+    const phase = phases[i]
     const bad = BAD.includes(graded.cls)
     moves[phase][0]++
     moves[phase][1] += graded.winDrop

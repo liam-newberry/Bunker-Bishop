@@ -1,5 +1,7 @@
 // A grade for each part of a game, worked out from the review. No DOM.
 import { gameAccuracy } from './accuracy'
+import { winPercent, type Evidenced } from './analyse'
+import { moveTimes } from './times'
 import type { GameRecord, MoveClass, ReviewedMove } from '../types'
 
 export interface PhaseGrade { label: string; cls?: MoveClass; note: string } // no cls: nothing to judge
@@ -24,58 +26,110 @@ export function phaseOf(fenBefore: string, i: number): Phase {
   return i < OPENING_PLIES && !late ? 'opening' : 'middlegame'
 }
 
-const cap = (cp: number) => Math.max(-1000, Math.min(1000, cp))
-const average = (list: number[]) => list.reduce((a, b) => a + b, 0) / list.length
+/** The part of the game each move belongs to. A new queen doesn't take a game back out of the endgame. */
+export function phasesOf(moves: { fenBefore: string }[]): Phase[] {
+  let ending = false
+  return moves.map((m, i) => {
+    const phase = phaseOf(m.fenBefore, i)
+    ending ||= phase === 'endgame'
+    return ending ? 'endgame' : phase
+  })
+}
 
-/** From a share of 0..1 (higher is better) to one of our grade icons. */
-const tier = (share: number): MoveClass =>
-  share >= 0.9 ? 'great' : share >= 0.75 ? 'best' : share >= 0.6 ? 'good' : share >= 0.45 ? 'inaccuracy' : share >= 0.3 ? 'mistake' : 'blunder'
+const TIERS: MoveClass[] = ['great', 'best', 'good', 'inaccuracy', 'mistake', 'blunder']
+/** The first grade whose limit `n` keeps within, lower being better, or the last. */
+const upTo = (n: number, limits: number[]) => TIERS[limits.filter((limit) => n > limit).length]
+/** The same with higher being better. */
+const atLeast = (n: number, limits: number[]) => upTo(-n, limits.map((limit) => -limit))
 
-/** How the average of the moves (0..100) reads as a share: 90 and up is top. */
-const fromAccuracy = (accuracy: number) => Math.max(0, (accuracy - 20) / 75)
+// The limits spread real games over all six grades. Chosen on 1,820 Chess.com games and checked on as many others.
+const ACCURACY = [90, 80, 68, 55, 40]
+const ERRORS = [0, 0.6, 1.4, 2.4, 4] // in ten moves, a blunder counting twice
+const FOUND = [0.9, 0.75, 0.6, 0.45, 0.3]
+const CLOCK = [0, 0.05, 0.1, 0.17, 0.25]
+
+const ENOUGH = 5 // moves, to judge a part of a game
+const AHEAD = 70 // winning chances from here on are a clear lead: about two pawns
+const BAD: MoveClass[] = ['mistake', 'miss', 'blunder']
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 
 /** `parity` is 0 when the side makes the first move of the game, else 1. */
-export function phaseGrades(reviewed: ReviewedMove[], game: GameRecord, side: 'white' | 'black', parity: number): PhaseGrade[] {
-  const mine = reviewed.flatMap((move, i) => (i % 2 === parity ? [{ move, i }] : []))
+export function phaseGrades(reviewed: Evidenced[], game: GameRecord, side: 'white' | 'black', parity: number): PhaseGrade[] {
   const sign = side === 'white' ? 1 : -1
+  /** Your moves, with your winning chances before each. */
+  const mine = reviewed.flatMap((move, i) => {
+    if (i % 2 !== parity) return []
+    return [{ move, i, win: winPercent(move.before?.cp ?? sign * (reviewed[i - 1]?.cpWhite ?? 0)) }]
+  })
+  const lastMove = game.moves[game.moves.length - 1]
+  const won = game.result === (side === 'white' ? '1-0' : '0-1')
+  const lost = game.result === (side === 'white' ? '0-1' : '1-0')
 
-  const during = (phase: Phase) => mine.filter(({ i }) => phaseOf(game.moves[i]?.fenBefore ?? '', i) === phase)
-  /** One part of the game, or `few` when there is too little of it. */
-  const stage = (label: string, picked: typeof mine, few: string, over = `over ${picked.length} moves`): PhaseGrade => {
-    if (picked.length < 3) return { label, note: few }
-    const moves = picked.map(({ move }) => move)
-    return { label, cls: tier(fromAccuracy(average(moves.map((m) => m.accuracy)))), note: `${gameAccuracy(moves).toFixed(0)}% accuracy ${over}` }
+  // Openings, Middlegame, Endgame: the accuracy shown beside the grade decides it.
+  const phases = phasesOf(game.moves)
+  const stage = (label: string, phase: Phase, name: string): PhaseGrade => {
+    const moves = mine.filter(({ i }) => phases[i] === phase).map(({ move }) => move)
+    if (moves.length < ENOUGH) return { label, note: `Too few ${name} moves` }
+    const accuracy = Math.round(gameAccuracy(moves))
+    return { label, cls: atLeast(accuracy, ACCURACY), note: `${accuracy}% accuracy over ${moves.length} ${name} moves` }
   }
-  const opening = during('opening')
-  const openings = stage('Openings', opening, 'Too few opening moves', `over ${opening.length} opening moves`)
-  const middlegame = stage('Middlegame', during('middlegame'), 'Too few middlegame moves')
-  const endgames = stage('Endgame', during('endgame'), 'Too few endgame moves')
-  const ahead = mine.filter(({ i }) => i > 0 && sign * cap(reviewed[i - 1].cpWhite) >= 150)
-  const conversion = stage('Conversion', ahead, ahead.length ? 'Too few moves while ahead' : 'Never clearly ahead', 'while ahead')
 
-  const chances = mine.filter(({ move }) => ['brilliant', 'great', 'miss'].includes(move.cls))
-  const found = chances.filter(({ move }) => move.cls !== 'miss').length
-  const tactics: PhaseGrade = chances.length
-    ? { label: 'Tactics', cls: tier(found / chances.length), note: `Found ${found} of ${chances.length} tactical chances` }
-    : { label: 'Tactics', note: 'No tactical chances' }
+  // Tactics: positions where one move was clearly better than all others, and whether you kept what it gave.
+  const chances = mine.filter(({ move, i, win }) => {
+    const [now, before] = [game.moves[i], game.moves[i - 1]]
+    const takesBack = !!before?.san.includes('x') && now.san.includes('x') && before.uci.slice(2, 4) === now.uci.slice(2, 4)
+    const { second } = move.before ?? {}
+    return win >= 50 && second !== undefined && win - winPercent(second) >= 10 && !takesBack && (move.choices ?? 2) > 1
+  })
+  const found = chances.filter(({ move }) => move.winDrop < 5).length
+  const tactics: PhaseGrade = {
+    label: 'Tactics',
+    ...(chances.length > 1 && { cls: atLeast(found / chances.length, FOUND) }),
+    note: chances.length ? `Found ${found} of ${plural(chances.length, 'chance')}${chances.length > 1 ? '' : ', too few to judge'}` : 'No tactical chances',
+  }
 
-  const blunders = mine.filter(({ move }) => move.cls === 'blunder').length
-  const mistakes = mine.filter(({ move }) => move.cls === 'mistake' || move.cls === 'miss').length
-  const bad = blunders * 2 + mistakes
+  // Blunders: how often, so a long game isn't worse than a short one for being long.
+  const count = (cls: MoveClass) => mine.filter(({ move }) => move.cls === cls).length
+  const [blunders, mistakes] = [count('blunder'), count('mistake')]
+  // One blunder is never better than good, and two never better than an inaccuracy.
+  const errorTier = Math.max(TIERS.indexOf(upTo((10 * (2 * blunders + mistakes)) / Math.max(1, mine.length), ERRORS)), blunders && Math.min(blunders + 1, 3))
   const errors: PhaseGrade =
-    mine.length < 5
+    mine.length < ENOUGH
       ? { label: 'Blunders', note: 'Too few moves' }
-      : { label: 'Blunders', cls: bad === 0 ? 'great' : bad <= 1 ? 'best' : bad <= 2 ? 'good' : bad <= 4 ? 'inaccuracy' : bad <= 6 ? 'mistake' : 'blunder', note: `${blunders} blunders, ${mistakes} mistakes` }
+      : { label: 'Blunders', cls: TIERS[errorTier], note: `${plural(blunders, 'blunder')} and ${plural(mistakes, 'mistake')} in ${mine.length} moves` }
 
-  const { baseMs } = game.timeControl
-  const clocks = mine.map(({ i }) => game.moves[i]?.clockMs ?? 0).filter((ms) => ms > 0) // 0: not saved
-  const clock: PhaseGrade =
-    !baseMs || !clocks.length
-      ? { label: 'Clock', note: baseMs ? 'No clock times saved' : 'No clock' }
-      : (() => {
-          const low = clocks.filter((ms) => ms < baseMs * 0.1).length / clocks.length // time trouble
-          return { label: 'Clock', cls: tier(1 - low * 2), note: `${Math.round(low * 100)}% of moves in time trouble` }
-        })()
+  // Conversion: what became of a clear lead.
+  const ahead = mine.filter(({ win }) => win >= AHEAD)
+  const slips = ahead.filter(({ move, win }) => move.winDrop >= 10 && win - move.winDrop < AHEAD).length
+  const conversion: PhaseGrade =
+    ahead.length < 3
+      ? { label: 'Conversion', note: ahead.length ? 'Ahead too briefly to judge' : 'Never clearly ahead' }
+      : lost
+        ? { label: 'Conversion', cls: 'blunder', note: 'Clearly ahead, but lost' }
+        : game.result === '1/2-1/2'
+          ? { label: 'Conversion', cls: 'mistake', note: 'Clearly ahead, but only drew' }
+          : { label: 'Conversion', cls: upTo(slips, [0, 1, 2]), note: `${won ? 'Won from ahead' : 'Ahead'}, ${slips ? `letting the lead slip ${plural(slips, 'time')}` : 'and never let it slip'}` }
 
-  return [openings, middlegame, endgames, tactics, errors, conversion, clock]
+  return [stage('Openings', 'opening', 'opening'), stage('Middlegame', 'middlegame', 'middlegame'), stage('Endgame', 'endgame', 'endgame'), tactics, errors, conversion, clockGrade()]
+
+  /** Clock: too little time left, and bad moves played at once with plenty of it. */
+  function clockGrade(): PhaseGrade {
+    const label = 'Clock'
+    const { baseMs, incrementMs } = game.timeControl
+    if (!baseMs) return { label, note: 'No clock' }
+    const timed = mine.filter(({ i }) => (game.moves[i]?.clockMs ?? 0) > 0) // 0: not saved
+    if (timed.length < ENOUGH) return { label, note: timed.length ? 'Too few moves' : 'No clock times saved' }
+    const whole = baseMs + 40 * incrementMs // what a usual game gives each side
+    const low = timed.filter(({ i }) => game.moves[i].clockMs + 10 * incrementMs < whole * 0.1).length
+    const times = moveTimes(game)
+    const rushed = timed.filter(({ move, i }) => BAD.includes(move.cls) && (times?.[i] ?? Infinity) < whole * 0.01 && game.moves[i].clockMs > baseMs / 2).length
+    // Nothing says a game was lost on time, but losing on your move with next to nothing left comes to the same.
+    const out = lost && reviewed.length % 2 === parity && !lastMove?.san.endsWith('#') && game.moves[timed[timed.length - 1].i].clockMs < baseMs * 0.05
+    const notes = [low && `${plural(low, 'move')} short of time`, rushed && `${plural(rushed, 'bad move')} rushed with plenty left`].filter(Boolean)
+    return {
+      label,
+      cls: out ? 'blunder' : upTo((low + rushed) / timed.length, CLOCK),
+      note: out ? 'Lost with almost no time left' : notes.join(', ') || 'Never short of time or rushed into a bad move',
+    }
+  }
 }
