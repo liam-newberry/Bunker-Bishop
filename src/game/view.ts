@@ -889,10 +889,13 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     playNamed,
     /** The game on the board, if it is not over. */
     current: () => (game && !game.over && !failed ? game.record : undefined),
+    /** Whether the game on the board has the coach's help. */
+    coaching: () => !!game?.options.coach,
     /** Call when this screen opens or closes. */
     here(on: boolean) {
       away = !on
       rest()
+      if (away) coach.rest()
       if (on) result?.()
     },
     /** For the sidebar, while another screen is open. */

@@ -6,6 +6,7 @@ import { createStockfish, MATE, type Engine, type Evaluation } from './engine'
 export function createLive() {
   let engine: Engine | undefined
   const known = new Map<string, Promise<Evaluation>>()
+  let busy = 0
   return {
     evaluate(fen: string): Promise<Evaluation> {
       let result = known.get(fen)
@@ -15,13 +16,20 @@ export function createLive() {
           ? Promise.resolve({ cp: pos.isCheckmate() ? -MATE : 0, best: '' })
           : (engine ??= createStockfish()).evaluate(fen)
         known.set(fen, result)
-        result.catch(() => {
+        busy++
+        result.finally(() => busy--).catch(() => {
           known.delete(fen)
           engine?.close() // a failed engine stays failed, so start a new one next time
           engine = undefined
         })
       }
       return result
+    },
+    /** Lets an idle engine go and keeps what it found. The next question starts another. */
+    rest() {
+      if (busy) return
+      engine?.close()
+      engine = undefined
     },
     close() {
       engine?.close()

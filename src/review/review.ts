@@ -1,6 +1,7 @@
 import type { GameRecord, Review } from '../types'
 import { analyse } from './analyse'
 import { createAhead } from './ahead'
+import { createGate } from './gate'
 import { createStockfish, type Engine, type Evaluation } from './engine'
 import { DEPTHS } from './store'
 
@@ -10,8 +11,10 @@ const engineCount = () => Math.min(2, Math.max(1, Math.floor((navigator.hardware
 /** How much further the second look goes. */
 const FURTHER = 4
 
-/** Looks at your game while you play it. Every review uses what it found. */
-export const ahead = createAhead(() => createStockfish())
+/** Held while the bot thinks. Work nobody is waiting for starts no search then. */
+export const botThinks = createGate()
+/** Looks at your game while you play it. The review of that game uses what it found. */
+export const ahead = createAhead(() => createStockfish(), botThinks)
 /** Follows this game after a move, for a review this deep. */
 export const lookAhead = (game: GameRecord, depth: number) => ahead.follow(game, depth, depth + FURTHER)
 
@@ -48,6 +51,7 @@ export function createReview(depth = () => DEPTHS.Normal, quiet = false) {
   const review: Review = async (game, onProgress) => {
     cancel()
     const mine = asked
+    const found = ahead.found(game)
     const quick = depth() // the setting may change on the way
     if (!quiet) {
       urgent++
@@ -72,10 +76,13 @@ export function createReview(depth = () => DEPTHS.Normal, quiet = false) {
         const share = current.map((engine) => ({
           async evaluate(fen: string, deeper?: number) {
             const far = deeper ? Math.max(deeper, quick + FURTHER) : quick
-            return ahead.known(fen, far) ?? engine.evaluate(fen, far)
+            const known = found(fen, far)
+            if (known) return known
+            if (quiet) await botThinks.open()
+            return engine.evaluate(fen, far)
           },
         }))
-        return await analyse(game, share, onProgress)
+        return await ahead.aside(() => analyse(game, share, onProgress))
       } catch (error) {
         if (!aside || mine !== asked) throw error
       } finally {

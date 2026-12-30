@@ -2,28 +2,33 @@
 import type { GameRecord } from '../types'
 import { analyse } from './analyse'
 import type { Engine, Evaluation } from './engine'
+import { createGate, type Gate } from './gate'
 
 /** Stockfish takes about 400 MB, so it is let go after this long with nothing to do. */
 const IDLE_MS = 120_000
 
-export function createAhead(start: () => Engine) {
-  /** What the engine said about this game's positions. Its review asks here first. */
+/** Whether these are the same moves from the same start: a saved game is another copy of the one played. */
+const same = (a: GameRecord, b: GameRecord) =>
+  a === b || (a.moves.length === b.moves.length && a.moves[0]?.fenBefore === b.moves[0]?.fenBefore && a.moves.every((m, i) => m.uci === b.moves[i].uci))
+
+/** Starts no look while the bot thinks, so the bot has the computer to itself. */
+export function createAhead(start: () => Engine, bot: Gate = createGate()) {
+  /** What the engine said about the positions of `about`. The review of that game asks here first. */
   const known = new Map<string, Evaluation>()
+  let about: GameRecord | undefined
+  const reviews = createGate()
   let game: GameRecord | undefined
   let depths = [0, 0]
   let engine: Engine | undefined
   let idle: ReturnType<typeof setTimeout> | undefined
   let news = false // a move the newest pass has not seen
   let running = false
-  let held = 0
-  let release = () => {}
-  let free: Promise<void> = Promise.resolve()
 
   const at = (fen: string, depth: number) => `${depth} ${fen}`
   const look = async (mine: GameRecord, fen: string, depth: number) => {
     const found = known.get(at(fen, depth))
     if (found) return found
-    while (held) await free
+    while (bot.held || reviews.held) await Promise.all([bot.open(), reviews.open()])
     if (game !== mine) throw new Error('That game is no longer followed')
     const fresh = await (engine ??= start()).evaluate(fen, depth)
     if (game === mine) known.set(at(fen, depth), fresh)
@@ -59,10 +64,8 @@ export function createAhead(start: () => Engine) {
   return {
     /** Call after each move. `quick` and `deep` are how far the review will look. */
     follow(current: GameRecord, quick: number, deep: number) {
-      if (current !== game) {
-        known.clear()
-        game = current
-      }
+      if (current !== about) known.clear()
+      game = about = current
       depths = [quick, deep]
       news = true
       void run()
@@ -73,16 +76,24 @@ export function createAhead(start: () => Engine) {
       game = undefined
       rest()
     },
-    /** Starts no new look while this runs, so the bot has the computer to itself. */
-    async hold<T>(work: () => Promise<T>): Promise<T> {
-      if (!held++) free = new Promise((resolve) => (release = resolve))
+    /** Makes room for a review's engines: this one is let go, and goes on afterwards. */
+    async aside<T>(review: () => Promise<T>): Promise<T> {
+      const due = running
+      rest()
       try {
-        return await work()
+        return await reviews.hold(review)
       } finally {
-        if (!--held) release()
+        if (due && game) {
+          news = true
+          void run()
+        }
       }
     },
-    /** What the engine already said about this position during the game. */
-    known: (fen: string, depth: number) => known.get(at(fen, depth)),
+    /** What was found while this very game was played. Another game's answers would change its labels. */
+    found(reviewed: GameRecord) {
+      const mine = about && same(about, reviewed) ? about : undefined
+      // Another game may begin while the review runs.
+      return (fen: string, depth: number) => (mine && mine === about ? known.get(at(fen, depth)) : undefined)
+    },
   }
 }

@@ -23,7 +23,7 @@ import { annotatedPgn } from './review/annotate'
 import type { Scale } from './review/rating'
 import { mountOnline } from './online/view'
 import { checking as checkingGames, mountImprove } from './improve/view'
-import { ahead, createReview, lookAhead } from './review/review'
+import { ahead, botThinks, createReview, lookAhead } from './review/review'
 import { chosenDepth } from './review/store'
 import { createRated } from './rated/rated'
 import { readLedger, writeLedger } from './rated/store'
@@ -163,6 +163,7 @@ const note = async (name: string | undefined, game: GameRecord, reviewed: Review
 const background = createReview(chosenDepth, true)
 let checking: Promise<unknown> = Promise.resolve()
 let busy: string | undefined // the game being reviewed quietly
+let newest: { game: GameRecord; depth: number; reviewed: ReviewedMove[] } | undefined // the last quiet review, while it is being saved
 let onScreen: string | undefined // the game whose review is open, which does the same work
 const queued = new Set<string>()
 function check(game: GameRecord, name = fileOf(game)) {
@@ -174,6 +175,7 @@ function check(game: GameRecord, name = fileOf(game)) {
       busy = name
       const depth = chosenDepth()
       const reviewed = found ?? (await background.review(game, () => {}))
+      newest = { game, depth, reviewed }
       if (!found) await keepReview(game, reviewed, depth)
       await note(name, game, reviewed)
     })
@@ -299,7 +301,7 @@ function review(game: GameRecord, name = fileOf(game), key = name && `bot:${name
         void checkAwards()
         if (key) await restudy(key, game, reviewed)
       }),
-    (depth) => savedReview(game, depth),
+    async (depth) => (newest?.game === game && newest.depth >= depth ? newest.reviewed : savedReview(game, depth)),
     // Kept only to save time, so a failure doesn't matter.
     { saved: (reviewed) => savedRatings(game, reviewed, scale), keep: (reviewed, found) => void keepRatings(game, reviewed, found, scale).catch(() => {}) },
     scale,
@@ -363,6 +365,8 @@ function openSaved(game: GameRecord, name: string) {
   // The review would show the best moves.
   if (cups.saved?.event?.file === name && game.result === '*') return say('This tournament game is not over. Finish it first, then review it.')
   if (rated.ledger?.pending?.file === name) return say('This rated game is not over. Finish it first, then review it.')
+  const playing = play.current()
+  if (playing && fileOf(playing) === name && !play.coaching()) return say('This game is not over. Finish it first, then review it.')
   review(game, name)
   mark('saved')
   const back = document.createElement('button')
@@ -707,6 +711,13 @@ async function tournaments() {
 void cups.refresh().catch(() => {}) // so a game carried on from the Play screen is known as its own
 el('tournaments').addEventListener('click', () => attempt('Could not open tournaments', tournaments))
 
+/** Reviews the game so far, if Settings say so. */
+function whilePlaying(game?: GameRecord) {
+  if (getPref('ahead') === 'off') ahead.stop()
+  else if (game?.moves.length) lookAhead(game, chosenDepth())
+}
+document.addEventListener('settings', () => whilePlaying(play.current()))
+
 const bot = createBot()
 const play = mountGame(el('game'), {
   inEvent: cups.ours,
@@ -718,15 +729,14 @@ const play = mountGame(el('game'), {
   },
   rated,
   judge,
-  bot: { ...bot, move: (...asked) => ahead.hold(() => bot.move(...asked)) },
+  bot: { ...bot, move: (...asked) => botThinks.hold(() => bot.move(...asked)) },
   unfinished,
   onReview: (game) => review(game),
   coached,
   onMove(game) {
     void keep(game)
     cups.kept(game)
-    if (getPref('ahead') !== 'off') lookAhead(game, chosenDepth())
-    else ahead.stop()
+    whilePlaying(game)
   },
   onCoached: (game) =>
     attempt('Could not mark the coached game', async () => {
