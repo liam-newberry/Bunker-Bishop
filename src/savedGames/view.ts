@@ -1,7 +1,8 @@
 // The Saved games screen.
 import { shortDate } from '../dates'
-import { ANY, pick } from '../filters/filters'
-import { filter, filterMenus } from '../filters/view'
+import { pick } from '../filters/filters'
+import { matcher, searchable, type Searchable } from '../filters/search'
+import { filter, filterMenus, narrowed } from '../filters/view'
 import { listGames, setMark, settled, summaries, type Listed, type Mark } from '../library'
 import { icon } from '../review/icons'
 import { faceOf } from '../characters/faces'
@@ -71,7 +72,7 @@ export async function mountSaved(root: HTMLElement, { onScreen, attempt, marks, 
   tick('With brilliant moves', brilliantOnly, (on) => (brilliantOnly = on))
   const search = document.createElement('input')
   search.type = 'search'
-  search.placeholder = 'Search: date, name, result or moves'
+  search.placeholder = 'Search, like “Pip win white” or “French Dec 28”'
   search.setAttribute('aria-label', 'Search saved games')
   search.className = 'search'
   search.disabled = true
@@ -90,7 +91,7 @@ export async function mountSaved(root: HTMLElement, { onScreen, attempt, marks, 
   })
   /** Filters stay on while the app is open, so the button says how many are. */
   const label = () => {
-    const on = [favoritesOnly, brilliantOnly, ...(['result', 'bot', 'sort'] as const).map((k) => filter[k] !== ANY[k])].filter(Boolean).length
+    const on = Number(favoritesOnly) + Number(brilliantOnly) + narrowed()
     opener.textContent = on ? `Filter (${on})` : 'Filter'
     opener.classList.toggle('on', on > 0)
   }
@@ -116,15 +117,14 @@ export async function mountSaved(root: HTMLElement, { onScreen, attempt, marks, 
   if (!onScreen()) return // the user moved on while the files loaded
 
   const rows = new Map<string, HTMLElement>() // those on the page
-  const texts = new Map<string, string>() // what the search looks through
-  function found({ name, game }: (typeof games)[number]) {
-    const words = search.value.trim().toLowerCase()
-    if (!words) return true
-    let text = texts.get(name)
-    if (text === undefined) texts.set(name, (text = (game
-      ? `${game.date} ${shortDate(game.date)} ${game.white} ${game.black} ${game.result} ${details[name]?.opening ?? ''} ${game.moves.map((m) => m.san).join(' ')}`
-      : name).toLowerCase()))
-    return text.includes(words)
+  const texts = new Map<string, Searchable>() // what the search looks through
+  function searched() {
+    const fits = matcher(search.value)
+    return ({ name, game }: Listed) => {
+      let text = texts.get(name)
+      if (!text) texts.set(name, (text = game ? searchable(game, details[name]?.opening) : { about: name.toLowerCase(), moves: '', facts: [] }))
+      return fits(text)
+    }
   }
 
   /** One game: its star, the button that opens it, and Delete. */
@@ -204,23 +204,30 @@ export async function mountSaved(root: HTMLElement, { onScreen, attempt, marks, 
   }
 
   function draw() {
+    const found = searched()
     const shown = pick(games, filter, details).filter(
       (g) => (!favoritesOnly || starred.has(g.name)) && (!brilliantOnly || brilliant.has(g.name)) && found(g),
     )
-    menus.count(shown.length)
+    menus.count(shown.length, hiding())
     label()
     more.hidden = shown.length <= limit
     rows.clear()
     list.replaceChildren(...shown.slice(0, limit).map((entry) => (rows.set(entry.name, row(entry)), rows.get(entry.name)!)))
     if (!shown.length)
-      list.textContent = search.value.trim() || filter.result !== ANY.result || filter.bot !== ANY.bot ? 'No games match.' : brilliantOnly
+      list.textContent = search.value.trim() || narrowed() ? 'No games match.' : brilliantOnly
         ? 'No brilliant moves found yet. Finished and reviewed games are checked.'
         : favoritesOnly ? 'No favorites yet.' : 'No saved games yet. Every game you play is kept here.'
     if (!games.length) list.insertAdjacentHTML('afterend', PLAY_BUTTON)
   }
   const again = () => ((limit = PAGE), (words = search.value), draw())
   more.addEventListener('click', () => ((limit += PAGE), draw()))
-  const menus = filterMenus(games, again)
+  const hiding = () => favoritesOnly || brilliantOnly || narrowed() > 0 || !!search.value.trim()
+  const menus = filterMenus(games, again, () => {
+    favoritesOnly = brilliantOnly = false
+    filters.querySelectorAll('input').forEach((box) => (box.checked = false))
+    search.value = ''
+    opener.focus() // the button that was pressed goes away
+  })
   if (games.length) {
     panel.append(menus.row)
     panel.after(menus.counter)
