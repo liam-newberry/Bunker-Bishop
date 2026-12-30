@@ -56,6 +56,29 @@ describe('phase grades', () => {
     Object.assign(back.moves[4], { san: 'exd5', uci: 'e4d5' })
     expect(tactics([chance(0), chance(0), chance(0), move('best')], back).note).toBe('Found 2 of 2 chances')
   })
+  it('neither praises taking back nor punishes failing to, nor counts leaving check', () => {
+    const chance: Evidenced = { ...move('blunder'), winDrop: 40, choices: 30, before: { cp: 300, best: 'e4d5', second: 0 } }
+    const after = (san: string) => {
+      const g = game(6)
+      for (const i of [1, 3]) Object.assign(g.moves[i], { san, uci: 'e6d5' })
+      const list = [move('best'), move('best'), chance, move('best'), chance, move('best')]
+      return grade(phaseGrades(list, g, 'white', 0), 'Tactics').note
+    }
+    expect(after('Nd5')).toBe('Found 0 of 2 chances')
+    expect(after('Nxd5')).toBe('No tactical chances')
+    expect(after('Nd5+')).toBe('No tactical chances')
+  })
+  it('holds a part back for its blunders, whatever its accuracy', () => {
+    const part = (blunders: number) => grade(phaseGrades(Array.from({ length: 60 }, (_, i) => (i % 2 === 0 && i < blunders * 2 ? { ...move('blunder'), winDrop: 16 } : move('best'))), game(60), 'white', 0), 'Openings')
+    expect(part(0).cls).toBe('great')
+    expect(part(1)).toMatchObject({ cls: 'good', note: expect.stringMatching(/, with 1 blunder$/) })
+    expect(['inaccuracy', 'mistake', 'blunder']).toContain(part(2).cls)
+  })
+  it('counts a miss among the blunders only if it cost something', () => {
+    const some = (winDrop: number) => grade(phaseGrades(Array.from({ length: 40 }, (_, i) => (i === 0 ? { ...move('miss'), winDrop } : move('best'))), game(40), 'white', 0), 'Blunders')
+    expect(some(40)).toMatchObject({ cls: 'best', note: '0 blunders, 0 mistakes and 1 costly miss in 20 moves' })
+    expect(some(3)).toMatchObject({ cls: 'great', note: '0 blunders and 0 mistakes in 20 moves' })
+  })
   it('judges conversion by what became of the lead', () => {
     const leading = Array.from({ length: 12 }, () => move('best', 95, 400))
     const after = (result: GameRecord['result'], reviewed = leading) => grade(phaseGrades(reviewed, { ...game(12), result }, 'white', 0), 'Conversion')
@@ -86,7 +109,7 @@ describe('phase grades', () => {
     expect(clock(short)).toMatchObject({ cls: 'mistake', note: '4 moves short of time' })
     // Ten seconds go a long way when each move gives three more.
     expect(clock((g) => (short(g), (g.timeControl = { baseMs: 180_000, incrementMs: 3000 }))).cls).toBe('great')
-    expect(clock((g) => (g.moves.forEach((m) => (m.elapsedMs = 1000)), (g.moves[6].elapsedMs = 20_000)), reviewed.map((m, i) => (i === 4 || i === 6 ? move('blunder') : m)))).toMatchObject({ cls: 'best', note: '1 bad move rushed with plenty left' })
+    expect(clock((g) => (g.moves.forEach((m) => (m.elapsedMs = 1000)), (g.moves[6].elapsedMs = 20_000)), reviewed.map((m, i) => (i === 4 || i === 6 ? { ...move('blunder'), winDrop: 30 } : m)))).toMatchObject({ cls: 'best', note: '1 bad move rushed with plenty left' })
     // Lost with White to move and four seconds left.
     expect(clock((g) => ((g.result = '0-1'), (g.moves[38].clockMs = 4000)))).toMatchObject({ cls: 'blunder', note: 'Lost with almost no time left' })
   })

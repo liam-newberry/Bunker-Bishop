@@ -65,6 +65,7 @@ const atLeast = (n: number, limits: number[]) => upTo(-n, limits.map((limit) => 
 // The limits spread real games over all six grades. Chosen on 1,820 Chess.com games and checked on as many others.
 const ACCURACY = [90, 80, 68, 55, 40]
 const ERRORS = [0, 0.6, 1.4, 2.4, 4] // in ten moves, a blunder counting twice
+const CAPS = [0, 2, 3] // the best a part can get with no blunder, one, or more
 const FOUND = [0.9, 0.75, 0.6, 0.45, 0.3]
 const CLOCK = [0, 0.05, 0.1, 0.17, 0.25]
 
@@ -72,6 +73,8 @@ const ENOUGH = 5 // moves, to judge a part of a game
 const AHEAD = 70 // winning chances from here on are a clear lead: about two pawns
 const BAD: MoveClass[] = ['mistake', 'miss', 'blunder']
 const mates = ({ before }: Evidenced) => !!before?.mate && before.mate > 0 && before.mate <= 3
+/** Some misses only make a won game longer. */
+const costly = (move: Evidenced) => move.winDrop >= 10
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 
 /** `parity` is 0 when the side makes the first move of the game, else 1. */
@@ -86,21 +89,29 @@ export function phaseGrades(reviewed: Evidenced[], game: GameRecord, side: 'whit
   const won = game.result === (side === 'white' ? '1-0' : '0-1')
   const lost = game.result === (side === 'white' ? '0-1' : '1-0')
 
-  // Openings, Middlegame, Endgame: the accuracy shown beside the grade decides it.
+  // Openings, Middlegame, Endgame: the accuracy shown beside the grade decides it, held back by blunders.
   const phases = phasesOf(game.moves)
   const stage = (label: string, phase: Phase, name: string): PhaseGrade => {
     const moves = mine.filter(({ i }) => phases[i] === phase).map(({ move }) => move)
     if (moves.length < ENOUGH) return { label, note: `Too few ${name} moves` }
     const accuracy = Math.round(gameAccuracy(moves))
-    return { label, cls: atLeast(accuracy, ACCURACY), note: `${accuracy}% accuracy over ${moves.length} ${name} moves` }
+    const blunders = moves.filter((m) => m.cls === 'blunder').length
+    return {
+      label,
+      cls: TIERS[Math.max(TIERS.indexOf(atLeast(accuracy, ACCURACY)), CAPS[Math.min(blunders, 2)])],
+      note: `${accuracy}% accuracy over ${moves.length} ${name} moves${blunders ? `, with ${plural(blunders, 'blunder')}` : ''}`,
+    }
   }
 
   // Tactics: a checkmate within three moves, or one move clearly better than all others, and whether you kept what it gave.
   const chances = mine.filter(({ move, i, win }) => {
     const [now, before] = [game.moves[i], game.moves[i - 1]]
-    const takesBack = !!before?.san.includes('x') && now.san.includes('x') && before.uci.slice(2, 4) === now.uci.slice(2, 4)
+    // Taking back is no find, and nor is missing it. Neither is a way out of check.
+    const best = move.before?.best || move.bestUci || (now.san.includes('x') ? now.uci : '')
+    const takesBack = !!before?.san.includes('x') && before.uci.slice(2, 4) === best.slice(2, 4)
+    const inCheck = !!before?.san.includes('+')
     const { second } = move.before ?? {}
-    const only = win >= 50 && second !== undefined && win - winPercent(second) >= 10
+    const only = !inCheck && win >= 50 && second !== undefined && win - winPercent(second) >= 10
     return (only || mates(move)) && !takesBack && (move.choices ?? 2) > 1
   })
   const found = chances.filter(({ move, i }) => move.winDrop < 5 && (!mates(move) || (i === game.moves.length - 1 && lastMove.san.endsWith('#')) || (move.after?.mate ?? 0) < 0)).length
@@ -113,13 +124,14 @@ export function phaseGrades(reviewed: Evidenced[], game: GameRecord, side: 'whit
   // Blunders: how often, so a long game isn't worse than a short one for being long.
   const count = (cls: MoveClass) => mine.filter(({ move }) => move.cls === cls).length
   const [blunders, mistakes] = [count('blunder'), count('mistake')]
+  const misses = mine.filter(({ move }) => move.cls === 'miss' && costly(move)).length
   // At best good with one blunder, an inaccuracy with two and a mistake with four.
   const decisions = mine.filter(({ move }) => (move.choices ?? 2) > 1).length
-  const errorTier = Math.max(TIERS.indexOf(upTo((10 * (2 * blunders + mistakes)) / Math.max(1, decisions), ERRORS)), [0, 2, 3, 3, 4][Math.min(blunders, 4)])
+  const errorTier = Math.max(TIERS.indexOf(upTo((10 * (2 * blunders + mistakes + misses)) / Math.max(1, decisions), ERRORS)), [0, 2, 3, 3, 4][Math.min(blunders, 4)])
   const errors: PhaseGrade =
     mine.length < ENOUGH
       ? { label: 'Blunders', note: 'Too few moves' }
-      : { label: 'Blunders', cls: TIERS[errorTier], note: `${plural(blunders, 'blunder')} and ${plural(mistakes, 'mistake')} in ${mine.length} moves` }
+      : { label: 'Blunders', cls: TIERS[errorTier], note: `${plural(blunders, 'blunder')}${misses ? `, ${plural(mistakes, 'mistake')} and ${plural(misses, 'costly miss', 'costly misses')}` : ` and ${plural(mistakes, 'mistake')}`} in ${mine.length} moves` }
 
   // Conversion: what became of a clear lead.
   const ahead = mine.filter(({ win }) => win >= AHEAD)
@@ -146,7 +158,7 @@ export function phaseGrades(reviewed: Evidenced[], game: GameRecord, side: 'whit
     const whole = baseMs + 40 * incrementMs // what a usual game gives each side
     const low = timed.filter(({ i }) => game.moves[i].clockMs + 10 * incrementMs < whole * 0.1).length
     const times = moveTimes(game)
-    const rushed = timed.filter(({ move, i }) => BAD.includes(move.cls) && (times?.[i] ?? Infinity) < whole * 0.01 && game.moves[i].clockMs > baseMs / 2).length
+    const rushed = timed.filter(({ move, i }) => BAD.includes(move.cls) && costly(move) && (times?.[i] ?? Infinity) < whole * 0.01 && game.moves[i].clockMs > baseMs / 2).length
     // Older games don't say they were lost on time, but losing on your move with next to nothing left comes to the same.
     const out = lost && reviewed.length % 2 === parity && !lastMove?.san.endsWith('#') && game.moves[timed[timed.length - 1].i].clockMs < baseMs * 0.05
     const notes = [low && `${plural(low, 'move')} short of time`, rushed && `${plural(rushed, 'bad move')} rushed with plenty left`].filter(Boolean)
