@@ -216,6 +216,8 @@ export function mountCoach(root: HTMLElement, ground: Api, takeBack: () => void,
       }
       return 20 // White starts a touch ahead
     },
+    /** Call when the game's screen closes. */
+    rest: () => live.rest(),
     close() {
       bubble.hush()
       live.close()
