@@ -16,6 +16,7 @@ import { makeSanAndPlay, parseSan } from 'chessops/san'
 import { kingCastlesTo, makeSquare, makeUci } from 'chessops/util'
 import type { NormalMove } from 'chessops/types'
 import type { FromPgn, GameRecord, MoveRecord, ToPgn } from '../types'
+import { lostOnTime, markTimeout, saysTimeout, TIMEOUT } from './ending'
 
 const MAX_BYTES = 1024 * 1024
 const RESULTS = ['1-0', '0-1', '1/2-1/2', '*'] as const
@@ -49,6 +50,7 @@ export const toPgn: ToPgn = (game) => {
     ['Result', game.result],
     ['TimeControl', baseMs || incrementMs ? `${baseMs / 1000}+${incrementMs / 1000}` : '-'],
   ])
+  if (lostOnTime(game)) pgn.headers.set('Termination', TIMEOUT)
   if (game.moves.length) {
     const start = Chess.fromSetup(parseFen(game.moves[0].fenBefore).unwrap()).unwrap()
     setStartingPosition(pgn.headers, start) // adds FEN only if it isn't the normal start
@@ -99,7 +101,7 @@ export const fromPgn: FromPgn = (text) => {
   if (!moves.length && !pgn.headers.has('Result')) throw new Error('No chess moves found in this file')
 
   const [base, increment] = (pgn.headers.get('TimeControl') ?? '').split('+').map(Number)
-  return {
+  const game = {
     moves,
     timeControl: { baseMs: base * 1000 || 0, incrementMs: increment * 1000 || 0 },
     white: pgn.headers.get('White') ?? '?',
@@ -107,4 +109,6 @@ export const fromPgn: FromPgn = (text) => {
     result: RESULTS.find((r) => r === pgn.headers.get('Result')) ?? '*',
     date: pgn.headers.get('Date') ?? '????.??.??',
   } satisfies GameRecord
+  if (saysTimeout(pgn.headers.get('Termination'))) markTimeout(game)
+  return game
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Evidenced } from './analyse'
-import { phaseGrades, phaseOf, phasesOf } from './phases'
+import { markTimeout } from '../pgn/ending'
+import { phaseGrades, phasesOf } from './phases'
 import type { GameRecord, MoveClass, ReviewedMove } from '../types'
 
 const move = (cls: MoveClass, accuracy = 95, cpWhite = 0): ReviewedMove => ({ cls, accuracy, cpWhite, bestUci: '', winDrop: 0 })
@@ -31,6 +32,7 @@ describe('phase grades', () => {
     expect(some(60, 3).cls).toBe('inaccuracy')
     expect(some(100, 1).cls).toBe('good')
     expect(some(100, 2).cls).toBe('inaccuracy')
+    expect(some(100, 4).cls).toBe('mistake')
     expect(some(40, 1, 'mistake')).toEqual({ label: 'Blunders', cls: 'best', note: '0 blunders and 1 mistake in 40 moves' })
   })
   it('grades each part by the accuracy it shows', () => {
@@ -88,24 +90,41 @@ describe('phase grades', () => {
     // Lost with White to move and four seconds left.
     expect(clock((g) => ((g.result = '0-1'), (g.moves[38].clockMs = 4000)))).toMatchObject({ cls: 'blunder', note: 'Lost with almost no time left' })
   })
-  it('stays in the endgame when a pawn becomes a queen', () => {
-    const at = (board: string) => ({ fenBefore: `${board} w - - 0 40` })
-    expect(phasesOf([at('4k3/8/8/8/8/8/8/QRR1K3'), at('4k3/8/8/8/8/8/8/QR2K3'), at('4k3/8/8/8/8/8/8/QQRRK3')])).toEqual(['endgame', 'endgame', 'endgame'])
-    expect(phasesOf([at('q3k3/8/8/8/8/8/8/QRR1K3'), at('4k3/8/8/8/8/8/8/QR2K3'), at('q3k3/8/8/8/8/8/8/QRR1K3')])).toEqual(['middlegame', 'endgame', 'endgame'])
+  it('splits a game where Lichess does', () => {
+    const at = (board: string) => ({ fenBefore: `${board} w - - 0 20` })
+    const start = at('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR')
+    const developed = at('3r1rk1/pppbqppp/2np1n2/2b1p3/2B1P3/2NPBN2/PPP1QPPP/3R1RK1')
+    const bare = at('4k3/8/8/8/8/8/8/QR2K3')
+    expect(phasesOf([start, developed, start, bare])).toEqual(['opening', 'middlegame', 'middlegame', 'endgame'])
+    expect(phasesOf([at('r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2N2N2/PPPP1PPP/R1BQK2R')])).toEqual(['opening']) // still with pieces at home
+    // Ten pieces left is a middle game wherever they stand, and six an endgame.
+    expect(phasesOf([at('rnbqk3/pppppppp/8/8/8/8/PPPPPPPP/RNBQKB2')])).toEqual(['middlegame'])
+    expect(phasesOf([at('rn1qk3/8/8/8/8/8/8/RN1QK3')])).toEqual(['endgame'])
+    expect(phasesOf([bare, at('rnbqk3/8/8/8/8/8/8/QQRRK3')])).toEqual(['endgame', 'endgame']) // a new queen changes nothing
   })
-  it('knows a game can begin in the endgame or the middle game', () => {
-    expect(phaseOf('4k3/8/8/8/8/8/8/3QK3 w - - 0 1', 0)).toBe('endgame')
-    expect(phaseOf('r1bq1rk1/ppp2ppp/2np1n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQ1RK1 w - - 0 23', 0)).toBe('middlegame')
-    expect(phaseOf('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', 0)).toBe('opening')
+  it('knows a loss on time when the game says so', () => {
+    const g = { ...game(20), result: '0-1' as const }
+    const reviewed = Array.from({ length: 20 }, () => move('best'))
+    expect(grade(phaseGrades(reviewed, g, 'white', 0), 'Clock').cls).toBe('great')
+    markTimeout(g)
+    expect(grade(phaseGrades(reviewed.slice(0, 4), g, 'white', 0), 'Clock').cls).toBe('blunder') // however short
+    expect(grade(phaseGrades(reviewed, g, 'white', 0), 'Clock')).toMatchObject({ cls: 'blunder', note: 'Lost on time' })
+    expect(grade(phaseGrades(reviewed, g, 'black', 1), 'Clock').cls).toBe('great')
+  })
+  it('counts a short checkmate as a chance, missed if the mate is gone', () => {
+    const mating = (after: Partial<NonNullable<Evidenced['after']>>): Evidenced => ({ ...move('best'), choices: 30, before: { cp: 10_000, mate: 2, best: '', second: 9000 }, after: { cp: -900, best: '', ...after } })
+    const list = [mating({ cp: -10_000, mate: -1 }), mating({}), move('best')].flatMap((m) => [m, move('best')])
+    expect(grade(phaseGrades(list, game(6), 'white', 0), 'Tactics').note).toBe('Found 1 of 2 chances')
   })
   it('has no clock grade without a clock', () => {
     expect(grade(phaseGrades([move('best')], game(1, 0), 'white', 0), 'Clock').cls).toBeUndefined()
   })
   it('splits later moves into middle game and end game by material', () => {
     const full = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
+    const half = 'rnbqk3/pppppppp/8/8/8/8/PPPPPPPP/RNBQKB2 w - - 0 11'
     const bare = '8/5k2/8/8/8/8/4K3/R7 w - - 0 1'
     const g = game(40)
-    g.moves.forEach((m, i) => (m.fenBefore = i < 30 ? full : bare))
+    g.moves.forEach((m, i) => (m.fenBefore = i < 20 ? full : i < 30 ? half : bare))
     const reviewed = Array.from({ length: 40 }, () => move('best'))
     const grades = phaseGrades(reviewed, g, 'white', 0)
     expect(grade(grades, 'Middlegame').note).toBe('100% accuracy over 5 middlegame moves')
