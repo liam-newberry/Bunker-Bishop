@@ -63,7 +63,7 @@ const upTo = (n: number, limits: number[]) => TIERS[limits.filter((limit) => n >
 const atLeast = (n: number, limits: number[]) => upTo(-n, limits.map((limit) => -limit))
 
 // The limits spread real games over all six grades. Chosen on 1,820 Chess.com games and checked on as many others.
-const ACCURACY = [90, 80, 68, 55, 40]
+const ACCURACY = [94, 88, 74, 50, 15] // chosen to agree with 225 grades given by hand
 const ERRORS = [0, 0.6, 1.4, 2.4, 4] // in ten moves, a blunder counting twice
 const CAPS = [0, 2, 3] // the best a part can get with no blunder, one, or more
 const FOUND = [0.8, 0.7, 0.45, 0.26, 0.12] // one slip alone, 0.25, is a mistake
@@ -91,17 +91,21 @@ export function phaseGrades(reviewed: Evidenced[], game: GameRecord, side: 'whit
   const won = game.result === (side === 'white' ? '1-0' : '0-1')
   const lost = game.result === (side === 'white' ? '0-1' : '1-0')
 
-  // Openings, Middlegame, Endgame: the accuracy shown beside the grade decides it, held back by blunders.
+  // Openings, Middlegame, Endgame: the accuracy shown beside the grade, less half of what you let go of your best
+  // position there. A bad start isn't held against you, nor do your opponent's gifts count for you. Held back by blunders.
   const phases = phasesOf(game.moves)
   const stage = (label: string, phase: Phase, name: string): PhaseGrade => {
-    const moves = mine.filter(({ i }) => phases[i] === phase).map(({ move }) => move)
+    const part = mine.filter(({ i }) => phases[i] === phase)
+    const moves = part.map(({ move }) => move)
     if (moves.length < ENOUGH) return { label, note: `Too few ${name} moves` }
     const accuracy = Math.round(gameAccuracy(moves))
     const blunders = moves.filter((m) => m.cls === 'blunder').length
+    const end = part[part.length - 1]
+    const fall = Math.max(...part.map(({ win }) => win)) - (end.win - end.move.winDrop)
     return {
       label,
-      cls: TIERS[Math.max(TIERS.indexOf(atLeast(accuracy, ACCURACY)), CAPS[Math.min(blunders, 2)])],
-      note: `${accuracy}% accuracy over ${moves.length} ${name} moves${blunders ? `, with ${plural(blunders, 'blunder')}` : ''}`,
+      cls: TIERS[Math.max(TIERS.indexOf(atLeast(accuracy - fall / 2, ACCURACY)), CAPS[Math.min(blunders, 2)])],
+      note: `${accuracy}% accuracy over ${moves.length} ${name} moves${blunders ? `, with ${plural(blunders, 'blunder')}` : ''}${fall >= 20 ? ', losing ground' : ''}`,
     }
   }
 

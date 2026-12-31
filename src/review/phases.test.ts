@@ -35,11 +35,11 @@ describe('phase grades', () => {
     expect(some(100, 4).cls).toBe('mistake')
     expect(some(40, 1, 'mistake')).toEqual({ label: 'Blunders', cls: 'best', note: '0 blunders and 1 mistake in 40 moves' })
   })
-  it('grades each part by the accuracy it shows', () => {
+  it('grades each part by the accuracy it shows, when no ground was lost', () => {
     for (const drop of [0, 1, 3, 6, 12, 25, 50]) {
-      const { cls, note } = grade(phaseGrades(Array.from({ length: 20 }, () => ({ ...move('good'), winDrop: drop })), game(20), 'white', 0), 'Openings')
+      const { cls, note } = grade(phaseGrades(Array.from({ length: 20 }, () => ({ ...move('good'), winDrop: drop })).map((m, i) => (i === 18 ? { ...m, winDrop: 0 } : m)), game(20), 'white', 0), 'Openings')
       const shown = Number(/^(\d+)%/.exec(note)![1])
-      expect(cls).toBe(shown >= 90 ? 'great' : shown >= 80 ? 'best' : shown >= 68 ? 'good' : shown >= 55 ? 'inaccuracy' : shown >= 40 ? 'mistake' : 'blunder')
+      expect(cls).toBe(shown >= 94 ? 'great' : shown >= 88 ? 'best' : shown >= 74 ? 'good' : shown >= 50 ? 'inaccuracy' : shown >= 15 ? 'mistake' : 'blunder')
     }
     expect(grade(phaseGrades(Array.from({ length: 8 }, () => move('best')), game(8), 'white', 0), 'Openings').cls).toBeUndefined()
   })
@@ -71,6 +71,13 @@ describe('phase grades', () => {
     expect(after('Nxd5')).toBe('No tactical chances')
     expect(after('Nd5+')).toBe('No tactical chances')
     expect(after('Nxd5', 40)).toBe('Gave away 2 chances')
+  })
+  it('counts the ground you lost in a part, but not a bad start or a gift', () => {
+    const part = (...wins: number[]) => grade(phaseGrades(wins.flatMap((cp): Evidenced[] => [{ ...move('best'), before: { cp, best: '' } }, move('best')]), game(wins.length * 2), 'white', 0), 'Openings')
+    expect(part(0, 0, 0, 0, 0, 0).cls).toBe('great')
+    expect(part(-600, -600, -600, -600, -600, -600).cls).toBe('great')
+    expect(part(-600, -600, -600, 600, 600, 600).cls).toBe('great')
+    expect(part(600, 600, 600, 0, 0, 0)).toEqual({ label: 'Openings', cls: 'good', note: '100% accuracy over 6 opening moves, losing ground' })
   })
   it('holds a part back for its blunders, whatever its accuracy', () => {
     const part = (blunders: number) => grade(phaseGrades(Array.from({ length: 60 }, (_, i) => (i % 2 === 0 && i < blunders * 2 ? { ...move('blunder'), winDrop: 16 } : move('best'))), game(60), 'white', 0), 'Openings')
