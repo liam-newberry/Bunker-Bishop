@@ -56,7 +56,8 @@ export function phasesOf(moves: { fenBefore: string }[]): Phase[] {
   })
 }
 
-const TIERS: MoveClass[] = ['great', 'best', 'good', 'inaccuracy', 'mistake', 'blunder']
+/** The grades a part of a game can get, best first. */
+export const TIERS: MoveClass[] = ['great', 'best', 'good', 'inaccuracy', 'mistake', 'blunder']
 /** The first grade whose limit `n` keeps within, lower being better, or the last. */
 const upTo = (n: number, limits: number[]) => TIERS[limits.filter((limit) => n > limit).length]
 /** The same with higher being better. */

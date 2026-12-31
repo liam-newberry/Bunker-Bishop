@@ -775,6 +775,10 @@ el('today').click()
 el('play').addEventListener('click', () => (say(''), show('game')))
 // Empty screens offer a way on.
 other.addEventListener('click', (event) => (event.target as HTMLElement).closest('[data-go]') && el('play').click())
+other.addEventListener('click', (event) => {
+  const to = (event.target as HTMLElement).closest<HTMLElement>('[data-goto]')?.dataset.goto
+  if (to) el(to).click()
+})
 const match = mountMatch(app.querySelector('[data-id="setup"]')!, estimate)
 // The last moves, results and clocks get to the disk before the window goes.
 void (async () => getCurrentWindow().onCloseRequested((event) => (event.preventDefault(), void leaveApp(() => getCurrentWindow().destroy()))))().catch(() => {}) // no window outside the app

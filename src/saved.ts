@@ -1,12 +1,20 @@
 // What the saved-games list shows about a game. No DOM.
 import { INITIAL_BOARD_FEN } from 'chessops/fen'
 import { gameAccuracy } from './review/accuracy'
-import type { GameRecord, ReviewedMove, TimeControl } from './types'
+import { phaseGrades } from './review/phases'
+import type { GameRecord, MoveClass, ReviewedMove, TimeControl } from './types'
 
 export type Outcome = 'win' | 'loss' | 'draw'
 /** `scale` says how accuracy was worked out: missing is a plain average, 2 the first match to Chess.com's, 3 the one learned from it.
- *  `best` is the highest it has been, if that is higher, so a new way of working it out can't take away what you earned. */
-export interface Summary { accuracy?: number; opening?: string; scale?: 2 | 3; best?: number }
+ *  `best` is the highest it has been, if that is higher, so a new way of working it out can't take away what you earned.
+ *  `grades` has your grade for each part of the game by its label, without those that had nothing to judge. */
+export interface Summary { accuracy?: number; opening?: string; scale?: 2 | 3; best?: number; grades?: Record<string, MoveClass>; graded?: number }
+
+/** Raise this when the grades of phases.ts change, so those of old games are worked out again. */
+export const GRADING = 1
+
+/** Whether a summary was made the way they are now. */
+export const upToDate = (summary: Summary) => summary.scale === 3 && summary.graded === GRADING
 
 /** Whether a game began at the usual start. Games from a position don't count in your results. */
 export const fromStart = ({ moves }: GameRecord) => !moves[0]?.fenBefore || moves[0].fenBefore.startsWith(INITIAL_BOARD_FEN)
@@ -69,13 +77,15 @@ export const myPlies = (game: GameRecord) => game.moves.flatMap((_, i) => (i % 2
 /** Your own moves in a review. */
 const myMoves = (game: GameRecord, reviewed: ReviewedMove[]) => reviewed.filter((_, i) => i % 2 === myParity(game))
 
-/** Your accuracy and the opening reached, from a review. */
+/** Your accuracy, your grades and the opening reached, from a review. */
 export function summarise(game: GameRecord, reviewed: ReviewedMove[]): Summary {
   const opening = reviewed.map((m) => m.opening).filter(Boolean).pop()
   const mine = myMoves(game, reviewed)
   // Playing from a book says nothing about you, though it is 100% right.
   const accuracy = mine.some((m) => m.cls !== 'book') ? Math.round(gameAccuracy(mine) * 10) / 10 : undefined
-  return { accuracy, opening, scale: 3 }
+  const side = mySide(game)
+  const grades = side && Object.fromEntries(phaseGrades(reviewed, game, side, myParity(game)!).flatMap(({ label, cls }) => (cls ? [[label, cls]] : [])))
+  return { accuracy, opening, scale: 3, ...(grades && { grades }), graded: GRADING }
 }
 
 /** A game's new summary in place of its old one. */

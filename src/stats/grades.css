@@ -1,0 +1,8 @@
+.usual-grades { display: grid; gap: 8px; }
+.usual-grades table { width: 100%; }
+.page .usual-grades tr > * { text-align: left; }
+.usual-grades .grade { width: 18px; height: 18px; flex: none; }
+.usual-grades .usual { display: inline-flex; align-items: center; gap: 7px; text-transform: capitalize; font-weight: 600; }
+.usual-grades .latest { display: flex; gap: 3px; }
+.usual-grades .weakest { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+@media (max-width: 560px) { .usual-grades tr > :nth-child(3) { display: none; } }
