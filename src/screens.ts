@@ -9,6 +9,7 @@ import type { Entry } from './stats/breakdown'
 import { renderBreakdown } from './stats/breakdownView'
 import { lineChart } from './stats/lineChart'
 import { mainRating } from './stats/progress'
+import { gradesHtml } from './stats/gradesView'
 import { progressHtml } from './stats/progressView'
 import { history, totals, type Played } from './stats/stats'
 import { shortDate } from './dates'
@@ -34,7 +35,7 @@ export function renderStats(root: HTMLElement, entries: Entry[], ledger?: Ledger
   const played = history(entries.map((e) => e.game))
   const mine = entries.filter((e) => history([e.game]).length)
   const main = mainRating(played, ledger)
-  root.innerHTML = `<div class="page"><h2>Your stats</h2>${main ? progressHtml(main, mine) : `<p>Finish a game against a bot, without the coach, to see stats.</p>${PLAY_BUTTON}`}</div>`
+  root.innerHTML = `<div class="page"><h2>Your stats</h2>${main ? progressHtml(main, mine) + gradesHtml(mine) : `<p>Finish a game against a bot, without the coach, to see stats.</p>${PLAY_BUTTON}`}</div>`
   const page = root.querySelector<HTMLElement>('.page')!
   if (!main) {
     renderRated(page, ledger)

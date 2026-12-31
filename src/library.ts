@@ -9,7 +9,7 @@ import { fromPgn, toPgn } from './pgn/pgn'
 import { overall } from './review/accuracy'
 import type { Ratings, Scale } from './review/rating'
 import { packRatings, packReview, reviewName, unpackRatings, unpackReview } from './review/store'
-import { renewed, summarise, type Summary } from './saved'
+import { GRADING, renewed, summarise, upToDate, type Summary } from './saved'
 import type { GameRecord, ReviewedMove } from './types'
 
 const DIR = 'games'
@@ -130,10 +130,10 @@ export function setSummary(name: string, summary: Summary | undefined) {
   })
 }
 
-/** Works out accuracy the newest way for games whose summary is older, from their kept reviews. Once for each game. */
+/** Works out accuracy and grades the newest way for games whose summary is older, from their kept reviews. Once for each game. */
 export async function renewSummaries(games: Listed[]) {
   const all = await summaries()
-  const old = games.flatMap(({ name, game }) => (game && all[name] && all[name].scale !== 3 ? [{ name, game }] : []))
+  const old = games.flatMap(({ name, game }) => (game && all[name] && !upToDate(all[name]) ? [{ name, game }] : []))
   if (!old.length) return
   const found: [string, Summary | undefined][] = []
   for (const { name, game } of old) {
@@ -143,7 +143,7 @@ export async function renewSummaries(games: Listed[]) {
   return queue(async () => {
     const all = await summaries() // it may have changed since
     for (const [name, now] of found)
-      if (all[name] && all[name].scale !== 3) all[name] = now ? renewed(all[name], now) : { ...all[name], scale: 3 } // no review to go by: it stays
+      if (all[name] && !upToDate(all[name])) all[name] = now ? renewed(all[name], now) : { ...all[name], scale: 3, grades: undefined, graded: GRADING } // no review to go by: its accuracy stays
     await replace('summaries.json', JSON.stringify(all))
   })
 }

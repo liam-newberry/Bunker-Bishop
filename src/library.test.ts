@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fromPgn, toPgn } from './pgn/pgn'
-import { earnedAccuracy } from './saved'
+import { earnedAccuracy, GRADING } from './saved'
 
 const disk = new Map<string, string>()
 let full = false // nothing can be written
@@ -53,7 +53,8 @@ describe('library', () => {
     expect(all['a.pgn'].accuracy).toBeLessThan(90)
     expect(all['a.pgn']).toMatchObject({ scale: 3, best: 99.5 })
     expect(earnedAccuracy(all['a.pgn'])).toBe(99.5)
-    expect(all['b.pgn']).toEqual({ accuracy: 70, scale: 3 })
+    expect(all['a.pgn'].grades).toEqual({ Tactics: 'mistake' })
+    expect(all['b.pgn']).toEqual({ accuracy: 70, scale: 3, graded: GRADING })
     expect(all['gone.pgn']).toEqual({ accuracy: 60, scale: 2 })
 
     await setSummary('a.pgn', { accuracy: 40, scale: 3 }) // reviewed again
