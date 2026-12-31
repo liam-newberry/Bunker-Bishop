@@ -7,7 +7,7 @@ import { splitGames } from './import/split'
 import { mountPicker } from './import/view'
 import { fromPgn, toPgn } from './pgn/pgn'
 import { mountGame } from './game/view'
-import { adopt, deleteGame, exportGame, fileOf, flush, keepRatings, keepReview, listGames, marked, newestGame, openGame, readGame, renewSummaries, savedRatings, savedReview, saveGame, setMark, setSummary, settled, summaries, type Listed, type Mark } from './library'
+import { adopt, deleteGame, exportGame, exportPicture, fileOf, flush, keepRatings, keepReview, listGames, marked, newestGame, openGame, readGame, renewSummaries, savedRatings, savedReview, saveGame, setMark, setSummary, settled, summaries, type Listed, type Mark } from './library'
 import { afterGames } from './afterGames'
 import { leave as leaveApp, onClosing } from './closing'
 import { getCurrentWindow } from '@tauri-apps/api/window'
@@ -308,6 +308,7 @@ function review(game: GameRecord, name = fileOf(game), key = name && `bot:${name
     { saved: (reviewed) => savedRatings(game, reviewed, scale), keep: (reviewed, found) => void keepRatings(game, reviewed, found, scale).catch(() => {}) },
     scale,
     practiceTheme,
+    (png) => exportPicture(game, png),
   )
   leave = () => {
     close()

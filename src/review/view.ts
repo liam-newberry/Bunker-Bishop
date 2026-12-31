@@ -33,6 +33,8 @@ import { mountTimes } from './timesView'
 import { solves } from './retry'
 import { chance, takeaway, type Moment, type Takeaway } from './takeaway'
 import { createReview } from './review'
+import { cardOf } from './card'
+import { showShare } from './shareView'
 import { faceOf } from '../characters/faces'
 import { botOf, mySide as sideOf, outcome, titleOf } from '../saved'
 import { chosenDepth } from './store'
@@ -57,6 +59,8 @@ export function mountReview(
   scale?: Scale,
   /** Opens puzzles of one kind. */
   practice?: (theme: string) => void,
+  /** Saves the picture of the review. False if you cancelled. */
+  savePicture?: (png: Uint8Array) => Promise<boolean>,
 ) {
   const depth = chosenDepth()
   root.innerHTML = `
@@ -107,6 +111,7 @@ export function mountReview(
             <button data-id="copy-position">Copy position</button>
           </div>
         </div>
+        <button data-id="share" disabled>Share picture</button>
       </div>
     </div>`
   const el = (id: string) => root.querySelector<HTMLElement>(`[data-id="${id}"]`)!
@@ -145,6 +150,8 @@ export function mountReview(
   const square = (uci: string, at: number) => uci.slice(at, at + 2) as Key
   let results: Evidenced[] = []
   let finds: Finds = {}
+  let rated: Ratings | undefined
+  let accuracies = { white: '–', black: '–' }
   let current = -1 // the move on the board; -1 is the starting position
   const times = mountTimes(el('lines'), game, (index) => results.length && show(index))
 
@@ -653,6 +660,7 @@ export function mountReview(
       const side = reviewed.filter((_, i) => i % 2 === parity)
       return side.some((m) => m.cls !== 'book') ? gameAccuracy(side).toFixed(1) : '–'
     }
+    accuracies = { white: average(white), black: average(1 - white) }
     const own = (parity: number) => reviewed.filter((m, i) => i % 2 === parity && m.cls !== 'book').length
     const rateable = Math.max(own(0), own(1)) >= MIN_MOVES
     const opening = reviewed.map((m) => m.opening).filter(Boolean).pop()
@@ -681,7 +689,7 @@ export function mountReview(
     }
     el('counts').innerHTML =
       sides +
-      (own(0) || own(1) ? boxes('Accuracy', average(white), average(1 - white)) : '') +
+      (own(0) || own(1) ? boxes('Accuracy', accuracies.white, accuracies.black) : '') +
       (!rateable ? '<tr><td colspan="3" class="too-short">This game was too short to rate.</td></tr>' : boxes(`Game rating ±${scale ? 200 : 150}`, '…', '…', ` data-id="ratings" title="The rating whose players would most likely have chosen these moves, on the scale of ${scale ? 'Chess.com' : 'Lichess'}. Half come within ${scale ? 200 : 150} of the player’s real rating: people play above and below it."`)) +
       ALL.map(row).join('')
     el('grades').innerHTML = sides + phaseRows(white)
@@ -724,6 +732,7 @@ export function mountReview(
     }
     if (closed) return
     finds = found?.finds ?? {}
+    rated = found
     showFind()
     if (!root.querySelector('[data-id="ratings"]')) return // too short to rate
     const boxes = el('ratings').querySelectorAll('b')
@@ -752,6 +761,18 @@ export function mountReview(
     show(Math.round(((event.clientX - left) / width) * (results.length - 1)))
   })
 
+  el('share').hidden = !savePicture
+  el('share').addEventListener('click', () => {
+    const labels = results.map((m, i) => labelOf(m.cls, game.moves[i].fenBefore))
+    showShare({
+      card: (me) => cardOf(game, labels, accuracies, rated, el('opening').textContent!, me),
+      mine: !!sideOf(game),
+      fen: positions[positions.length - 1],
+      last: lastMove?.uci,
+      turned: ground.state.orientation === 'black',
+      save: savePicture!,
+    })
+  })
   el('flip').addEventListener('click', () => flip())
   el('auto').addEventListener('click', () => (auto ? stopAuto() : startAuto()))
   el('key').addEventListener('click', nextKey)
@@ -815,7 +836,9 @@ export function mountReview(
       if (closed) return
       draw(reviewed)
       if (fresh) onDone?.(reviewed, depth)
-      rate(reviewed).catch(() => closed || root.querySelectorAll('[data-id="ratings"] b').forEach((b) => (b.textContent = '–')))
+      rate(reviewed)
+        .catch(() => closed || root.querySelectorAll('[data-id="ratings"] b').forEach((b) => (b.textContent = '–')))
+        .finally(() => ((el('share') as HTMLButtonElement).disabled = !reviewed.length)) // the ratings go on the picture
     },
     (error) => void (closed || (el('status').textContent = String(error))),
   )
