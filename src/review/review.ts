@@ -5,8 +5,9 @@ import { createGate } from './gate'
 import { createStockfish, type Engine, type Evaluation } from './engine'
 import { DEPTHS } from './store'
 
-/** Each takes about 400 MB while a review runs, so no more than two. */
-const engineCount = () => Math.min(2, Math.max(1, Math.floor((navigator.hardwareConcurrency || 2) / 2)))
+/** Each takes about 400 MB while a review runs, so no more than two, or three for the deepest one when you are waiting for it. */
+const engineCount = (depth: number, quiet: boolean) =>
+  Math.min(depth >= DEPTHS.Deepest && !quiet ? 3 : 2, Math.max(1, Math.floor((navigator.hardwareConcurrency || 2) / 2)))
 
 /** How much further the second look goes. */
 const FURTHER = 4
@@ -72,7 +73,7 @@ export function createReview(depth = () => DEPTHS.Normal, quiet = false) {
       try {
         if (mine !== asked) throw new Error('The review was stopped')
         if (aside) continue
-        current = engines = Array.from({ length: engineCount() }, lazy)
+        current = engines = Array.from({ length: engineCount(quick, quiet) }, lazy)
         if (quiet) standAside = () => {
           aside = true
           for (const engine of current) engine.close()
