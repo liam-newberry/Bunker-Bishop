@@ -66,7 +66,7 @@ const atLeast = (n: number, limits: number[]) => upTo(-n, limits.map((limit) => 
 const ACCURACY = [90, 80, 68, 55, 40]
 const ERRORS = [0, 0.6, 1.4, 2.4, 4] // in ten moves, a blunder counting twice
 const CAPS = [0, 2, 3] // the best a part can get with no blunder, one, or more
-const FOUND = [0.9, 0.75, 0.6, 0.45, 0.3]
+const FOUND = [0.85, 0.7, 0.55, 0.4, 0.2]
 const CLOCK = [0, 0.05, 0.1, 0.17, 0.25]
 
 const ENOUGH = 5 // moves, to judge a part of a game
@@ -104,22 +104,27 @@ export function phaseGrades(reviewed: Evidenced[], game: GameRecord, side: 'whit
     }
   }
 
-  // Tactics: a checkmate within three moves, or one move clearly better than all others, and whether you kept what it gave.
-  const chances = mine.filter(({ move, i, win }) => {
-    const [now, before] = [game.moves[i], game.moves[i - 1]]
+  // Tactics: the chances you had, whether you kept what each gave, and the ones you walked into.
+  /** A checkmate within three moves, or one move clearly better than all others, for whoever is to move. */
+  const chance = (i: number, answer = false) => {
+    const [move, now, last] = [reviewed[i], game.moves[i], game.moves[i - 1]]
+    if (!move?.before) return false
     // Taking back is no find, and nor is missing it. Neither is a way out of check.
-    const best = move.before?.best || move.bestUci || (now.san.includes('x') ? now.uci : '')
-    const takesBack = !!before?.san.includes('x') && before.uci.slice(2, 4) === best.slice(2, 4)
-    const inCheck = !!before?.san.includes('+')
-    const { second } = move.before ?? {}
-    const only = !inCheck && win >= 50 && second !== undefined && win - winPercent(second) >= 10
+    const best = move.before.best || move.bestUci || (now.san.includes('x') ? now.uci : '')
+    const takesBack = !answer && !!last?.san.includes('x') && last.uci.slice(2, 4) === best.slice(2, 4)
+    const { cp, second } = move.before
+    const only = !last?.san.includes('+') && winPercent(cp) >= 50 && second !== undefined && winPercent(cp) - winPercent(second) >= 10
     return (only || mates(move)) && !takesBack && (move.choices ?? 2) > 1
-  })
+  }
+  const chances = mine.filter(({ i }) => chance(i))
   const found = chances.filter(({ move, i }) => move.winDrop < 5 && (!mates(move) || (i === game.moves.length - 1 && lastMove.san.endsWith('#')) || (move.after?.mate ?? 0) < 0)).length
+  const walked = mine.filter(({ move, i }) => costly(move) && !chance(i) && chance(i + 1, true)).length
+  const seen = chances.length + walked
   const tactics: PhaseGrade = {
     label: 'Tactics',
-    ...(chances.length > 1 && { cls: atLeast(found / chances.length, FOUND) }),
-    note: chances.length ? `Found ${found} of ${plural(chances.length, 'chance')}${chances.length > 1 ? '' : ', too few to judge'}` : 'No tactical chances',
+    // Half a find more in one chance more, so that one or two say less than many.
+    ...(seen && { cls: atLeast((found + 0.5) / (seen + 1), FOUND) }),
+    note: [chances.length && `Found ${found} of ${plural(chances.length, 'chance')}`, walked && `${chances.length ? 'walked' : 'Walked'} into ${walked}${chances.length ? '' : ` ${walked === 1 ? 'tactic' : 'tactics'}`}`].filter(Boolean).join(', ') || 'No tactical chances',
   }
 
   // Blunders: how often, so a long game isn't worse than a short one for being long.

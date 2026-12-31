@@ -47,7 +47,10 @@ describe('phase grades', () => {
     const chance = (winDrop: number, over = {}): Evidenced => ({ ...move('best'), winDrop, choices: 30, before: { cp: 300, best: '', second: 0 }, ...over })
     const tactics = (list: Evidenced[], g = game(list.length * 2)) => grade(phaseGrades(list.flatMap((m) => [m, move('best')]), g, 'white', 0), 'Tactics')
     expect(tactics([chance(0), chance(30), chance(0), chance(12)])).toEqual({ label: 'Tactics', cls: 'inaccuracy', note: 'Found 2 of 4 chances' })
-    expect(tactics([chance(0)])).toEqual({ label: 'Tactics', note: 'Found 1 of 1 chance, too few to judge' })
+    // One chance says less than several.
+    expect(tactics([chance(0)])).toEqual({ label: 'Tactics', cls: 'best', note: 'Found 1 of 1 chance' })
+    expect(tactics([chance(30)]).cls).toBe('mistake')
+    expect([tactics([chance(0), chance(0), chance(0)]).cls, tactics([chance(30), chance(30)]).cls]).toEqual(['great', 'blunder'])
     // Not chances: the only legal move, another move as good, and a lost position.
     expect(tactics([chance(0, { choices: 1 }), chance(0, { before: { cp: 300, best: '', second: 290 } }), chance(0, { before: { cp: -300, best: '', second: -900 } })]).note).toBe('No tactical chances')
     // Nor is taking back.
@@ -165,6 +168,17 @@ describe('phase grades', () => {
     expect(grade(phaseGrades(reviewed.slice(0, 4), g, 'white', 0), 'Clock').cls).toBe('blunder') // however short
     expect(grade(phaseGrades(reviewed, g, 'white', 0), 'Clock')).toMatchObject({ cls: 'blunder', note: 'Lost on time' })
     expect(grade(phaseGrades(reviewed, g, 'black', 1), 'Clock').cls).toBe('great')
+  })
+  it('counts the tactics you walk into', () => {
+    const bad: Evidenced = { ...move('blunder'), winDrop: 40, choices: 30, before: { cp: 0, best: '', second: 0 } }
+    const reply: Evidenced = { ...move('best'), choices: 30, before: { cp: 400, best: '', second: 0 } }
+    const tactics = (list: Evidenced[]) => grade(phaseGrades(list, game(list.length), 'white', 0), 'Tactics')
+    expect(tactics([bad, reply])).toEqual({ label: 'Tactics', cls: 'mistake', note: 'Walked into 1 tactic' })
+    const chance: Evidenced = { ...reply, winDrop: 0 }
+    expect(tactics([chance, move('best'), bad, reply]).note).toBe('Found 1 of 1 chance, walked into 1')
+    // Not when any reply is as good, nor twice for one move that was a missed chance too.
+    expect(tactics([bad, { ...reply, before: { cp: 400, best: '', second: 390 } }]).note).toBe('No tactical chances')
+    expect(tactics([{ ...chance, winDrop: 40 }, reply]).note).toBe('Found 0 of 1 chance')
   })
   it('counts a short checkmate as a chance, missed if the mate is gone', () => {
     const mating = (after: Partial<NonNullable<Evidenced['after']>>): Evidenced => ({ ...move('best'), choices: 30, before: { cp: 10_000, mate: 2, best: '', second: 9000 }, after: { cp: -900, best: '', ...after } })
