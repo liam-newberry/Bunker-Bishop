@@ -62,15 +62,16 @@ const upTo = (n: number, limits: number[]) => TIERS[limits.filter((limit) => n >
 /** The same with higher being better. */
 const atLeast = (n: number, limits: number[]) => upTo(-n, limits.map((limit) => -limit))
 
-// The limits spread real games over all six grades. Chosen on 1,820 Chess.com games and checked on as many others.
-const ACCURACY = [94, 88, 74, 50, 15] // chosen to agree with 225 grades given by hand
-const ERRORS = [0, 0.6, 1.4, 2.4, 4] // in ten moves, a blunder counting twice
+// Chosen to agree with grades given by hand to up to 160 players in real games.
+const ACCURACY = [94, 88, 74, 50, 15]
+const ERRORS = [0, 0.5, 1.1, 1.9, 3.2] // in ten moves, a blunder counting twice
 const CAPS = [0, 2, 3] // the best a part can get with no blunder, one, or more
 const FOUND = [0.8, 0.7, 0.45, 0.26, 0.12] // one slip alone, 0.25, is a mistake
 const GIVEN = 15 // winning chances lost in one move, to count as a chance for the opponent
-const CLOCK = [0, 0.05, 0.1, 0.17, 0.25]
+const CLOCK = [0.015, 0.1, 0.15, 0.25, 0.5]
 
 const ENOUGH = 5 // moves, to judge a part of a game
+const DECISIVE = 30 // winning chances lost in one move, to judge it on fewer
 // Winning chances: a clear lead is about two pawns, and a winning one nearly five.
 const [EVEN, AHEAD, WINNING] = [60, 70, 85]
 const BAD: MoveClass[] = ['mistake', 'miss', 'blunder']
@@ -97,7 +98,7 @@ export function phaseGrades(reviewed: Evidenced[], game: GameRecord, side: 'whit
   const stage = (label: string, phase: Phase, name: string): PhaseGrade => {
     const part = mine.filter(({ i }) => phases[i] === phase)
     const moves = part.map(({ move }) => move)
-    if (moves.length < ENOUGH) return { label, note: `Too few ${name} moves` }
+    if (moves.length < ENOUGH && !moves.some((m) => m.winDrop >= DECISIVE)) return { label, note: `Too few ${name} moves` }
     const accuracy = Math.round(gameAccuracy(moves))
     const blunders = moves.filter((m) => m.cls === 'blunder').length
     const end = part[part.length - 1]
@@ -105,7 +106,7 @@ export function phaseGrades(reviewed: Evidenced[], game: GameRecord, side: 'whit
     return {
       label,
       cls: TIERS[Math.max(TIERS.indexOf(atLeast(accuracy - fall / 2, ACCURACY)), CAPS[Math.min(blunders, 2)])],
-      note: `${accuracy}% accuracy over ${moves.length} ${name} moves${blunders ? `, with ${plural(blunders, 'blunder')}` : ''}${fall >= 20 ? ', losing ground' : ''}`,
+      note: `${accuracy}% accuracy over ${plural(moves.length, `${name} move`)}${blunders ? `, with ${plural(blunders, 'blunder')}` : ''}${fall >= 20 ? ', losing ground' : ''}`,
     }
   }
 
@@ -180,7 +181,7 @@ export function phaseGrades(reviewed: Evidenced[], game: GameRecord, side: 'whit
           ? { cls: big ? 'blunder' : 'mistake', note: `${lead}, but lost` }
           : game.result === '1/2-1/2'
             ? { cls: big ? 'mistake' : 'inaccuracy', note: `${lead}, but only drew` }
-            : { cls: upTo(slips, [0, 1, 2]), note: `${won ? 'Won from ahead' : 'Ahead'}, ${kept}` }),
+            : { cls: upTo(slips, [0, 1, 2, 4]), note: `${won ? 'Won from ahead' : 'Ahead'}, ${kept}` }),
   }
 
   return [stage('Openings', 'opening', 'opening'), stage('Middlegame', 'middlegame', 'middlegame'), stage('Endgame', 'endgame', 'endgame'), tactics, errors, conversion, clockGrade()]

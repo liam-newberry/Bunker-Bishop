@@ -72,6 +72,11 @@ describe('phase grades', () => {
     expect(after('Nd5+')).toBe('No tactical chances')
     expect(after('Nxd5', 40)).toBe('Gave away 2 chances')
   })
+  it('judges a short part only when one move decided it', () => {
+    const part = (winDrop: number) => grade(phaseGrades([{ ...move('blunder'), winDrop }, move('best')], game(2), 'white', 0), 'Openings')
+    expect(part(29)).toEqual({ label: 'Openings', note: 'Too few opening moves' })
+    expect(part(45)).toMatchObject({ cls: 'blunder', note: expect.stringMatching(/over 1 opening move, with 1 blunder/) })
+  })
   it('counts the ground you lost in a part, but not a bad start or a gift', () => {
     const part = (...wins: number[]) => grade(phaseGrades(wins.flatMap((cp): Evidenced[] => [{ ...move('best'), before: { cp, best: '' } }, move('best')]), game(wins.length * 2), 'white', 0), 'Openings')
     expect(part(0, 0, 0, 0, 0, 0).cls).toBe('great')
@@ -100,6 +105,8 @@ describe('phase grades', () => {
     const slip = leading.map((m, i) => (i === 4 ? { ...m, winDrop: 40 } : m))
     expect(after('1-0', slip)).toMatchObject({ cls: 'best', note: 'Won from ahead, letting the lead slip 1 time' })
     expect(after('1-0', leading.map((m) => ({ ...m, cpWhite: 0 }))).cls).toBeUndefined()
+    const often = leading.map((m, i) => (i % 2 ? m : { ...m, winDrop: 40 }))
+    expect(after('1-0', often)).toMatchObject({ cls: 'mistake', note: 'Won from ahead, letting the lead slip 5 times' })
   })
   it('leaves a loss on time while still ahead to the clock', () => {
     const leading = Array.from({ length: 12 }, () => move('best', 95, 500))
@@ -149,7 +156,7 @@ describe('phase grades', () => {
       return grade(phaseGrades(list, g, 'white', 0), 'Clock')
     }
     const short = (g: GameRecord) => g.moves.forEach((m, i) => i >= 32 && (m.clockMs = 10_000))
-    expect(clock(short)).toMatchObject({ cls: 'mistake', note: '4 moves short of time' })
+    expect(clock(short)).toMatchObject({ cls: 'inaccuracy', note: '4 moves short of time' })
     // Ten seconds go a long way when each move gives five more.
     expect(clock((g) => (short(g), (g.timeControl = { baseMs: 180_000, incrementMs: 5000 }))).cls).toBe('great')
     expect(clock((g) => (g.moves.forEach((m) => (m.elapsedMs = 1000)), (g.moves[6].elapsedMs = 20_000)), reviewed.map((m, i) => (i === 4 || i === 6 ? { ...move('blunder'), winDrop: 30 } : m)))).toMatchObject({ cls: 'best', note: '1 bad move rushed with plenty left' })
