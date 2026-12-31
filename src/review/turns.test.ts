@@ -14,7 +14,7 @@ vi.mock('./engine', async (real) => ({
     }
   },
 }))
-const { createReview } = await import('./review')
+const { botThinks, createReview } = await import('./review')
 
 const game = fromUci(['e2e4', 'e7e5'])
 const open = () => made.filter((e) => e.open).length
@@ -55,5 +55,21 @@ it('lets the next one go after one is stopped, running or waiting', async () => 
   await finish()
   expect(await Promise.all(ends)).toEqual(['stopped', 'stopped'])
   expect(await last).toHaveLength(2)
+  expect(open()).toBe(0)
+})
+
+it('does not keep you waiting for the bot, when a quiet one was', async () => {
+  let moved = () => {}
+  const bot = botThinks.hold(() => new Promise<void>((resolve) => (moved = resolve)))
+  const quiet = createReview(undefined, true).review(game, () => {})
+  await settle()
+  expect(open()).toBe(0)
+  const yours = createReview().review(game, () => {})
+  await finish()
+  expect(await Promise.race([yours, settle().then(() => 'still waiting')])).toHaveLength(2)
+  moved()
+  await bot
+  await finish()
+  expect(await quiet).toHaveLength(2)
   expect(open()).toBe(0)
 })

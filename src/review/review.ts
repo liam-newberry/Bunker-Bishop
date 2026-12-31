@@ -22,13 +22,17 @@ export const lookAhead = (game: GameRecord, depth: number) => ahead.follow(game,
 function lazy() {
   let engine: Engine | undefined
   let closed = false
+  let stop = () => {}
+  const stopped = new Promise<void>((resolve) => (stop = resolve))
   return {
+    stopped, // so that nobody goes on waiting to ask it something
     async evaluate(fen: string, depth: number): Promise<Evaluation> {
       if (closed) throw new Error('review cancelled')
       return (engine ??= createStockfish()).evaluate(fen, depth)
     },
     close() {
       closed = true
+      stop()
       engine?.close()
     },
   }
@@ -78,7 +82,7 @@ export function createReview(depth = () => DEPTHS.Normal, quiet = false) {
             const far = deeper ? Math.max(deeper, quick + FURTHER) : quick
             const known = found(fen, far)
             if (known) return known
-            if (quiet) await botThinks.open()
+            if (quiet) await Promise.race([botThinks.open(), engine.stopped])
             return engine.evaluate(fen, far)
           },
         }))
