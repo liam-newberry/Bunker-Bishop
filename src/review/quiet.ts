@@ -5,7 +5,7 @@ import { makeSan } from 'chessops/san'
 import { makeSquare, opposite } from 'chessops/util'
 import type { Color, Role, Square } from 'chessops/types'
 import { choices, exchange } from './classify'
-import { facts, hanging, position, threatensMate, VALUE } from '../coach/facts'
+import { facts, hanging, pair, position, threatensMate, VALUE } from '../coach/facts'
 import { toMove, walk } from './motifs'
 
 const PIECES: Role[] = ['knight', 'bishop', 'rook', 'queen']
@@ -39,7 +39,7 @@ export function purpose(fen: string, line: string[], last?: string): string {
     if (step.taken && pos.ctx().checkers.has(move.to)) return `takes the ${step.taken.role} that gives check`
     return role === 'king' ? 'gets the king out of check' : 'blocks the check'
   }
-  if (f.attacked.length > 1) return `attacks the ${f.attacked[0].role} and the ${f.attacked[1].role} at once`
+  if (f.attacked.length > 1) return `attacks ${pair(f.attacked)} at once`
   if (threatensMate(toMove(pos, them), them) && !threatensMate(after, them)) return 'stops a checkmate threat'
   if (threatensMate(toMove(after, them), me)) return 'threatens checkmate'
 
