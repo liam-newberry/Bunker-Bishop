@@ -1,4 +1,5 @@
 // What your mistakes have in common, worked out from reviewed games. No DOM, no files.
+import { shortOfTime } from '../review/times'
 import { makeFen, parseFen } from 'chessops/fen'
 import { parseUci } from 'chessops/util'
 import { position } from '../coach/facts'
@@ -65,11 +66,7 @@ const GROUP: Partial<Record<Kind, Theme>> = {
 export const themeOf = ({ how, kind }: Cause): Theme =>
   how === 'quiet' ? 'quiet' : how === 'missed' ? (kind === 'mate' ? 'missedMate' : 'chance') : (GROUP[kind!] ?? 'loose')
 
-const lowOn = (game: GameRecord, i: number) => {
-  const { baseMs } = game.timeControl
-  const left = game.moves[i].clockMs
-  return baseMs > 0 && left > 0 && left < baseMs / 10
-}
+const lowOn = (game: GameRecord, i: number) => shortOfTime(game.moves[i].clockMs, game.timeControl)
 
 /** Works out what went wrong in one reviewed game. `look` asks the engine about a position. */
 export async function study(game: GameRecord, reviewed: Evidenced[], look: (fen: string) => Promise<Evaluation>): Promise<Studied> {
@@ -78,7 +75,7 @@ export async function study(game: GameRecord, reviewed: Evidenced[], look: (fen:
   const calm: Studied['calm'] = [0, 0]
   const lessons: Lesson[] = []
   const phases = phasesOf(game.moves)
-  const timed = game.moves.some((m) => m.clockMs > 0) && game.timeControl.baseMs > 0
+  const timed = game.moves.some((m) => m.clockMs > 0) && game.timeControl.baseMs + game.timeControl.incrementMs > 0
   for (const i of myPlies(game)) {
     const [move, graded] = [game.moves[i], reviewed[i]]
     const phase = phases[i]

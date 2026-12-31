@@ -142,6 +142,10 @@ describe('a downloaded game', () => {
     expect(toRecord(game(pgn('Ann', 'bo')), 'ann').white).toBe('You')
   })
 
+  it('keeps the clocks of a game that starts at zero and only adds time', () => {
+    const { moves } = toRecord(game(pgn('Ann', 'bo', '1. e4 { [%clk 0:00:01] } 1... e5 { [%clk 0:00:01] } 2. Nf3 { [%clk 0:00:01.5] } 1-0', '0+1')), 'ann')
+    expect(moves.map((m) => [m.clockMs, m.elapsedMs])).toEqual([[1000, 0], [1000, 0], [1500, 500]])
+  })
   it('has no clock when it was played over days', () => {
     const { timeControl, moves } = toRecord(game(pgn('Ann', 'bo', undefined, '1/259200')), 'ann')
     expect(timeControl.baseMs).toBe(0)

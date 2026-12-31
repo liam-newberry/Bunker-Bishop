@@ -1,5 +1,5 @@
 // Downloads public games from chess.com and Lichess, a month at a time. No DOM, no files.
-import { lostOnTime, markTimeout } from '../pgn/ending'
+import { lostOnTime, markEnding } from '../pgn/ending'
 import { fromPgn } from '../pgn/pgn'
 import type { GameRecord } from '../types'
 
@@ -176,6 +176,7 @@ export const rated = (name: string, elo: string) => (elo ? `${name} (${elo})` : 
 export function toRecord(online: OnlineGame, user: string): GameRecord {
   const game = fromPgn(online.pgn)
   const { baseMs, incrementMs } = game.timeControl
+  const timed = baseMs + incrementMs > 0 // some games start at zero and only add time
   const side = playedBy(online, user) // neither, if the name was changed since
   const record: GameRecord = {
     ...game,
@@ -185,10 +186,11 @@ export function toRecord(online: OnlineGame, user: string): GameRecord {
     // For games played over days the number means something else, so leave it out.
     moves: game.moves.map((move, i) => ({
       ...move,
-      clockMs: baseMs ? move.clockMs : 0,
-      elapsedMs: baseMs && move.clockMs ? Math.max(0, (game.moves[i - 2]?.clockMs ?? baseMs) + (i > 1 ? incrementMs : 0) - move.clockMs) : 0,
+      clockMs: timed ? move.clockMs : 0,
+      elapsedMs: timed && move.clockMs ? Math.max(0, (game.moves[i - 2]?.clockMs ?? baseMs) + (i > 1 ? incrementMs : 0) - move.clockMs) : 0,
     })),
   }
-  if (lostOnTime(game)) markTimeout(record)
+  const onTime = lostOnTime(game)
+  if (onTime !== undefined) markEnding(record, onTime)
   return record
 }

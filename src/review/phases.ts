@@ -1,7 +1,7 @@
 // A grade for each part of a game, worked out from the review. No DOM.
 import { gameAccuracy } from './accuracy'
 import { winPercent, type Evidenced } from './analyse'
-import { moveTimes } from './times'
+import { moveTimes, shortOfTime } from './times'
 import { lostOnTime } from '../pgn/ending'
 import type { GameRecord, MoveClass, ReviewedMove } from '../types'
 
@@ -70,7 +70,8 @@ const FOUND = [0.9, 0.75, 0.6, 0.45, 0.3]
 const CLOCK = [0, 0.05, 0.1, 0.17, 0.25]
 
 const ENOUGH = 5 // moves, to judge a part of a game
-const AHEAD = 70 // winning chances from here on are a clear lead: about two pawns
+// Winning chances: a clear lead is about two pawns, and a winning one nearly five.
+const [EVEN, AHEAD, WINNING] = [60, 70, 85]
 const BAD: MoveClass[] = ['mistake', 'miss', 'blunder']
 const mates = ({ before }: Evidenced) => !!before?.mate && before.mate > 0 && before.mate <= 3
 /** Some misses only make a won game longer. */
@@ -133,17 +134,31 @@ export function phaseGrades(reviewed: Evidenced[], game: GameRecord, side: 'whit
       ? { label: 'Blunders', note: 'Too few moves' }
       : { label: 'Blunders', cls: TIERS[errorTier], note: `${plural(blunders, 'blunder')}${misses ? `, ${plural(mistakes, 'mistake')} and ${plural(misses, 'costly miss', 'costly misses')}` : ` and ${plural(mistakes, 'mistake')}`} in ${mine.length} moves` }
 
-  // Conversion: what became of a clear lead.
-  const ahead = mine.filter(({ win }) => win >= AHEAD)
-  const slips = ahead.filter(({ move, win }) => move.winDrop >= 10 && win - move.winDrop < AHEAD).length
-  const conversion: PhaseGrade =
-    ahead.length < 3
-      ? { label: 'Conversion', note: ahead.length ? 'Ahead too briefly to judge' : 'Never clearly ahead' }
-      : lost
-        ? { label: 'Conversion', cls: 'blunder', note: 'Clearly ahead, but lost' }
-        : game.result === '1/2-1/2'
-          ? { label: 'Conversion', cls: 'mistake', note: 'Clearly ahead, but only drew' }
-          : { label: 'Conversion', cls: upTo(slips, [0, 1, 2]), note: `${won ? 'Won from ahead' : 'Ahead'}, ${slips ? `letting the lead slip ${plural(slips, 'time')}` : 'and never let it slip'}` }
+  // Conversion: what became of a clear lead. It slipped each time the game went back to about even, however many moves that took.
+  const ahead = mine.filter(({ win }) => win >= AHEAD).length
+  const course = mine.flatMap(({ move, win }) => [win, win - move.winDrop])
+  let [leading, slips] = [false, 0]
+  for (const win of course) {
+    if (win >= AHEAD) leading = true
+    else if (leading && win <= EVEN) [leading, slips] = [false, slips + 1]
+  }
+  const big = Math.max(...course) >= WINNING
+  const lead = big ? 'Winning' : 'Clearly ahead'
+  const kept = slips ? `letting the lead slip ${plural(slips, 'time')}` : 'and never let it slip'
+  // Losing on time with the lead still there says nothing about the moves: that is for the clock.
+  const flagged = lost && lostOnTime(game) !== false && !lastMove?.san.endsWith('#') && winPercent(sign * (reviewed.at(-1)?.cpWhite ?? 0)) >= AHEAD
+  const conversion: PhaseGrade = {
+    label: 'Conversion',
+    ...(ahead < 3
+      ? { note: ahead ? 'Ahead too briefly to judge' : 'Never clearly ahead' }
+      : flagged
+        ? { cls: upTo(slips, [-1, 0, 1, 2]), note: `Still ahead when the game ended, ${kept}` }
+        : lost
+          ? { cls: big ? 'blunder' : 'mistake', note: `${lead}, but lost` }
+          : game.result === '1/2-1/2'
+            ? { cls: big ? 'mistake' : 'inaccuracy', note: `${lead}, but only drew` }
+            : { cls: upTo(slips, [0, 1, 2]), note: `${won ? 'Won from ahead' : 'Ahead'}, ${kept}` }),
+  }
 
   return [stage('Openings', 'opening', 'opening'), stage('Middlegame', 'middlegame', 'middlegame'), stage('Endgame', 'endgame', 'endgame'), tactics, errors, conversion, clockGrade()]
 
@@ -152,15 +167,15 @@ export function phaseGrades(reviewed: Evidenced[], game: GameRecord, side: 'whit
     const label = 'Clock'
     const { baseMs, incrementMs } = game.timeControl
     if (lost && lostOnTime(game)) return { label, cls: 'blunder', note: 'Lost on time' }
-    if (!baseMs) return { label, note: 'No clock' }
+    if (!baseMs && !incrementMs) return { label, note: 'No clock' }
     const timed = mine.filter(({ i }) => (game.moves[i]?.clockMs ?? 0) > 0) // 0: not saved
     if (timed.length < ENOUGH) return { label, note: timed.length ? 'Too few moves' : 'No clock times saved' }
     const whole = baseMs + 40 * incrementMs // what a usual game gives each side
-    const low = timed.filter(({ i }) => game.moves[i].clockMs + 10 * incrementMs < whole * 0.1).length
+    const low = timed.filter(({ i }) => shortOfTime(game.moves[i].clockMs, game.timeControl)).length
     const times = moveTimes(game)
-    const rushed = timed.filter(({ move, i }) => BAD.includes(move.cls) && costly(move) && (times?.[i] ?? Infinity) < whole * 0.01 && game.moves[i].clockMs > baseMs / 2).length
-    // Older games don't say they were lost on time, but losing on your move with next to nothing left comes to the same.
-    const out = lost && reviewed.length % 2 === parity && !lastMove?.san.endsWith('#') && game.moves[timed[timed.length - 1].i].clockMs < baseMs * 0.05
+    const rushed = timed.filter(({ move, i }) => BAD.includes(move.cls) && costly(move) && baseMs > 0 && (times?.[i] ?? Infinity) < whole * 0.01 && game.moves[i].clockMs > baseMs / 2).length
+    // Older games don't say how they ended, but losing on your move with next to nothing left comes to the same.
+    const out = lost && lostOnTime(game) === undefined && reviewed.length % 2 === parity && !lastMove?.san.endsWith('#') && game.moves[timed[timed.length - 1].i].clockMs < baseMs * 0.05
     const notes = [low && `${plural(low, 'move')} short of time`, rushed && `${plural(rushed, 'bad move')} rushed with plenty left`].filter(Boolean)
     return {
       label,

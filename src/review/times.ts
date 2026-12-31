@@ -5,7 +5,7 @@ import type { GameRecord } from '../types'
 export function moveTimes({ moves, timeControl: { baseMs, incrementMs } }: GameRecord): (number | undefined)[] | undefined {
   const said = moves.some((m) => m.elapsedMs > 0)
   // Games from other places often have only the clock after each move.
-  const clocks = baseMs > 0 && moves.some((m) => m.clockMs > 0)
+  const clocks = baseMs + incrementMs > 0 && moves.some((m) => m.clockMs > 0)
   if (!said && !clocks) return
   // A file that times a move here and there says nothing about the others: a zero there is a gap, not a quick move.
   const kept = [0, 1].map((side) => {
@@ -21,6 +21,10 @@ export function moveTimes({ moves, timeControl: { baseMs, incrementMs } }: GameR
     return moves[i - 2].clockMs ? Math.max(0, moves[i - 2].clockMs + incrementMs - m.clockMs) : undefined
   })
 }
+
+/** Whether this little time left is trouble: the last tenth, at most half a minute, less if each move gives some back. */
+export const shortOfTime = (leftMs: number, { baseMs, incrementMs }: GameRecord['timeControl']) =>
+  leftMs > 0 && baseMs + incrementMs > 0 && leftMs < Math.max(3000, Math.min(30_000, baseMs / 10) - 2 * incrementMs)
 
 /** What the player to move had left before each move. Worked out from the time spent where the game gives no clock. */
 export function clocksBefore(game: GameRecord): number[] {

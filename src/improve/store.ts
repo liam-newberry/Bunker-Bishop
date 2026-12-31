@@ -5,7 +5,7 @@ import type { Studied } from './lessons'
 const FILE = 'improve/games.json'
 const at = { baseDir: BaseDirectory.AppData }
 /** Raise this when grading or themes change, so games are studied again. What was found before stays until then. */
-const VERSION = 3
+const VERSION = 4
 
 export type Book = Record<string, Studied>
 
@@ -16,8 +16,8 @@ export async function readBook(): Promise<Book> {
     const saved = JSON.parse(text)
     if (!saved.games || typeof saved.games !== 'object') return {}
     if (saved.version === VERSION) return saved.games
-    // Older than that had other themes.
-    return saved.version === 2 ? Object.fromEntries(Object.entries(saved.games as Book).map(([key, game]) => [key, { ...game, old: true }])) : {}
+    // Older than 2 had other themes.
+    return saved.version === 2 || saved.version === 3 ? Object.fromEntries(Object.entries(saved.games as Book).map(([key, game]) => [key, { ...game, old: true }])) : {}
   } catch {
     return {} // damaged: the games are studied again
   }
