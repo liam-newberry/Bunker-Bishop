@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Evidenced } from './analyse'
-import { markTimeout } from '../pgn/ending'
+import { markEnding } from '../pgn/ending'
 import { phaseGrades, phasesOf } from './phases'
 import type { GameRecord, MoveClass, ReviewedMove } from '../types'
 
@@ -83,11 +83,43 @@ describe('phase grades', () => {
     const leading = Array.from({ length: 12 }, () => move('best', 95, 400))
     const after = (result: GameRecord['result'], reviewed = leading) => grade(phaseGrades(reviewed, { ...game(12), result }, 'white', 0), 'Conversion')
     expect(after('1-0')).toMatchObject({ cls: 'great', note: 'Won from ahead, and never let it slip' })
-    expect(after('0-1')).toMatchObject({ cls: 'blunder', note: 'Clearly ahead, but lost' })
-    expect(after('1/2-1/2').cls).toBe('mistake')
+    const thrown = Array.from({ length: 12 }, (_, i) => move('best', 95, i > 9 ? -300 : 500))
+    expect(after('0-1', thrown)).toMatchObject({ cls: 'blunder', note: 'Winning, but lost' })
+    expect(after('1/2-1/2', thrown).cls).toBe('mistake')
     const slip = leading.map((m, i) => (i === 4 ? { ...m, winDrop: 40 } : m))
     expect(after('1-0', slip)).toMatchObject({ cls: 'best', note: 'Won from ahead, letting the lead slip 1 time' })
     expect(after('1-0', leading.map((m) => ({ ...m, cpWhite: 0 }))).cls).toBeUndefined()
+  })
+  it('leaves a loss on time while still ahead to the clock', () => {
+    const leading = Array.from({ length: 12 }, () => move('best', 95, 500))
+    const g = { ...game(12), result: '0-1' as const }
+    markEnding(g, true)
+    const both = phaseGrades(leading, g, 'white', 0)
+    expect(grade(both, 'Conversion')).toMatchObject({ cls: 'best', note: 'Still ahead when the game ended, and never let it slip' })
+    expect(grade(both, 'Clock').cls).toBe('blunder')
+    markEnding(g, false) // resigned while ahead
+    expect(grade(phaseGrades(leading, g, 'white', 0), 'Conversion').cls).toBe('blunder')
+    markEnding(g, true)
+    const gone = leading.map((m, i) => (i > 7 ? { ...m, cpWhite: -300 } : m))
+    expect(grade(phaseGrades(gone, g, 'white', 0), 'Conversion').cls).toBe('blunder')
+  })
+  it('sees a lead slip away a little at a time', () => {
+    const scores = [400, 400, 400, 250, 100, 0, 200, 400, 400, 400]
+    const reviewed = scores.flatMap((cp) => [move('good', 95, cp), move('good', 95, cp)])
+    expect(grade(phaseGrades(reviewed, { ...game(20), result: '1-0' }, 'white', 0), 'Conversion')).toMatchObject({ cls: 'best', note: 'Won from ahead, letting the lead slip 1 time' })
+  })
+  it('is milder about a smaller lead', () => {
+    const small = Array.from({ length: 12 }, () => move('best', 95, 260))
+    const after = (result: GameRecord['result']) => grade(phaseGrades(small.map((m, i) => (i > 9 ? { ...m, cpWhite: 0 } : m)), { ...game(12), result }, 'white', 0), 'Conversion').cls
+    expect([after('0-1'), after('1/2-1/2')]).toEqual(['mistake', 'inaccuracy'])
+  })
+  it('does not take a resignation for a loss on time', () => {
+    const g = { ...game(40), result: '0-1' as const }
+    g.moves[38].clockMs = 4000
+    const clock = () => grade(phaseGrades(Array.from({ length: 40 }, () => move('best')), g, 'white', 0), 'Clock').cls
+    expect(clock()).toBe('blunder') // an old game that doesn't say
+    markEnding(g, false)
+    expect(clock()).toBe('best') // one move short of time
   })
   it('says when you were ahead too briefly to judge', () => {
     const reviewed = Array.from({ length: 12 }, (_, i) => move('best', 95, i === 1 ? 400 : 0))
@@ -107,8 +139,8 @@ describe('phase grades', () => {
     }
     const short = (g: GameRecord) => g.moves.forEach((m, i) => i >= 32 && (m.clockMs = 10_000))
     expect(clock(short)).toMatchObject({ cls: 'mistake', note: '4 moves short of time' })
-    // Ten seconds go a long way when each move gives three more.
-    expect(clock((g) => (short(g), (g.timeControl = { baseMs: 180_000, incrementMs: 3000 }))).cls).toBe('great')
+    // Ten seconds go a long way when each move gives five more.
+    expect(clock((g) => (short(g), (g.timeControl = { baseMs: 180_000, incrementMs: 5000 }))).cls).toBe('great')
     expect(clock((g) => (g.moves.forEach((m) => (m.elapsedMs = 1000)), (g.moves[6].elapsedMs = 20_000)), reviewed.map((m, i) => (i === 4 || i === 6 ? { ...move('blunder'), winDrop: 30 } : m)))).toMatchObject({ cls: 'best', note: '1 bad move rushed with plenty left' })
     // Lost with White to move and four seconds left.
     expect(clock((g) => ((g.result = '0-1'), (g.moves[38].clockMs = 4000)))).toMatchObject({ cls: 'blunder', note: 'Lost with almost no time left' })
@@ -129,7 +161,7 @@ describe('phase grades', () => {
     const g = { ...game(20), result: '0-1' as const }
     const reviewed = Array.from({ length: 20 }, () => move('best'))
     expect(grade(phaseGrades(reviewed, g, 'white', 0), 'Clock').cls).toBe('great')
-    markTimeout(g)
+    markEnding(g, true)
     expect(grade(phaseGrades(reviewed.slice(0, 4), g, 'white', 0), 'Clock').cls).toBe('blunder') // however short
     expect(grade(phaseGrades(reviewed, g, 'white', 0), 'Clock')).toMatchObject({ cls: 'blunder', note: 'Lost on time' })
     expect(grade(phaseGrades(reviewed, g, 'black', 1), 'Clock').cls).toBe('great')

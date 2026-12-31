@@ -9,7 +9,7 @@ import type { Color, NormalMove } from 'chessops/types'
 import { characterNamed } from '../characters/characters'
 import { botOf, mySide } from '../saved'
 import { handSpeed, modelElo, pressureElo, resigns } from './human'
-import { markTimeout } from '../pgn/ending'
+import { markEnding } from '../pgn/ending'
 import type { GameRecord, TimeControl } from '../types'
 
 export interface GameOptions {
@@ -268,7 +268,7 @@ export class Game {
     this.pausedAt = undefined
     this.record.result = winner === 'white' ? '1-0' : winner === 'black' ? '0-1' : '1/2-1/2'
     this.reason = reason
-    if (reason === 'time') markTimeout(this.record)
+    markEnding(this.record, reason === 'time')
     clearTimeout(this.botTimer)
     clearInterval(this.flagTimer)
     this.onChange()
