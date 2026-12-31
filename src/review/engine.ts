@@ -11,6 +11,8 @@ export const MATE = 10_000
 const DEPTH = 14
 /** Where a search stops short of its depth. Ordinary ones stay under 2 million, but a rare position takes 60 and holds up a review for a minute. */
 const MOST_NODES = 5_000_000
+/** An engine at work reports every few seconds. After two of these in a row without a word it is taken to be stuck. One may only mean the computer slept. */
+export const SILENCE_MS = 30_000
 
 export interface Transport {
   send(line: string): void
@@ -28,6 +30,17 @@ export function createEngine(transport: Transport, depth = DEPTH) {
   let failure: Error | undefined
   let turn: Promise<unknown> = Promise.resolve()
   let queued = 0 // searches asked for and not yet finished
+  let watch: ReturnType<typeof setTimeout> | undefined
+
+  /** Starts the wait for the engine's next word, or ends it if nothing is asked. */
+  const listen = (again = true) => {
+    clearTimeout(watch)
+    if (pending) watch = setTimeout(() => {
+      if (again) return listen(false)
+      fail(new Error('Stockfish stopped answering. Please try again.'))
+      transport.close()
+    }, SILENCE_MS)
+  }
 
   transport.onLine = (line) => {
     const score = / score (cp|mate) (-?\d+)\b(?! (lower|upper)bound)/.exec(line)
@@ -48,6 +61,7 @@ export function createEngine(transport: Transport, depth = DEPTH) {
       pending?.resolve({ best: found.pv?.[0] ?? (best === '(none)' ? '' : best), ...found })
       pending = undefined
     }
+    listen()
   }
   transport.send('uci')
   transport.send('setoption name MultiPV value 2') // to spot the only good move
@@ -56,6 +70,7 @@ export function createEngine(transport: Transport, depth = DEPTH) {
     failure = error
     pending?.reject(error)
     pending = undefined
+    listen()
   }
 
   const search = (fen: string, deep = depth) =>
@@ -66,6 +81,7 @@ export function createEngine(transport: Transport, depth = DEPTH) {
       depthOf = pair = undefined
       transport.send(`position fen ${fen}`)
       transport.send(`go depth ${deep} nodes ${MOST_NODES}`)
+      listen()
     })
 
   return {

@@ -175,8 +175,10 @@ function check(game: GameRecord, name = fileOf(game)) {
       busy = name
       const depth = chosenDepth()
       const reviewed = found ?? (await background.review(game, () => {}))
-      newest = { game, depth, reviewed }
-      if (!found) await keepReview(game, reviewed, depth)
+      if (!found) {
+        newest = { game, depth, reviewed } // a kept one may be less deep than is asked for now
+        await keepReview(game, reviewed, depth)
+      }
       await note(name, game, reviewed)
     })
     .catch((error) => {

@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { Chess } from 'chessops/chess'
 import { parseFen } from 'chessops/fen'
 import { parseUci } from 'chessops/util'
@@ -10,7 +10,7 @@ import { fromUci } from './fixtures'
 import type { GameRecord } from '../types'
 import { accuracy, analyse, grade, winPercent } from './analyse'
 import { classify, isSacrifice, offered, sacrificed, type MoveFacts } from './classify'
-import { MATE, createEngine, type Transport } from './engine'
+import { MATE, SILENCE_MS, createEngine, type Transport } from './engine'
 
 function fakeTransport() {
   const sent: string[] = []
@@ -227,6 +227,31 @@ describe('engine', () => {
     engine.close()
     await expect(result).rejects.toThrow('cancelled')
     await expect(engine.evaluate('x')).rejects.toThrow('cancelled')
+  })
+
+  it('gives up on an engine that has gone silent, and only then', async () => {
+    vi.useFakeTimers()
+    try {
+      const { t } = fakeTransport()
+      const close = vi.spyOn(t, 'close')
+      const engine = createEngine(t)
+      let result = engine.evaluate('slow but talking')
+      for (let i = 0; i < 5; i++) {
+        vi.advanceTimersByTime(SILENCE_MS * 1.5)
+        t.onLine('info depth 9 score cp 34 nodes 1 pv e2e4')
+      }
+      t.onLine('bestmove e2e4')
+      expect((await result).cp).toBe(34)
+      vi.advanceTimersByTime(SILENCE_MS * 5) // nothing is asked, so nothing is wrong
+      expect(close).not.toHaveBeenCalled()
+      result = engine.evaluate('silent')
+      const end = expect(result).rejects.toThrow('stopped answering')
+      vi.advanceTimersByTime(SILENCE_MS * 2)
+      await end
+      expect(close).toHaveBeenCalledOnce()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 
