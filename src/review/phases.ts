@@ -71,7 +71,6 @@ const GIVEN = 15 // winning chances lost in one move, to count as a chance for t
 const CLOCK = [0.015, 0.055, 0.12, 0.22, 0.4]
 
 const ENOUGH = 5 // moves, to judge a part of a game
-const DECISIVE = 30 // winning chances lost in one move, to judge it on fewer
 const SEVERE = 40 // winning chances lost in one move, for a mistake at best
 const LOST = 10 // winning chances: with no more than this all along, an endgame says little
 const BEHIND = 30 // winning chances: a lead gone this far is worse than one gone back to even
@@ -101,7 +100,7 @@ export function phaseGrades(reviewed: Evidenced[], game: GameRecord, side: 'whit
   const stage = (label: string, phase: Phase, name: string): PhaseGrade => {
     const part = mine.filter(({ i }) => phases[i] === phase)
     const moves = part.map(({ move }) => move)
-    if (moves.length < ENOUGH && !moves.some((m) => m.winDrop >= DECISIVE)) return { label, note: `Too few ${name} moves` }
+    if (moves.length < ENOUGH) return { label, note: `Too few ${name} moves` }
     if (phase === 'endgame' && part.every(({ win }) => win < LOST)) return { label, note: 'Already lost by then' }
     const accuracy = Math.round(gameAccuracy(moves))
     const blunders = moves.filter((m) => m.cls === 'blunder').length
@@ -137,7 +136,7 @@ export function phaseGrades(reviewed: Evidenced[], game: GameRecord, side: 'whit
       if (goesOn && kept) mating = i
       else if (goesOn) chances[chances.length - 1] = false
       // Judged by the loss alone: whatever the reply, a worse move can't then get a better grade.
-      if (move.winDrop >= GIVEN) given++
+      else if (move.winDrop >= GIVEN) given++
       continue
     }
     const found = move.winDrop < 5 && (!mates(move) || kept)

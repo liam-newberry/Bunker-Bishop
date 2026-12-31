@@ -72,10 +72,9 @@ describe('phase grades', () => {
     expect(after('Nd5+')).toBe('No tactical chances')
     expect(after('Nxd5', 40)).toBe('Gave away 2 chances')
   })
-  it('judges a short part only when one move decided it', () => {
-    const part = (winDrop: number) => grade(phaseGrades([{ ...move('blunder'), winDrop }, move('best')], game(2), 'white', 0), 'Openings')
-    expect(part(29)).toEqual({ label: 'Openings', note: 'Too few opening moves' })
-    expect(part(45)).toMatchObject({ cls: 'blunder', note: expect.stringMatching(/over 1 opening move, with 1 blunder/) })
+  it('does not judge a short part, however bad a move in it', () => {
+    const list = [{ ...move('blunder'), winDrop: 45 }, move('best')]
+    expect(grade(phaseGrades(list, game(2), 'white', 0), 'Openings')).toEqual({ label: 'Openings', note: 'Too few opening moves' })
   })
   it('counts the ground you lost in a part, but not a bad start or a gift', () => {
     const part = (...wins: number[]) => grade(phaseGrades(wins.flatMap((cp): Evidenced[] => [{ ...move('best'), before: { cp, best: '' } }, move('best')]), game(wins.length * 2), 'white', 0), 'Openings')
@@ -220,6 +219,9 @@ describe('phase grades', () => {
     expect(grade(phaseGrades(list, g, 'white', 0), 'Tactics').note).toBe('Found 1 of 1 chance')
     list[2] = { ...list[2], winDrop: 8, after: { cp: -900, best: '' } }
     expect(grade(phaseGrades(list, g, 'white', 0), 'Tactics').note).toBe('Found 1 of 2 chances')
+    // Letting it go is one failure, not also a chance given away.
+    list[2] = { ...list[2], winDrop: 50, after: { cp: 0, best: '' } }
+    expect(grade(phaseGrades(list.slice(0, 4), g, 'white', 0), 'Tactics').note).toBe('Found 0 of 1 chance')
   })
   it('says nothing of an endgame lost before it began', () => {
     const bare = '4k3/8/8/8/8/8/8/QR2K3 w - - 0 40'
