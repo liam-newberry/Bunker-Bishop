@@ -2,10 +2,48 @@
 
 A free, offline chess app for the Mac, with a bot that plays like a person. **This is a beta.**
 
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/pictures/review-light.webp">
+  <img src="docs/pictures/review-dark.webp" alt="A game review: the board after a brilliant queen sacrifice, with the coach explaining it, accuracy and game ratings.">
+</picture>
+
 - Play casual games, 12 named bots, or rated games with your own Bullet, Blitz and Rapid Elo.
 - Free game review: move grades, accuracy, best lines and a coach.
 - Puzzles, Puzzle Rush, lessons, openings and endgame drills.
 - Improve: finds what your mistakes have in common, then drills them.
+
+<details>
+<summary><b>More pictures</b></summary>
+
+**Play bots with a name, a face and a style**
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/pictures/play-light.webp">
+  <img src="docs/pictures/play-dark.webp" alt="A game against Rosie, a 1000-rated bot, with both clocks running.">
+</picture>
+
+**See whether you’re getting better**
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/pictures/stats-light.webp">
+  <img src="docs/pictures/stats-dark.webp" alt="The Stats page: rating and accuracy charts, and a usual grade for each part of the game.">
+</picture>
+
+**Solve puzzles at your level**
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/pictures/puzzles-light.webp">
+  <img src="docs/pictures/puzzles-dark.webp" alt="A rated puzzle with White to move, and the puzzle rating beside it.">
+</picture>
+
+**Learn openings, move by move**
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/pictures/openings-light.webp">
+  <img src="docs/pictures/openings-dark.webp" alt="The Italian Game: its goal, its plans and its variations beside the board.">
+</picture>
+
+</details>
 
 Everything runs on your computer and your games stay there. It goes online only to look for updates on GitHub, which you can turn off in Settings, and if you ask it to download your own games from Chess.com or Lichess.
 
