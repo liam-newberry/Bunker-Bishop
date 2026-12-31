@@ -62,15 +62,18 @@ const upTo = (n: number, limits: number[]) => TIERS[limits.filter((limit) => n >
 /** The same with higher being better. */
 const atLeast = (n: number, limits: number[]) => upTo(-n, limits.map((limit) => -limit))
 
-// The limits spread real games over all six grades. Chosen on 1,820 Chess.com games and checked on as many others.
-const ACCURACY = [94, 88, 74, 50, 15] // chosen to agree with 225 grades given by hand
-const ERRORS = [0, 0.6, 1.4, 2.4, 4] // in ten moves, a blunder counting twice
+// Chosen to agree with grades given by hand to up to 200 players in real games.
+const ACCURACY = [94, 88, 74, 50, 15]
+const ERRORS = [0, 0.5, 1.1, 1.9, 3.2] // in ten moves, a blunder counting twice
 const CAPS = [0, 2, 3] // the best a part can get with no blunder, one, or more
 const FOUND = [0.8, 0.7, 0.45, 0.26, 0.12] // one slip alone, 0.25, is a mistake
 const GIVEN = 15 // winning chances lost in one move, to count as a chance for the opponent
-const CLOCK = [0, 0.05, 0.1, 0.17, 0.25]
+const CLOCK = [0.015, 0.055, 0.12, 0.22, 0.4]
 
 const ENOUGH = 5 // moves, to judge a part of a game
+const SEVERE = 40 // winning chances lost in one move, for a mistake at best
+const LOST = 10 // winning chances: with no more than this all along, an endgame says little
+const BEHIND = 30 // winning chances: a lead gone this far is worse than one gone back to even
 // Winning chances: a clear lead is about two pawns, and a winning one nearly five.
 const [EVEN, AHEAD, WINNING] = [60, 70, 85]
 const BAD: MoveClass[] = ['mistake', 'miss', 'blunder']
@@ -98,14 +101,15 @@ export function phaseGrades(reviewed: Evidenced[], game: GameRecord, side: 'whit
     const part = mine.filter(({ i }) => phases[i] === phase)
     const moves = part.map(({ move }) => move)
     if (moves.length < ENOUGH) return { label, note: `Too few ${name} moves` }
+    if (phase === 'endgame' && part.every(({ win }) => win < LOST)) return { label, note: 'Already lost by then' }
     const accuracy = Math.round(gameAccuracy(moves))
     const blunders = moves.filter((m) => m.cls === 'blunder').length
     const end = part[part.length - 1]
     const fall = Math.max(...part.map(({ win }) => win)) - (end.win - end.move.winDrop)
     return {
       label,
-      cls: TIERS[Math.max(TIERS.indexOf(atLeast(accuracy - fall / 2, ACCURACY)), CAPS[Math.min(blunders, 2)])],
-      note: `${accuracy}% accuracy over ${moves.length} ${name} moves${blunders ? `, with ${plural(blunders, 'blunder')}` : ''}${fall >= 20 ? ', losing ground' : ''}`,
+      cls: TIERS[Math.max(TIERS.indexOf(atLeast(accuracy - fall / 2, ACCURACY)), CAPS[Math.min(blunders, 2)], moves.some((m) => m.winDrop >= SEVERE) ? TIERS.indexOf('mistake') : 0)],
+      note: `${accuracy}% accuracy over ${plural(moves.length, `${name} move`)}${blunders ? `, with ${plural(blunders, 'blunder')}` : ''}${fall >= 20 ? ', losing ground' : ''}`,
     }
   }
 
@@ -125,14 +129,19 @@ export function phaseGrades(reviewed: Evidenced[], game: GameRecord, side: 'whit
   let given = 0
   let mating = -1 // your last move that kept a short checkmate
   for (const { move, i } of mine) {
+    const kept = (i === game.moves.length - 1 && lastMove.san.endsWith('#')) || (move.after?.mate ?? 0) < 0
+    const goesOn = mates(move) && mating >= 0 && mating === i - 2
     if (!chance(i)) {
+      // Taking back on the way to checkmate, or letting it go.
+      if (goesOn && kept) mating = i
+      else if (goesOn) chances[chances.length - 1] = false
       // Judged by the loss alone: whatever the reply, a worse move can't then get a better grade.
-      if (move.winDrop >= GIVEN) given++
+      else if (move.winDrop >= GIVEN) given++
       continue
     }
-    const found = move.winDrop < 5 && (!mates(move) || (i === game.moves.length - 1 && lastMove.san.endsWith('#')) || (move.after?.mate ?? 0) < 0)
+    const found = move.winDrop < 5 && (!mates(move) || kept)
     // Each move of one checkmate is the same chance.
-    if (mates(move) && mating >= 0 && mating === i - 2) chances.pop()
+    if (goesOn) chances.pop()
     chances.push(found)
     if (mates(move) && found) mating = i
   }
@@ -161,26 +170,30 @@ export function phaseGrades(reviewed: Evidenced[], game: GameRecord, side: 'whit
   const ahead = mine.filter(({ win }) => win >= AHEAD).length
   const course = mine.flatMap(({ move, win }) => [win, win - move.winDrop])
   let [leading, slips] = [false, 0]
+  let behind = 0 // slips that went on to a losing position
+  let slipping = false
   for (const win of course) {
-    if (win >= AHEAD) leading = true
-    else if (leading && win <= EVEN) [leading, slips] = [false, slips + 1]
+    if (win >= AHEAD) [leading, slipping] = [true, false]
+    else if (leading && win <= EVEN) [leading, slipping, slips] = [false, true, slips + 1]
+    if (slipping && win <= BEHIND) [slipping, behind] = [false, behind + 1]
   }
   const big = Math.max(...course) >= WINNING
   const lead = big ? 'Winning' : 'Clearly ahead'
-  const kept = slips ? `letting the lead slip ${plural(slips, 'time')}` : 'and never let it slip'
+  const kept = slips ? `letting the lead slip ${plural(slips, 'time')}${behind ? ' and falling behind' : ''}` : 'and never let it slip'
   // Losing on time with the lead still there says nothing about the moves: that is for the clock.
   const flagged = lost && lostOnTime(game) !== false && !lastMove?.san.endsWith('#') && winPercent(sign * (reviewed.at(-1)?.cpWhite ?? 0)) >= AHEAD
   const conversion: PhaseGrade = {
     label: 'Conversion',
-    ...(ahead < 3
+    // A short lead is judged only if it was thrown away.
+    ...(ahead < 3 && !(ahead && slips)
       ? { note: ahead ? 'Ahead too briefly to judge' : 'Never clearly ahead' }
       : flagged
-        ? { cls: upTo(slips, [-1, 0, 1, 2]), note: `Still ahead when the game ended, ${kept}` }
+        ? { cls: upTo(slips + behind, [-1, 0, 1, 2]), note: `Still ahead when the game ended, ${kept}` }
         : lost
           ? { cls: big ? 'blunder' : 'mistake', note: `${lead}, but lost` }
           : game.result === '1/2-1/2'
             ? { cls: big ? 'mistake' : 'inaccuracy', note: `${lead}, but only drew` }
-            : { cls: upTo(slips, [0, 1, 2]), note: `${won ? 'Won from ahead' : 'Ahead'}, ${kept}` }),
+            : { cls: upTo(slips + behind, [0, 1, 2, 4]), note: `${won ? 'Won from ahead' : 'Ahead'}, ${kept}` }),
   }
 
   return [stage('Openings', 'opening', 'opening'), stage('Middlegame', 'middlegame', 'middlegame'), stage('Endgame', 'endgame', 'endgame'), tactics, errors, conversion, clockGrade()]
@@ -197,12 +210,13 @@ export function phaseGrades(reviewed: Evidenced[], game: GameRecord, side: 'whit
     const low = timed.filter(({ i }) => shortOfTime(game.moves[i].clockMs, game.timeControl)).length
     const times = moveTimes(game)
     const rushed = timed.filter(({ move, i }) => BAD.includes(move.cls) && costly(move) && baseMs > 0 && (times?.[i] ?? Infinity) < whole * 0.01 && game.moves[i].clockMs > baseMs / 2).length
-    // Older games don't say how they ended, but losing on your move with next to nothing left comes to the same.
+    // Older games don't say how they ended, but losing on your move with next to nothing left comes close to the same.
     const out = lost && lostOnTime(game) === undefined && reviewed.length % 2 === parity && !lastMove?.san.endsWith('#') && game.moves[timed[timed.length - 1].i].clockMs < baseMs * 0.05
-    const notes = [low && `${plural(low, 'move')} short of time`, rushed && `${plural(rushed, 'bad move')} rushed with plenty left`].filter(Boolean)
+    const unused = lost && rushed ? Math.min(1, game.moves[timed[timed.length - 1].i].clockMs / baseMs) : 0
+    const notes = [low && `${plural(low, 'move')} short of time`, rushed && `${plural(rushed, 'bad move')} rushed with plenty left`, unused >= 0.4 && `lost with ${Math.round(unused * 100)}% of the time unused`].filter(Boolean)
     return {
       label,
-      cls: out ? 'blunder' : upTo((low + rushed) / timed.length, CLOCK),
+      cls: out ? 'mistake' : upTo(low / timed.length + 0.02 * rushed + unused / 10, CLOCK),
       note: out ? 'Lost with almost no time left' : notes.join(', ') || 'Never short of time or rushed into a bad move',
     }
   }

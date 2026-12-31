@@ -72,6 +72,10 @@ describe('phase grades', () => {
     expect(after('Nd5+')).toBe('No tactical chances')
     expect(after('Nxd5', 40)).toBe('Gave away 2 chances')
   })
+  it('does not judge a short part, however bad a move in it', () => {
+    const list = [{ ...move('blunder'), winDrop: 45 }, move('best')]
+    expect(grade(phaseGrades(list, game(2), 'white', 0), 'Openings')).toEqual({ label: 'Openings', note: 'Too few opening moves' })
+  })
   it('counts the ground you lost in a part, but not a bad start or a gift', () => {
     const part = (...wins: number[]) => grade(phaseGrades(wins.flatMap((cp): Evidenced[] => [{ ...move('best'), before: { cp, best: '' } }, move('best')]), game(wins.length * 2), 'white', 0), 'Openings')
     expect(part(0, 0, 0, 0, 0, 0).cls).toBe('great')
@@ -100,6 +104,8 @@ describe('phase grades', () => {
     const slip = leading.map((m, i) => (i === 4 ? { ...m, winDrop: 40 } : m))
     expect(after('1-0', slip)).toMatchObject({ cls: 'best', note: 'Won from ahead, letting the lead slip 1 time' })
     expect(after('1-0', leading.map((m) => ({ ...m, cpWhite: 0 }))).cls).toBeUndefined()
+    const often = leading.map((m, i) => (i % 2 ? m : { ...m, winDrop: 40 }))
+    expect(after('1-0', often)).toMatchObject({ cls: 'mistake', note: 'Won from ahead, letting the lead slip 5 times' })
   })
   it('leaves a loss on time while still ahead to the clock', () => {
     const leading = Array.from({ length: 12 }, () => move('best', 95, 500))
@@ -128,13 +134,17 @@ describe('phase grades', () => {
     const g = { ...game(40), result: '0-1' as const }
     g.moves[38].clockMs = 4000
     const clock = () => grade(phaseGrades(Array.from({ length: 40 }, () => move('best')), g, 'white', 0), 'Clock').cls
-    expect(clock()).toBe('blunder') // an old game that doesn't say
+    expect(clock()).toBe('mistake') // an old game that doesn't say
     markEnding(g, false)
     expect(clock()).toBe('best') // one move short of time
   })
   it('says when you were ahead too briefly to judge', () => {
-    const reviewed = Array.from({ length: 12 }, (_, i) => move('best', 95, i === 1 ? 400 : 0))
+    const reviewed = Array.from({ length: 12 }, (_, i) => move('best', 95, i > 8 ? 400 : 0))
     expect(grade(phaseGrades(reviewed, game(12), 'white', 0), 'Conversion').note).toBe('Ahead too briefly to judge')
+    // Thrown away at once is no lack of evidence.
+    const thrown = Array.from({ length: 12 }, (_, i): Evidenced => ({ ...move(i === 2 ? 'blunder' : 'best', 95, i === 1 ? 600 : -400), winDrop: i === 2 ? 71 : 0 }))
+    expect(grade(phaseGrades(thrown, { ...game(12), result: '0-1' }, 'white', 0), 'Conversion')).toMatchObject({ cls: 'blunder', note: 'Winning, but lost' })
+    expect(grade(phaseGrades(thrown, game(12), 'white', 0), 'Conversion')).toMatchObject({ cls: 'good', note: 'Won from ahead, letting the lead slip 1 time and falling behind' })
   })
   it('does not take a missing clock for time trouble', () => {
     const g = game(24)
@@ -149,12 +159,17 @@ describe('phase grades', () => {
       return grade(phaseGrades(list, g, 'white', 0), 'Clock')
     }
     const short = (g: GameRecord) => g.moves.forEach((m, i) => i >= 32 && (m.clockMs = 10_000))
-    expect(clock(short)).toMatchObject({ cls: 'mistake', note: '4 moves short of time' })
+    expect(clock(short)).toMatchObject({ cls: 'inaccuracy', note: '4 moves short of time' })
     // Ten seconds go a long way when each move gives five more.
     expect(clock((g) => (short(g), (g.timeControl = { baseMs: 180_000, incrementMs: 5000 }))).cls).toBe('great')
     expect(clock((g) => (g.moves.forEach((m) => (m.elapsedMs = 1000)), (g.moves[6].elapsedMs = 20_000)), reviewed.map((m, i) => (i === 4 || i === 6 ? { ...move('blunder'), winDrop: 30 } : m)))).toMatchObject({ cls: 'best', note: '1 bad move rushed with plenty left' })
     // Lost with White to move and four seconds left.
-    expect(clock((g) => ((g.result = '0-1'), (g.moves[38].clockMs = 4000)))).toMatchObject({ cls: 'blunder', note: 'Lost with almost no time left' })
+    expect(clock((g) => ((g.result = '0-1'), (g.moves[38].clockMs = 4000)))).toMatchObject({ cls: 'mistake', note: 'Lost with almost no time left' })
+    // Three bad moves at once, and most of the clock never used.
+    const rushing = (g: GameRecord) => g.moves.forEach((m, i) => (m.elapsedMs = [4, 6, 8].includes(i) ? 500 : 20_000))
+    const three = reviewed.map((m, i) => ([4, 6, 8].includes(i) ? { ...move('blunder'), winDrop: 30 } : m))
+    expect(clock(rushing, three)).toMatchObject({ cls: 'good', note: '3 bad moves rushed with plenty left' })
+    expect(clock((g) => (rushing(g), (g.result = '0-1')), three)).toMatchObject({ cls: 'inaccuracy', note: '3 bad moves rushed with plenty left, lost with 67% of the time unused' })
   })
   it('splits a game where Lichess does', () => {
     const at = (board: string) => ({ fenBefore: `${board} w - - 0 20` })
@@ -195,6 +210,28 @@ describe('phase grades', () => {
     expect(note(kept, move('best'), gone)).toBe('Found 1 of 2 chances')
     // The moves of one checkmate are one chance, lost if the last lets it go.
     expect([note(kept, kept, kept), note(kept, kept, gone)]).toEqual(['Found 1 of 1 chance', 'Found 0 of 1 chance'])
+  })
+  it('follows a checkmate through taking back', () => {
+    const mating = (mate: number): Evidenced => ({ ...move('best'), choices: 30, before: { cp: 10_000, mate, best: 'g5g6', second: 0 }, after: { cp: -10_000, mate: 1 - mate || -1, best: '' } })
+    const g = game(6)
+    Object.assign(g.moves[1], { san: 'fxg6', uci: 'f7g6' })
+    const list: Evidenced[] = [mating(3), move('best'), mating(2), move('best'), mating(1), move('best')]
+    expect(grade(phaseGrades(list, g, 'white', 0), 'Tactics').note).toBe('Found 1 of 1 chance')
+    list[2] = { ...list[2], winDrop: 8, after: { cp: -900, best: '' } }
+    expect(grade(phaseGrades(list, g, 'white', 0), 'Tactics').note).toBe('Found 1 of 2 chances')
+    // Letting it go is one failure, not also a chance given away.
+    list[2] = { ...list[2], winDrop: 50, after: { cp: 0, best: '' } }
+    expect(grade(phaseGrades(list.slice(0, 4), g, 'white', 0), 'Tactics').note).toBe('Found 0 of 1 chance')
+  })
+  it('says nothing of an endgame lost before it began', () => {
+    const bare = '4k3/8/8/8/8/8/8/QR2K3 w - - 0 40'
+    const part = (cp: number) => {
+      const g = game(12)
+      g.moves.forEach((m) => (m.fenBefore = bare))
+      return grade(phaseGrades(Array.from({ length: 12 }, (): Evidenced => ({ ...move('best'), before: { cp, best: '' } })), g, 'white', 0), 'Endgame')
+    }
+    expect(part(-900)).toEqual({ label: 'Endgame', note: 'Already lost by then' })
+    expect(part(-300).cls).toBe('great')
   })
   it('has no clock grade without a clock', () => {
     expect(grade(phaseGrades([move('best')], game(1, 0), 'white', 0), 'Clock').cls).toBeUndefined()
