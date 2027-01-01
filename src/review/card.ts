@@ -5,7 +5,7 @@ import type { Label } from './classify'
 import type { Ratings } from './rating'
 
 export interface Side { name: string; accuracy: string; rating?: number; counts: Record<string, number> }
-export interface Card { headline: string; result: string; white: Side; black: Side; opening: string; grades: Label[] }
+export interface Card { headline: string; result: string; white: Side; black: Side; opening: string; grades: Label[]; note?: string }
 
 /** From best to worst. Book and forced moves say little about how well you played. */
 export const SHOWN: Label[] = ['brilliant', 'great', 'best', 'excellent', 'good', 'inaccuracy', 'mistake', 'miss', 'blunder']
@@ -28,6 +28,7 @@ export function cardOf(game: GameRecord, labels: Label[], accuracy: { white: str
     headline: winner ? `${winner.name} won${mate ? ' by checkmate' : ''}` : game.result === '1/2-1/2' ? 'Draw' : 'Unfinished game',
     result: { '1-0': '1 – 0', '0-1': '0 – 1', '1/2-1/2': '½ – ½' }[game.result as string] ?? '',
     white, black, opening, grades: SHOWN,
+    note: labels.some((l) => SHOWN.includes(l)) ? undefined : 'No grades: every move was opening theory or forced.',
   }
 }
 

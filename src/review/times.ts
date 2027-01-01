@@ -22,9 +22,10 @@ export function moveTimes({ moves, timeControl: { baseMs, incrementMs } }: GameR
   })
 }
 
-/** Whether this little time left is trouble: the last tenth, at most half a minute, less if each move gives some back. */
+/** Whether this little time left is trouble: the last tenth, at most half a minute, less if each move gives some back.
+ *  A clock that starts at zero is always nearly empty, so it says nothing. */
 export const shortOfTime = (leftMs: number, { baseMs, incrementMs }: GameRecord['timeControl']) =>
-  leftMs > 0 && baseMs + incrementMs > 0 && leftMs < Math.max(3000, Math.min(30_000, baseMs / 10) - 2 * incrementMs)
+  leftMs > 0 && baseMs > 0 && leftMs < Math.max(3000, Math.min(30_000, baseMs / 10) - 2 * incrementMs)
 
 /** What the player to move had left before each move. Worked out from the time spent where the game gives no clock. */
 export function clocksBefore(game: GameRecord): number[] {

@@ -33,8 +33,9 @@ export function matcher(typed: string): (game: Searchable) => boolean {
   const tests: ((game: Searchable) => boolean)[] = []
   let line: string[] = []
   const endLine = () => {
-    const moves = ` ${line.join(' ')}`
-    if (line.length) tests.push((g) => g.moves.includes(moves))
+    // "Bb5" also finds "Bb5+".
+    const moves = new RegExp(` ${line.map((w) => w.replace('+', '\\+') + (/[+#]$/.test(w) ? '' : '[+#]?')).join(' ')}`)
+    if (line.length) tests.push((g) => moves.test(g.moves))
     line = []
   }
   for (const word of words) {

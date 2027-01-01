@@ -61,6 +61,36 @@ describe('library', () => {
     expect((await summaries())['a.pgn']).toEqual({ accuracy: 40, scale: 3, best: 99.5 })
   })
 
+  it('leaves a game whose review can not be read just now for the next time', async () => {
+    const game = fromPgn('[White "You"]\n[Black "Bot (1000)"]\n[Result "1-0"]\n\n1. e4 e5 2. Ke2 a6 1-0')
+    const at = (cls: string, winDrop: number) => ({ cls, winDrop, accuracy: 50, cpWhite: 0, bestUci: 'e2e4' }) as never
+    disk.set('games/a.pgn', toPgn(game))
+    disk.set('summaries.json', JSON.stringify({ 'a.pgn': { accuracy: 80, scale: 3 } }))
+    await keepReview(game, [at('best', 0), at('best', 0), at('blunder', 40), at('best', 0)], 12)
+    const file = [...disk.keys()].find((k) => k.startsWith('reviews/'))!
+    locked.add(file)
+    expect(await renewSummaries(await listGames())).toBeUndefined()
+    expect((await summaries())['a.pgn']).toEqual({ accuracy: 80, scale: 3 })
+    locked.delete(file)
+    expect(await renewSummaries(await listGames())).toBe(true)
+    expect((await summaries())['a.pgn'].grades).toEqual({ Tactics: 'mistake' })
+    expect(await renewSummaries(await listGames())).toBeUndefined() // once
+  })
+
+  it('drops only what is damaged in the summaries, and works that out again', async () => {
+    const good = { accuracy: 90, scale: 3, graded: GRADING, opening: 'Ruy Lopez' }
+    disk.set('summaries.json', JSON.stringify({ good, text: { ...good, accuracy: '99.4' }, none: null, word: 'x' }))
+    expect(await summaries()).toEqual({ good, text: { scale: 3, opening: 'Ruy Lopez' } })
+  })
+
+  it('keeps no review of a game deleted meanwhile', async () => {
+    const game = fromPgn('1. e4 e5 2. Ke2 *')
+    disk.set('games/late.pgn', toPgn(game))
+    await deleteGame('late.pgn', game)
+    await keepReview(game, [], 12, 'late.pgn')
+    expect([...disk.keys()].filter((k) => k.startsWith('reviews/'))).toEqual([])
+  })
+
   it('keeps a new game back until what it is for is noted', async () => {
     const game = fromPgn('1. e4 *')
     const note = vi.fn(async () => {}).mockRejectedValueOnce(new Error('full')).mockRejectedValueOnce(new Error('full'))

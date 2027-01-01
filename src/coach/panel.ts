@@ -8,6 +8,7 @@ import { lastMoveBy, type Game } from '../game/game'
 import { grade } from '../review/analyse'
 import { labelOf } from '../review/classify'
 import { getPref } from '../prefs'
+import { youMoved } from '../saved'
 import { createLive } from '../review/live'
 import { iconShapes } from '../review/icons'
 import { bubbleHtml, mountBubble } from './bubble'
@@ -164,7 +165,7 @@ export function mountCoach(root: HTMLElement, ground: Api, takeBack: () => void,
     news = theirs ? headsUp(theirs.fenBefore, theirs.uci, after(theirs.fenBefore, theirs.uci)) : ''
     if (game.over) {
       const won = game.record.result === (mine === 'w' ? '1-0' : '0-1')
-      news = `${game.record.result === '1/2-1/2' ? 'A draw.' : won ? 'You won. Well done!' : 'I got this one.'} Press Review game and we’ll go over it.`
+      news = `${game.record.result === '1/2-1/2' ? 'A draw.' : won ? 'You won. Well done!' : 'I got this one.'}${youMoved(game.record) ? ' Press Review game and we’ll go over it.' : ''}`
     } else if (index < 0 && !news)
       news = getPref('played') || mine === 'b' ? 'Hi! I’ll watch your moves. Ask for a hint any time.' : 'Hi! You have the white pieces, so you go first. Click a piece to see where it can go. If you get stuck, press Hint.'
 
@@ -216,8 +217,8 @@ export function mountCoach(root: HTMLElement, ground: Api, takeBack: () => void,
       }
       return 20 // White starts a touch ahead
     },
-    /** Call when the game's screen closes. */
-    rest: () => live.rest(),
+    /** Call when the game's screen closes (on) or opens (off). */
+    rest: live.rest,
     close() {
       bubble.hush()
       live.close()

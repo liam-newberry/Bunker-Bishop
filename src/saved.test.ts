@@ -24,6 +24,7 @@ describe('saved game rows', () => {
   })
   it('names the time control', () => {
     expect(timeLabel({ baseMs: 0, incrementMs: 0 })).toBe('No clock')
+    expect(timeLabel({ baseMs: 0, incrementMs: 1000 })).toBe('Bullet 0+1')
     expect(timeLabel({ baseMs: 60_000, incrementMs: 0 })).toBe('Bullet 1 min')
     expect(timeLabel({ baseMs: 300_000, incrementMs: 3000 })).toBe('Blitz 5+3')
     expect(timeLabel({ baseMs: 600_000, incrementMs: 0 })).toBe('Rapid 10 min')
