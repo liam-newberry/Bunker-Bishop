@@ -204,13 +204,13 @@ export function phaseGrades(reviewed: Evidenced[], game: GameRecord, side: 'whit
     const label = 'Clock'
     const { baseMs, incrementMs } = game.timeControl
     if (lost && lostOnTime(game)) return { label, cls: 'blunder', note: 'Lost on time' }
-    if (!baseMs && !incrementMs) return { label, note: 'No clock' }
+    if (!baseMs) return { label, note: incrementMs ? 'The clock started at zero' : 'No clock' }
     const timed = mine.filter(({ i }) => (game.moves[i]?.clockMs ?? 0) > 0) // 0: not saved
     if (timed.length < ENOUGH) return { label, note: timed.length ? 'Too few moves' : 'No clock times saved' }
     const whole = baseMs + 40 * incrementMs // what a usual game gives each side
     const low = timed.filter(({ i }) => shortOfTime(game.moves[i].clockMs, game.timeControl)).length
     const times = moveTimes(game)
-    const rushed = timed.filter(({ move, i }) => BAD.includes(move.cls) && costly(move) && baseMs > 0 && (times?.[i] ?? Infinity) < whole * 0.01 && game.moves[i].clockMs > baseMs / 2).length
+    const rushed = timed.filter(({ move, i }) => BAD.includes(move.cls) && costly(move) && (times?.[i] ?? Infinity) < whole * 0.01 && game.moves[i].clockMs > baseMs / 2).length
     // Older games don't say how they ended, but losing on your move with next to nothing left comes close to the same.
     const out = lost && lostOnTime(game) === undefined && reviewed.length % 2 === parity && !lastMove?.san.endsWith('#') && game.moves[timed[timed.length - 1].i].clockMs < baseMs * 0.05
     const unused = lost && rushed ? Math.min(1, game.moves[timed[timed.length - 1].i].clockMs / baseMs) : 0

@@ -25,6 +25,12 @@ it('says how games without a winner ended', () => {
   expect([end('1/2-1/2'), end('*')]).toEqual(['Draw', 'Unfinished game'])
 })
 
+it('says so when there is nothing to count', () => {
+  const note = (all: Label[]) => cardOf(game, all, { white: '–', black: '–' }, undefined, '', 'Sam').note
+  expect(note(['book', 'book', 'book', 'forced'])).toContain('opening theory')
+  expect(note(labels)).toBeUndefined()
+})
+
 it('turns the board round for Black', () => {
   const king = (turned: boolean) => placed('4k3/8/8/8/8/8/8/K7 w - - 0 1', turned).find((p) => p.color === 'white')
   expect(king(false)).toMatchObject({ x: 0, y: 7 })

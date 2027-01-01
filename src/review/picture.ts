@@ -115,16 +115,19 @@ export async function drawPicture(card: Card, fen: string, last: string | undefi
   // How many moves of each grade.
   const [table, names] = [1024, 100]
   box(EDGE, table, inner, 214, color('card'))
-  const step = (inner - names - 20) / card.grades.length
-  const icons = await Promise.all(card.grades.map((grade: Label) => load(svg('0 0 100 100', iconShapes(grade)))))
-  write('White', EDGE + 26, table + 128, 22, { fill: color('muted') })
-  write('Black', EDGE + 26, table + 182, 22, { fill: color('muted') })
-  for (const [i, grade] of card.grades.entries()) {
-    const x = EDGE + names + step * (i + 0.5)
-    pen.drawImage(icons[i], x - 23, table + 18, 46, 46)
-    write(grade[0].toUpperCase() + grade.slice(1), x, table + 86, 16, { fill: color('muted'), align: 'center', most: step - 4 })
-    for (const [n, y] of [[card.white.counts[grade], 130], [card.black.counts[grade], 184]])
-      write(String(n), x, table + y, 30, { weight: 650, align: 'center', fill: color(n ? 'text' : 'muted') })
+  if (card.note) write(card.note, WIDTH / 2, table + 117, 28, { fill: color('muted'), align: 'center', most: inner - 52 })
+  else {
+    const step = (inner - names - 20) / card.grades.length
+    const icons = await Promise.all(card.grades.map((grade: Label) => load(svg('0 0 100 100', iconShapes(grade)))))
+    write('White', EDGE + 26, table + 128, 22, { fill: color('muted') })
+    write('Black', EDGE + 26, table + 182, 22, { fill: color('muted') })
+    for (const [i, grade] of card.grades.entries()) {
+      const x = EDGE + names + step * (i + 0.5)
+      pen.drawImage(icons[i], x - 23, table + 18, 46, 46)
+      write(grade[0].toUpperCase() + grade.slice(1), x, table + 86, 16, { fill: color('muted'), align: 'center', most: step - 4 })
+      for (const [n, y] of [[card.white.counts[grade], 130], [card.black.counts[grade], 184]])
+        write(String(n), x, table + y, 30, { weight: 650, align: 'center', fill: color(n ? 'text' : 'muted') })
+    }
   }
 
   // The bishop from the sidebar.
