@@ -7,6 +7,13 @@ export function createLive() {
   let engine: Engine | undefined
   const known = new Map<string, Promise<Evaluation>>()
   let busy = 0
+  let resting = false
+  /** While resting, the engine goes as soon as it has nothing to do. */
+  const letGo = () => {
+    if (!resting || busy) return
+    engine?.close()
+    engine = undefined
+  }
   return {
     evaluate(fen: string): Promise<Evaluation> {
       let result = known.get(fen)
@@ -17,7 +24,10 @@ export function createLive() {
           : (engine ??= createStockfish()).evaluate(fen)
         known.set(fen, result)
         busy++
-        result.finally(() => busy--).catch(() => {
+        result.finally(() => {
+          busy--
+          letGo()
+        }).catch(() => {
           known.delete(fen)
           engine?.close() // a failed engine stays failed, so start a new one next time
           engine = undefined
@@ -25,11 +35,10 @@ export function createLive() {
       }
       return result
     },
-    /** Lets an idle engine go and keeps what it found. The next question starts another. */
-    rest() {
-      if (busy) return
-      engine?.close()
-      engine = undefined
+    /** On: lets the engine go whenever it is idle, and keeps what it found. Off: keeps it ready for the next question. */
+    rest(on: boolean) {
+      resting = on
+      letGo()
     },
     close() {
       engine?.close()

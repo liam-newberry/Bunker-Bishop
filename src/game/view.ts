@@ -895,7 +895,7 @@ export function mountGame(root: HTMLElement, deps: GameDeps) {
     here(on: boolean) {
       away = !on
       rest()
-      if (away) coach.rest()
+      coach.rest(away)
       if (on) result?.()
     },
     /** For the sidebar, while another screen is open. */

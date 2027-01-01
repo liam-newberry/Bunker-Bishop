@@ -7,7 +7,7 @@ import { splitGames } from './import/split'
 import { mountPicker } from './import/view'
 import { fromPgn, toPgn } from './pgn/pgn'
 import { mountGame } from './game/view'
-import { adopt, deleteGame, exportGame, fileOf, flush, keepRatings, keepReview, listGames, marked, newestGame, openGame, readGame, renewSummaries, savedRatings, savedReview, saveGame, setMark, setSummary, settled, summaries, type Listed, type Mark } from './library'
+import { adopt, deleteGame, exportGame, exportPicture, fileOf, flush, keepRatings, keepReview, listGames, marked, newestGame, openGame, readGame, renewSummaries, savedRatings, savedReview, saveGame, setMark, setSummary, settled, summaries, type Listed, type Mark } from './library'
 import { afterGames } from './afterGames'
 import { leave as leaveApp, onClosing } from './closing'
 import { getCurrentWindow } from '@tauri-apps/api/window'
@@ -175,8 +175,10 @@ function check(game: GameRecord, name = fileOf(game)) {
       busy = name
       const depth = chosenDepth()
       const reviewed = found ?? (await background.review(game, () => {}))
-      newest = { game, depth, reviewed }
-      if (!found) await keepReview(game, reviewed, depth)
+      if (!found) {
+        newest = { game, depth, reviewed } // a kept one may be less deep than is asked for now
+        await keepReview(game, reviewed, depth, name)
+      }
       await note(name, game, reviewed)
     })
     .catch((error) => {
@@ -306,6 +308,7 @@ function review(game: GameRecord, name = fileOf(game), key = name && `bot:${name
     { saved: (reviewed) => savedRatings(game, reviewed, scale), keep: (reviewed, found) => void keepRatings(game, reviewed, found, scale).catch(() => {}) },
     scale,
     practiceTheme,
+    (png) => exportPicture(game, png),
   )
   leave = () => {
     close()
@@ -396,8 +399,10 @@ async function remove(entry: Listed) {
   return true
 }
 
+let statsOn: number | undefined // the screen it was last
 async function stats() {
   show('other')
+  statsOn = screen
   mark('stats')
   const here = screen
   await settled()
@@ -437,7 +442,7 @@ backfill(async () => {
   return [...games.flatMap(({ game }) => (game && botOf(game) && game.result !== '*' ? [game] : [])), ...(solved?.tries.filter((t) => t.score) ?? [])].map((x) => x.date)
 })
 // So awards and stars earned before these features arrived are not announced as new.
-void listGames().then(renewSummaries).catch(() => {}).then(finishedGames).then((games) => (fresh(awards(games)), freshStars(games)), (error) => say(`Could not list your games: ${error instanceof Error ? error.message : error}`))
+void listGames().then(renewSummaries).then((changed) => void (changed && statsOn === screen && attempt('Could not load your stats', stats))).catch(() => {}).then(finishedGames).then((games) => (fresh(awards(games)), freshStars(games)), (error) => say(`Could not list your games: ${error instanceof Error ? error.message : error}`))
 
 /** What to do today. A part that can't be read counts as nothing, so the rest still shows. */
 async function daily() {

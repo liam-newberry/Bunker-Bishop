@@ -7,7 +7,7 @@ import type { Evaluation } from '../review/engine'
 import { MIN_MOVES } from '../review/rating'
 import { labelOf } from '../review/classify'
 import { explain, lineSan, praise, sacrifice } from '../review/explain'
-import { facts, hanging, position, threatensMate, VALUE, type Facts } from './facts'
+import { facts, hanging, pair, position, threatensMate, VALUE, type Facts } from './facts'
 
 const pick = (options: string[], turn: number) => options[turn % options.length]
 
@@ -29,7 +29,7 @@ export const WEAK = Object.keys(WORRY) as MoveClass[]
 export function reason(f: Facts): string {
   if (f.mate) return 'Checkmate!'
   if (f.promoted) return `Your pawn becomes a ${f.promoted}.`
-  if (f.attacked.length > 1) return `It’s a fork: your ${f.piece} hits the ${f.attacked[0].role} and the ${f.attacked[1].role}.`
+  if (f.attacked.length > 1) return `It’s a fork: your ${f.piece} hits ${pair(f.attacked)}.`
   if (f.captured && f.free) return `You took a ${f.captured} for free.`
   if (f.captured && VALUE[f.captured] > VALUE[f.piece]) return `Trading your ${f.piece} for a ${f.captured} is a good deal.`
   if (f.castle) return 'Castling tucks your king away and wakes up a rook.'

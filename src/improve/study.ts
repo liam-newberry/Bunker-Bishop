@@ -62,7 +62,7 @@ export async function run(todo: Source[], stopped: AbortSignal, onStep: (done: n
       if (stopped.aborted) break
       if (!reviewed) {
         reviewed = await review(game, (done, total) => stopped.aborted || onStep(i, done / total))
-        await keepReview(game, reviewed, DEPTHS.Normal)
+        await keepReview(game, reviewed, DEPTHS.Normal, source.key.startsWith('bot:') ? source.key.slice(4) : undefined)
       }
       const found = await study(game, reviewed, live.evaluate)
       if (stopped.aborted) break

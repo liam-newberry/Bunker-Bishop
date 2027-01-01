@@ -203,11 +203,18 @@ export async function mountSaved(root: HTMLElement, { onScreen, attempt, marks, 
     return item
   }
 
-  function draw() {
+  function matching() {
     const found = searched()
-    const shown = pick(games, filter, details).filter(
+    return pick(games, filter, details).filter(
       (g) => (!favoritesOnly || starred.has(g.name)) && (!brilliantOnly || brilliant.has(g.name)) && found(g),
     )
+  }
+  let drawn = '' // the games on the list, in order
+  const order = (shown: Listed[]) => shown.map((g) => g.name).join()
+
+  function draw() {
+    const shown = matching()
+    drawn = order(shown)
     menus.count(shown.length, hiding())
     label()
     more.hidden = shown.length <= limit
@@ -260,7 +267,7 @@ export async function mountSaved(root: HTMLElement, { onScreen, attempt, marks, 
   search.addEventListener('input', again)
   draw()
   if (place) root.closest('.screen')?.scrollTo(0, place.scroll)
-  // A check that finishes changes its own row and nothing else, so the list stays where you are.
+  // A check that finishes changes its own row, so the list stays where you are. Only if other games fit now is it all drawn again.
   document.addEventListener('checked', async function show(event) {
     if (!onScreen()) return document.removeEventListener('checked', show)
     const { detail: name } = event as CustomEvent<string>
@@ -268,7 +275,15 @@ export async function mountSaved(root: HTMLElement, { onScreen, attempt, marks, 
     brilliant = await marks('brilliant')
     texts.delete(name)
     const [old, entry] = [rows.get(name), games.find((g) => g.name === name)]
-    if (!old || !entry || !onScreen()) return
+    if (!onScreen()) return
+    if (order(matching()) !== drawn) {
+      const focused = [...rows].find(([, item]) => item.contains(document.activeElement))
+      const which = focused && [...focused[1].querySelectorAll('button')].indexOf(document.activeElement as HTMLButtonElement)
+      draw()
+      if (focused) rows.get(focused[0])?.querySelectorAll('button')[which!]?.focus()
+      return
+    }
+    if (!old || !entry) return
     const at = [...old.querySelectorAll('button')].indexOf(document.activeElement as HTMLButtonElement)
     const fresh = row(entry)
     old.replaceWith(fresh)

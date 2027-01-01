@@ -52,3 +52,9 @@ it('does not mind accents, apostrophes or odd signs', () => {
   expect(find('(600)')).toBe('french')
   expect(find('[')).toBe('')
 })
+
+it('finds checks with or without the plus', () => {
+  const sicilian = make('Ann', 'Bob', '*', 'Moscow Variation', '1. e4 c5 2. Nf3 d6 3. Bb5+ Nd7')
+  const fits = ['bb5 nd7', 'Bb5+ Nd7', 'bb5', 'nf3+'].map((typed) => matcher(typed)(sicilian))
+  expect(fits).toEqual([true, true, true, false])
+})

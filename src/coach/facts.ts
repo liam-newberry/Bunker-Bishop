@@ -121,3 +121,6 @@ export function facts(fen: string, uci: string): Facts {
     passer: piece === 'pawn' && (color === 'white' ? rank >= 4 : rank <= 3) && passed(next, move.to, color),
   }
 }
+
+/** "the king and the rook", or "two rooks". */
+export const pair = ([a, b]: Piece[]) => (a.role === b.role ? `two ${a.role}s` : `the ${a.role} and the ${b.role}`)

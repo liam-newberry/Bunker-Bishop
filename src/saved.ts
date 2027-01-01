@@ -51,7 +51,7 @@ export function titleOf(game: GameRecord) {
 
 /** The usual family name of a clock, from how long a 40-move game would last. */
 export function clockKind({ baseMs, incrementMs }: TimeControl) {
-  if (!baseMs) return 'No clock'
+  if (!baseMs && !incrementMs) return 'No clock'
   const seconds = (baseMs + 40 * incrementMs) / 1000
   return seconds < 180 ? 'Bullet' : seconds < 480 ? 'Blitz' : seconds < 1500 ? 'Rapid' : 'Classical'
 }
@@ -59,9 +59,9 @@ export function clockKind({ baseMs, incrementMs }: TimeControl) {
 /** For example "Blitz 5+3", or "No clock". */
 export function timeLabel(control: TimeControl) {
   const { baseMs, incrementMs } = control
-  if (!baseMs) return 'No clock'
+  if (!baseMs && !incrementMs) return 'No clock'
   const seconds = baseMs / 1000
-  const base = seconds >= 60 && seconds % 60 === 0 ? `${seconds / 60}` : `${Math.round(seconds)}s`
+  const base = seconds % 60 === 0 ? `${seconds / 60}` : `${Math.round(seconds)}s`
   return `${clockKind(control)} ${incrementMs ? `${base}+${incrementMs / 1000}` : base === `${seconds / 60}` ? `${base} min` : base}`
 }
 

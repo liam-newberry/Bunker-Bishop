@@ -9,8 +9,8 @@ describe('move times', () => {
     const short = (left: number, base: number, add = 0) => shortOfTime(left * 1000, { baseMs: base * 1000, incrementMs: add * 1000 })
     expect([short(5, 60), short(7, 60), short(29, 1800), short(31, 1800)]).toEqual([true, false, true, false])
     expect([short(13, 180, 2), short(15, 180, 2)]).toEqual([true, false])
-    // Some games start at zero and only add time. A move without a clock says nothing.
-    expect([short(2, 0, 1), short(4, 0, 1), short(0, 60), short(5, 0)]).toEqual([true, false, false, false])
+    // Some games start at zero and only add time, so little is left all along. A move without a clock says nothing.
+    expect([short(1, 0, 1), short(0, 60), short(5, 0)]).toEqual([false, false, false])
   })
   it('are read from our own games', () => {
     expect(moveTimes(game('1. e4 { [%clk 0:00:58] [%emt 0:00:03] } e5 { [%clk 0:01:01] [%emt 0:00:00] }'))).toEqual([3000, 0])

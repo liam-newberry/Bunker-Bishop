@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Game } from '../game/game'
-import { facts, hanging, position, threatensMate } from './facts'
+import { facts, hanging, pair, position, threatensMate } from './facts'
 import { comment, headsUp, hints, summary } from './talk'
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
@@ -96,4 +96,9 @@ describe('take back', () => {
 it('does not praise the only legal move, though it says what the move does', () => {
   const said = comment({ fen: '8/8/8/8/8/8/5k1r/7K w - - 0 1', uci: 'h1h2', cls: 'best', before: { cp: 0, best: 'h1h2' }, after: { cp: 0, best: '' }, ply: 0 })
   expect(said).toMatch(/^Forced\. It is the only legal move\. .*rook/)
+})
+
+it('names two pieces of a kind once', () => {
+  expect(pair([{ role: 'king', square: 'e8' }, { role: 'rook', square: 'a8' }])).toBe('the king and the rook')
+  expect(pair([{ role: 'rook', square: 'd8' }, { role: 'rook', square: 'h8' }])).toBe('two rooks')
 })

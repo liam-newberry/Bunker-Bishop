@@ -2,7 +2,7 @@
 import { android } from './android'
 import { invoke } from '@tauri-apps/api/core'
 import { open, save } from '@tauri-apps/plugin-dialog'
-import { BaseDirectory, exists, mkdir, readDir, readTextFile, remove, rename, stat, writeTextFile } from '@tauri-apps/plugin-fs'
+import { BaseDirectory, exists, mkdir, readDir, readTextFile, remove, rename, stat, writeFile, writeTextFile } from '@tauri-apps/plugin-fs'
 import { onClosing } from './closing'
 import { setAside } from './jsonFile'
 import { fromPgn, toPgn } from './pgn/pgn'
@@ -103,6 +103,15 @@ export function setMark(mark: Mark, name: string, on: boolean) {
   })
 }
 
+/** Drops what is damaged in a summary, which is then worked out again. False if nothing is left of it. */
+function sound(one: Summary) {
+  if (!one || typeof one !== 'object') return false
+  const bad = (['accuracy', 'best', 'opening'] as const).filter((key) => one[key] !== undefined && !(key === 'opening' ? typeof one[key] === 'string' : Number.isFinite(one[key])))
+  for (const key of bad) delete one[key]
+  if (bad.length) delete one.graded
+  return true
+}
+
 /** Accuracy and opening per game file, kept after a review so the list can show them. */
 export async function summaries(): Promise<Record<string, Summary>> {
   if (!(await exists('summaries.json', inAppData))) return {}
@@ -110,9 +119,14 @@ export async function summaries(): Promise<Record<string, Summary>> {
   try {
     const all = JSON.parse(text)
     if (!all || typeof all !== 'object' || Array.isArray(all)) return {}
-    // The old ones hold the plain average, so they can be brought up to date without a new review.
-    for (const one of Object.values(all) as Summary[])
-      if (one && !one.scale) Object.assign(one, { scale: 2, ...(one.accuracy !== undefined && { accuracy: Math.round(overall(one.accuracy) * 10) / 10 }) })
+    for (const [name, one] of Object.entries<Summary>(all)) {
+      if (!sound(one)) {
+        delete all[name]
+        continue
+      }
+      // The old ones hold the plain average, so they can be brought up to date without a new review.
+      if (!one.scale) Object.assign(one, { scale: 2, ...(one.accuracy !== undefined && { accuracy: Math.round(overall(one.accuracy) * 10) / 10 }) })
+    }
     return all
   } catch {
     return {} // damaged: worked out again from the reviews
@@ -130,38 +144,52 @@ export function setSummary(name: string, summary: Summary | undefined) {
   })
 }
 
-/** Works out accuracy and grades the newest way for games whose summary is older, from their kept reviews. Once for each game. */
+/** Works out accuracy and grades the newest way for games whose summary is older, from their kept reviews.
+ *  Once for each game. True if any changed. */
 export async function renewSummaries(games: Listed[]) {
   const all = await summaries()
   const old = games.flatMap(({ name, game }) => (game && all[name] && !upToDate(all[name]) ? [{ name, game }] : []))
   if (!old.length) return
   const found: [string, Summary | undefined][] = []
   for (const { name, game } of old) {
-    const review = await savedReview(game)
-    found.push([name, review && summarise(game, review)])
+    try {
+      const review = await readReview(game)
+      found.push([name, review && summarise(game, review)])
+    } catch {
+      // Can't be read just now: tried again the next time the app opens.
+    }
   }
-  return queue(async () => {
+  if (!found.length) return
+  await queue(async () => {
     const all = await summaries() // it may have changed since
     for (const [name, now] of found)
       if (all[name] && !upToDate(all[name])) all[name] = now ? renewed(all[name], now) : { ...all[name], scale: 3, grades: undefined, graded: GRADING } // no review to go by: its accuracy stays
     await replace('summaries.json', JSON.stringify(all))
   })
+  return true
 }
 
 const reviewFile = (game: GameRecord) => `reviews/${reviewName(game)}`
 
-/** The kept review of these moves, if it looked at least this deep. */
-export async function savedReview(game: GameRecord, depth?: number): Promise<ReviewedMove[] | undefined> {
+/** Nothing if there is none or it is damaged. A failed read throws. */
+async function readReview(game: GameRecord, depth?: number): Promise<ReviewedMove[] | undefined> {
+  if (!(await exists(reviewFile(game), inAppData))) return
+  const text = await readTextFile(reviewFile(game), inAppData)
   try {
-    if (await exists(reviewFile(game), inAppData)) return unpackReview(await readTextFile(reviewFile(game), inAppData), game, depth)
+    return unpackReview(text, game, depth)
   } catch {
-    // Unreadable: the game is simply reviewed again.
+    // Damaged.
   }
 }
 
-export function keepReview(game: GameRecord, moves: ReviewedMove[], depth: number) {
+/** The kept review of these moves, if it looked at least this deep. One that can't be read is simply made again. */
+export const savedReview = (game: GameRecord, depth?: number) => readReview(game, depth).catch(() => undefined)
+
+/** `name` is the game's file: nothing is kept for a game deleted meanwhile. */
+export function keepReview(game: GameRecord, moves: ReviewedMove[], depth: number, name = names.get(game)) {
   const [file, text] = [reviewFile(game), packReview(game, moves, depth)] // copied now; the game may go on
   return queue(async () => {
+    if (name && deleted.has(name)) return
     if (await savedReview(game, depth + 1)) return // a deeper one is already there
     await mkdir('reviews', { ...inAppData, recursive: true })
     await replace(file, text)
@@ -178,9 +206,10 @@ export async function savedRatings(game: GameRecord, reviewed: ReviewedMove[], s
   }
 }
 
-export function keepRatings(game: GameRecord, reviewed: ReviewedMove[], ratings: Ratings, scale?: Scale) {
+export function keepRatings(game: GameRecord, reviewed: ReviewedMove[], ratings: Ratings, scale?: Scale, name = names.get(game)) {
   const [file, text] = [ratingsFile(game), packRatings(game, reviewed, ratings, scale)]
   return queue(async () => {
+    if (name && deleted.has(name)) return
     await mkdir('reviews', { ...inAppData, recursive: true })
     await replace(file, text)
   })
@@ -289,4 +318,11 @@ export async function exportGame(game: GameRecord, text = toPgn(game)) {
   const path = await save({ filters: PGN, defaultPath: `bunker-bishop-${game.date}.pgn` }).catch(cancelled)
   if (path) await writeTextFile(path, text)
   return !!path // false if the user cancelled
+}
+
+/** Saves the picture of a review wherever the user likes. */
+export async function exportPicture(game: GameRecord, png: Uint8Array) {
+  const path = await save({ filters: [{ name: 'Picture', extensions: ['png'] }], defaultPath: `bunker-bishop-${game.date}.png` }).catch(cancelled)
+  if (path) await writeFile(path, png)
+  return !!path
 }
