@@ -7,13 +7,8 @@ A free, offline chess app for the Mac, with a bot that plays like a person. **Th
   <img src="docs/pictures/review-dark.webp" alt="A game review: the board after a brilliant queen sacrifice, with the coach explaining it, accuracy and game ratings.">
 </picture>
 
-- Play casual games, 12 named bots, or rated games with your own Bullet, Blitz and Rapid Elo.
-- Free game review: move grades, accuracy, best lines and a coach.
-- Puzzles, Puzzle Rush, lessons, openings and endgame drills.
-- Improve: finds what your mistakes have in common, then drills them.
-
 <details>
-<summary><b>More pictures</b></summary>
+<summary><h2>See more pictures: bots, stats, puzzles and openings</h2></summary>
 
 **Play bots with a name, a face and a style**
 
@@ -44,6 +39,11 @@ A free, offline chess app for the Mac, with a bot that plays like a person. **Th
 </picture>
 
 </details>
+
+- Play casual games, 12 named bots, or rated games with your own Bullet, Blitz and Rapid Elo.
+- Free game review: move grades, accuracy, best lines and a coach.
+- Puzzles, Puzzle Rush, lessons, openings and endgame drills.
+- Improve: finds what your mistakes have in common, then drills them.
 
 Everything runs on your computer and your games stay there. It goes online only to look for updates on GitHub, which you can turn off in Settings, and if you ask it to download your own games from Chess.com or Lichess.
 
