@@ -2,7 +2,7 @@
 import { android } from './android'
 import { invoke } from '@tauri-apps/api/core'
 import { open, save } from '@tauri-apps/plugin-dialog'
-import { BaseDirectory, exists, mkdir, readDir, readTextFile, remove, rename, stat, writeTextFile } from '@tauri-apps/plugin-fs'
+import { BaseDirectory, exists, mkdir, readDir, readTextFile, remove, rename, stat, writeFile, writeTextFile } from '@tauri-apps/plugin-fs'
 import { onClosing } from './closing'
 import { setAside } from './jsonFile'
 import { fromPgn, toPgn } from './pgn/pgn'
@@ -289,4 +289,11 @@ export async function exportGame(game: GameRecord, text = toPgn(game)) {
   const path = await save({ filters: PGN, defaultPath: `bunker-bishop-${game.date}.pgn` }).catch(cancelled)
   if (path) await writeTextFile(path, text)
   return !!path // false if the user cancelled
+}
+
+/** Saves the picture of a review wherever the user likes. */
+export async function exportPicture(game: GameRecord, png: Uint8Array) {
+  const path = await save({ filters: [{ name: 'Picture', extensions: ['png'] }], defaultPath: `bunker-bishop-${game.date}.png` }).catch(cancelled)
+  if (path) await writeFile(path, png)
+  return !!path
 }

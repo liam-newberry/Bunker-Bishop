@@ -1,0 +1,6 @@
+.export.share { width: min(420px, 90vw); }
+.share img { display: block; width: 100%; aspect-ratio: 4 / 5; max-height: 58vh; object-fit: contain; }
+.share label { display: flex; gap: 10px; align-items: center; margin-top: 12px; }
+.share label[hidden] { display: none; }
+.share input { flex: 1; min-width: 0; padding: 8px 10px; font: inherit; color: inherit; background: var(--inset); border: 1px solid var(--line); border-radius: 8px; }
+.report > [data-id='share'] { margin-top: 4px; padding: 7px; font-size: 13px; }
